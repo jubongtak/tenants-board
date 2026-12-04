@@ -23,6 +23,8 @@ import {
   ChevronRight,
   ChevronDown,
   UserPlus,
+  Users,
+  Briefcase,
 } from 'lucide-react';
 
 const supabase = createClient(
@@ -70,8 +72,9 @@ export default function App() {
   const [pickerYear, setPickerYear] = useState(todayYear);
   const monthPickerRef = useRef(null);
 
-  // 건물 및 호실 데이터
+  // 건물·멤버십·호실 데이터
   const [buildings, setBuildings] = useState([]);
+  const [memberships, setMemberships] = useState([]);
   const [selectedBuildingId, setSelectedBuildingId] = useState('all');
   const [unitsData, setUnitsData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -82,6 +85,14 @@ export default function App() {
   const [newBuildingName, setNewBuildingName] = useState('');
   const [newBuildingAddress, setNewBuildingAddress] = useState('');
   const [savingBuilding, setSavingBuilding] = useState(false);
+
+  // 실무 대리인(경리·공동관리자) 관리 모달 상태
+  const [showMembersModal, setShowMembersModal] = useState(false);
+  const [memberBuildingId, setMemberBuildingId] = useState('');
+  const [memberEmailInput, setMemberEmailInput] = useState('');
+  const [memberRoleInput, setMemberRoleInput] = useState('staff');
+  const [savingMember, setSavingMember] = useState(false);
+  const [memberError, setMemberError] = useState('');
 
   // 신규 호실 / 계약 추가 모달 상태
   const [showAddUnitModal, setShowAddUnitModal] = useState(false);
@@ -153,6 +164,7 @@ export default function App() {
   const currentYearMonth = formatYearMonth(selectedYear, selectedMonth);
   const currentMonthLabel = `${selectedYear}년 ${selectedMonth}월`;
   const shortMonthLabel = `${selectedMonth}월분`;
+  const currentUserId = session?.user?.id || null;
 
   // 팝오버 바깥 클릭 시 달력 닫기
   useEffect(() => {
@@ -176,6 +188,39 @@ export default function App() {
     return buildings.find((b) => b.id === selectedBuildingId) || buildings[0];
   }, [buildings, selectedBuildingId]);
 
+  // 내가 소유한 건물 목록 vs 업무 대행 중인 건물 여부 판별
+  const ownedBuildings = useMemo(() => {
+    if (!currentUserId) return [];
+    return buildings.filter((b) => b.user_id === currentUserId);
+  }, [buildings, currentUserId]);
+
+  const isDelegatedActiveBuilding = useMemo(() => {
+    if (!currentUserId || buildings.length === 0) return false;
+    if (activeBuilding) {
+      return activeBuilding.user_id !== currentUserId;
+    }
+    return buildings.some((b) => b.user_id !== currentUserId);
+  }, [activeBuilding, buildings, currentUserId]);
+
+  // 현재 선택된 건물의 내 권한 ('owner' | 'staff' | 'viewer')
+  const currentRole = useMemo(() => {
+    if (!currentUserId) return 'viewer';
+    if (activeBuilding) {
+      if (activeBuilding.user_id === currentUserId) return 'owner';
+      const found = memberships.find(
+        (m) => m.building_id === activeBuilding.id && m.member_user_id === currentUserId
+      );
+      return found?.role || 'viewer';
+    }
+    if (ownedBuildings.length > 0) return 'owner';
+    const anyStaff = memberships.some(
+      (m) => m.member_user_id === currentUserId && m.role === 'staff'
+    );
+    return anyStaff ? 'staff' : 'viewer';
+  }, [activeBuilding, currentUserId, memberships, ownedBuildings.length]);
+
+  const canEditData = currentRole === 'owner' || currentRole === 'staff';
+
   useEffect(() => {
     document.title = activeBuilding
       ? `${APP_NAME} · ${activeBuilding.name} (${currentMonthLabel})`
@@ -196,27 +241,31 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
+  // RLS 정책에 따라 소유 건물 + 업무 대행 배정 건물 모두 조회
   const fetchDashboardData = useCallback(async () => {
     if (!session?.user?.id) return;
     setLoading(true);
     const targetYm = formatYearMonth(selectedYear, selectedMonth);
-    const userId = session.user.id;
 
-    const [buildingsRes, unitsRes] = await Promise.all([
+    const [buildingsRes, membersRes, unitsRes] = await Promise.all([
       supabase
         .from('buildings')
-        .select('id, name, address')
-        .eq('user_id', userId)
+        .select('id, user_id, name, address')
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('building_members')
+        .select('id, building_id, owner_user_id, member_user_id, member_email, role, created_at')
         .order('created_at', { ascending: true }),
       supabase
         .from('units')
         .select(`
           id,
+          user_id,
           building_id,
           unit_no,
           status,
           memo,
-          buildings ( id, name, address ),
+          buildings ( id, user_id, name, address ),
           leases (
             id,
             status,
@@ -253,7 +302,6 @@ export default function App() {
             )
           )
         `)
-        .eq('user_id', userId)
         .order('unit_no', { ascending: true }),
     ]);
 
@@ -266,6 +314,10 @@ export default function App() {
       } else if (buildingsRes.data.length === 0) {
         setSelectedBuildingId('all');
       }
+    }
+
+    if (!membersRes.error && membersRes.data) {
+      setMemberships(membersRes.data);
     }
 
     if (!unitsRes.error && unitsRes.data) {
@@ -292,6 +344,7 @@ export default function App() {
       fetchDashboardData();
     } else {
       setBuildings([]);
+      setMemberships([]);
       setUnitsData([]);
     }
   }, [session?.user?.id, fetchDashboardData]);
@@ -323,7 +376,6 @@ export default function App() {
     setIsMonthPickerOpen(false);
   }
 
-  // 상단 앱 이름 클릭 시 홈 화면으로 초기화 이동
   function handleGoHome() {
     setFilter('all');
     if (buildings.length > 1) {
@@ -335,6 +387,7 @@ export default function App() {
     setPaymentModalItem(null);
     setShowBuildingModal(false);
     setShowAddUnitModal(false);
+    setShowMembersModal(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -408,14 +461,65 @@ export default function App() {
     }
   }
 
+  // 실무 대리인(경리·공동관리자) 모달 열기
+  function openMembersModal() {
+    const targetBuilding =
+      activeBuilding && activeBuilding.user_id === currentUserId
+        ? activeBuilding
+        : ownedBuildings[0];
+    if (!targetBuilding) return;
+    setMemberBuildingId(targetBuilding.id);
+    setMemberEmailInput('');
+    setMemberRoleInput('staff');
+    setMemberError('');
+    setShowMembersModal(true);
+  }
+
+  // 이메일로 실무 대리인 연결
+  async function handleAddMember(e) {
+    e.preventDefault();
+    if (!memberBuildingId || !memberEmailInput.trim()) return;
+    setSavingMember(true);
+    setMemberError('');
+
+    const { error } = await supabase.rpc('add_building_member_by_email', {
+      p_building_id: memberBuildingId,
+      p_member_email: memberEmailInput.trim(),
+      p_role: memberRoleInput,
+    });
+
+    setSavingMember(false);
+    if (error) {
+      setMemberError(error.message);
+      return;
+    }
+
+    setMemberEmailInput('');
+    await fetchDashboardData();
+  }
+
+  async function handleRemoveMember(memberId) {
+    await supabase.from('building_members').delete().eq('id', memberId);
+    await fetchDashboardData();
+  }
+
   // 신규 호실 / 계약 모달 열기
   function openAddUnitModal() {
     if (buildings.length === 0) {
       setShowBuildingModal(true);
       return;
     }
+    const editableBuildings = buildings.filter((b) => {
+      if (b.user_id === currentUserId) return true;
+      return memberships.some(
+        (m) => m.building_id === b.id && m.member_user_id === currentUserId && m.role === 'staff'
+      );
+    });
     const defaultBuildingId =
-      selectedBuildingId !== 'all' ? selectedBuildingId : buildings[0].id;
+      selectedBuildingId !== 'all' && editableBuildings.some((b) => b.id === selectedBuildingId)
+        ? selectedBuildingId
+        : editableBuildings[0]?.id || buildings[0].id;
+
     setNewUnitForm({
       building_id: defaultBuildingId,
       unit_no: '',
@@ -434,19 +538,20 @@ export default function App() {
     setShowAddUnitModal(true);
   }
 
-  // 신규 호실 / 계약 저장
+  // 신규 호실 / 계약 저장 (업무 대행 시에는 해당 건물 소유자 user_id로 귀속)
   async function handleCreateUnitAndLease(e) {
     e.preventDefault();
     if (!session?.user?.id || !newUnitForm.building_id || !newUnitForm.unit_no.trim()) return;
     setSavingNewUnit(true);
 
-    const userId = session.user.id;
+    const targetBuilding = buildings.find((b) => b.id === newUnitForm.building_id);
+    const ownerUserId = targetBuilding?.user_id || session.user.id;
     const isLeased = newUnitForm.unit_status === 'leased';
 
     const { data: unitRow, error: unitErr } = await supabase
       .from('units')
       .insert({
-        user_id: userId,
+        user_id: ownerUserId,
         building_id: newUnitForm.building_id,
         unit_no: newUnitForm.unit_no.trim(),
         status: isLeased ? 'leased' : 'vacant',
@@ -465,7 +570,7 @@ export default function App() {
       const { data: tenantRow, error: tenantErr } = await supabase
         .from('tenants')
         .insert({
-          user_id: userId,
+          user_id: ownerUserId,
           company_name: newUnitForm.company_name.trim() || '상호 미입력',
           tenant_name: newUnitForm.tenant_name.trim() || '담당자 미입력',
           business_reg_no: newUnitForm.business_reg_no.trim() || null,
@@ -485,7 +590,7 @@ export default function App() {
       const { data: leaseRow, error: leaseErr } = await supabase
         .from('leases')
         .insert({
-          user_id: userId,
+          user_id: ownerUserId,
           unit_id: unitRow.id,
           tenant_id: tenantRow.id,
           status: 'active',
@@ -507,7 +612,7 @@ export default function App() {
 
       const vat = Math.round(rentAmount * 0.1);
       await supabase.from('rent_invoices_payments').insert({
-        user_id: userId,
+        user_id: ownerUserId,
         lease_id: leaseRow.id,
         year_month: currentYearMonth,
         is_paid: newUnitForm.is_prepaid,
@@ -599,6 +704,7 @@ export default function App() {
     if (item.currentPayment) return item.currentPayment;
     if (!item.activeLease?.id || !session?.user?.id) return null;
 
+    const ownerUserId = item.user_id || item.buildings?.user_id || session.user.id;
     const lease = item.activeLease;
     const isEffectiveChange =
       lease.next_rent_agreed &&
@@ -613,7 +719,7 @@ export default function App() {
     const { data, error } = await supabase
       .from('rent_invoices_payments')
       .insert({
-        user_id: session.user.id,
+        user_id: ownerUserId,
         lease_id: lease.id,
         year_month: currentYearMonth,
         is_paid: false,
@@ -631,6 +737,7 @@ export default function App() {
 
   // 입금 버튼 클릭
   async function handleOpenPaymentModal(item) {
+    if (!canEditData) return;
     const payment = await ensurePaymentRecord(item);
     if (!payment) return;
     setPaymentModalItem({ ...item, currentPayment: payment });
@@ -722,7 +829,7 @@ export default function App() {
   }
 
   async function handleConfirmTaxIssued() {
-    if (!selectedInvoiceItem?.currentPayment) return;
+    if (!selectedInvoiceItem?.currentPayment || !canEditData) return;
     setSubmitting(true);
 
     if (
@@ -791,7 +898,7 @@ export default function App() {
   // 정보 및 메모 저장
   async function handleSaveUnitDetail(e) {
     e.preventDefault();
-    if (!detailUnit) return;
+    if (!detailUnit || !canEditData) return;
     setSavingDetail(true);
 
     await supabase
@@ -843,11 +950,12 @@ export default function App() {
   // 입·퇴실 사진 업로드
   async function handleUploadInspection(e) {
     e.preventDefault();
-    if (!detailUnit || !photoFile || !session?.user?.id) return;
+    if (!detailUnit || !photoFile || !session?.user?.id || !canEditData) return;
     setUploadingPhoto(true);
 
+    const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
     const ext = photoFile.name.split('.').pop() || 'jpg';
-    const filePath = `${session.user.id}/${detailUnit.id}/${Date.now()}.${ext}`;
+    const filePath = `${ownerUserId}/${detailUnit.id}/${Date.now()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from('unit-inspections')
@@ -864,7 +972,7 @@ export default function App() {
       .getPublicUrl(filePath);
 
     await supabase.from('unit_inspections').insert({
-      user_id: session.user.id,
+      user_id: ownerUserId,
       unit_id: detailUnit.id,
       lease_id: detailUnit.activeLease?.id || null,
       stage: photoStage,
@@ -881,7 +989,7 @@ export default function App() {
   }
 
   async function handleDeleteInspection(inspId) {
-    if (!detailUnit) return;
+    if (!detailUnit || !canEditData) return;
     await supabase.from('unit_inspections').delete().eq('id', inspId);
     await fetchInspections(detailUnit.id);
   }
@@ -889,10 +997,12 @@ export default function App() {
   // 중개사 매물 메모 추가
   async function handleAddBrokerListing(e) {
     e.preventDefault();
-    if (!detailUnit || !brokerForm.broker_name.trim() || !session?.user?.id) return;
+    if (!detailUnit || !brokerForm.broker_name.trim() || !session?.user?.id || !canEditData) return;
+
+    const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
 
     await supabase.from('broker_listings').insert({
-      user_id: session.user.id,
+      user_id: ownerUserId,
       unit_id: detailUnit.id,
       listing_type: brokerForm.listing_type,
       broker_name: brokerForm.broker_name.trim(),
@@ -917,6 +1027,7 @@ export default function App() {
   }
 
   async function handleToggleListingStatus(listing) {
+    if (!canEditData) return;
     const nextStatus = listing.status === 'active' ? 'closed' : 'active';
     await supabase
       .from('broker_listings')
@@ -924,6 +1035,11 @@ export default function App() {
       .eq('id', listing.id);
     if (detailUnit) await fetchBrokerListings(detailUnit.id);
   }
+
+  // 현재 모달에서 선택된 건물의 대리인 목록
+  const currentBuildingMembers = useMemo(() => {
+    return memberships.filter((m) => m.building_id === memberBuildingId);
+  }, [memberships, memberBuildingId]);
 
   // 로그인 / 회원가입 화면
   if (!session) {
@@ -977,8 +1093,8 @@ export default function App() {
 
           <p className="text-xs text-slate-500">
             {authMode === 'login'
-              ? '월세 수납·전자세금계산서·입퇴실 점검 보드에 접속하려면 계정으로 로그인하세요.'
-              : '새 계정을 만들면 나만의 건물과 호실 데이터를 독립적으로 관리할 수 있습니다.'}
+              ? '임대인 또는 업무 대행 계정의 이메일·비밀번호로 로그인하세요.'
+              : '새 계정을 만들면 내 건물·호실 관리 또는 임대인의 업무 대행 연결이 가능합니다.'}
           </p>
 
           {authError && (
@@ -1049,6 +1165,14 @@ export default function App() {
                 <Building2 className="w-4 h-4 shrink-0" />
                 <span>{APP_NAME}</span>
               </button>
+
+              {/* 업무 대행 중 배지 (대리인/경리 계정 접속 시 표시) */}
+              {isDelegatedActiveBuilding && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  <Briefcase className="w-3 h-3" />
+                  <span>업무 대행 중</span>
+                </span>
+              )}
 
               {/* 연·월 미니 달력 팝오버 컨트롤 */}
               <div ref={monthPickerRef} className="relative inline-flex items-center">
@@ -1176,7 +1300,7 @@ export default function App() {
                       <option value="all">전체 건물 ({buildings.length}개)</option>
                       {buildings.map((b) => (
                         <option key={b.id} value={b.id}>
-                          {b.name}
+                          {b.name} {b.user_id !== currentUserId ? '(업무 대행 중)' : ''}
                         </option>
                       ))}
                     </select>
@@ -1195,14 +1319,32 @@ export default function App() {
                     <span>건물</span>
                   </button>
 
-                  <button
-                    onClick={openAddUnitModal}
-                    className="inline-flex items-center gap-0.5 px-2.5 py-0.5 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md transition"
-                    title="신규 호실 및 계약 추가"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>호실·계약</span>
-                  </button>
+                  {canEditData && (
+                    <button
+                      onClick={openAddUnitModal}
+                      className="inline-flex items-center gap-0.5 px-2.5 py-0.5 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md transition"
+                      title="신규 호실 및 계약 추가"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>호실·계약</span>
+                    </button>
+                  )}
+
+                  {ownedBuildings.length > 0 && (
+                    <button
+                      onClick={openMembersModal}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md transition"
+                      title="경리·실무 대리인 권한 관리"
+                    >
+                      <Users className="w-3 h-3" />
+                      <span>
+                        대리인
+                        {memberships.filter((m) => m.owner_user_id === currentUserId).length > 0
+                          ? ` (${memberships.filter((m) => m.owner_user_id === currentUserId).length})`
+                          : ''}
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 {activeBuilding?.address && (
@@ -1291,17 +1433,19 @@ export default function App() {
             <div className="text-sm font-semibold text-slate-700">표시할 호실이 없습니다</div>
             <p className="text-xs text-slate-400">
               {buildings.length === 0
-                ? '먼저 관리할 건물을 등록한 뒤 호실과 계약을 추가해 보세요.'
+                ? '먼저 관리할 건물을 등록하거나 임대인에게 업무 대행 초대를 받아 보세요.'
                 : '새 호실과 임차인 계약을 등록해 관리를 시작하세요.'}
             </p>
-            <button
-              type="button"
-              onClick={buildings.length === 0 ? () => setShowBuildingModal(true) : openAddUnitModal}
-              className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{buildings.length === 0 ? '첫 건물 등록하기' : '신규 호실·계약 추가'}</span>
-            </button>
+            {canEditData && (
+              <button
+                type="button"
+                onClick={buildings.length === 0 ? () => setShowBuildingModal(true) : openAddUnitModal}
+                className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{buildings.length === 0 ? '첫 건물 등록하기' : '신규 호실·계약 추가'}</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="space-y-3">
@@ -1309,6 +1453,7 @@ export default function App() {
               const lease = item.activeLease;
               const tenant = item.tenant;
               const payment = item.currentPayment;
+              const isItemDelegated = item.user_id && item.user_id !== currentUserId;
 
               const isScheduledRentActive =
                 lease?.next_rent_agreed &&
@@ -1328,12 +1473,27 @@ export default function App() {
                   key={item.id}
                   className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3"
                 >
-                  {selectedBuildingId === 'all' && buildings.length > 1 && item.buildings?.name && (
-                    <div className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
-                      <Building2 className="w-3 h-3" />
-                      <span>{item.buildings.name}</span>
+                  {(selectedBuildingId === 'all' && buildings.length > 1 && item.buildings?.name) ||
+                  isItemDelegated ? (
+                    <div className="flex items-center justify-between text-[11px]">
+                      {selectedBuildingId === 'all' &&
+                      buildings.length > 1 &&
+                      item.buildings?.name ? (
+                        <span className="font-medium text-slate-400 flex items-center gap-1">
+                          <Building2 className="w-3 h-3" />
+                          <span>{item.buildings.name}</span>
+                        </span>
+                      ) : (
+                        <span />
+                      )}
+                      {isItemDelegated && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-indigo-50 text-indigo-700">
+                          <Briefcase className="w-2.5 h-2.5" />
+                          <span>업무 대행 중</span>
+                        </span>
+                      )}
                     </div>
-                  )}
+                  ) : null}
 
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -1419,11 +1579,12 @@ export default function App() {
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <button
                         onClick={() => handleOpenPaymentModal(item)}
+                        disabled={!canEditData}
                         className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
                           payment?.is_paid
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                             : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
-                        }`}
+                        } disabled:opacity-60`}
                       >
                         {payment?.is_paid ? (
                           <>
@@ -1480,6 +1641,141 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* 실무 대리인(경리·공동관리자) 권한 관리 모달 */}
+      {showMembersModal && (
+        <div
+          translate="no"
+          className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-semibold text-indigo-600">
+                  {APP_NAME} · 공동 운영 권한
+                </span>
+                <h2 className="text-lg font-bold text-slate-900">경리·실무 대리인 관리</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMembersModal(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500 leading-relaxed">
+              경리 담당자나 가족·대리인이 먼저 <strong>임대체크</strong>에 회원가입한 뒤, 가입
+              이메일을 아래에 등록하면 해당 건물의 업무 대행 권한이 부여됩니다.
+            </p>
+
+            <form
+              onSubmit={handleAddMember}
+              className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5 text-xs"
+            >
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">대상 건물</label>
+                <select
+                  value={memberBuildingId}
+                  onChange={(e) => setMemberBuildingId(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                >
+                  {ownedBuildings.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  대리인 가입 이메일 *
+                </label>
+                <input
+                  type="email"
+                  placeholder="staff@example.com"
+                  value={memberEmailInput}
+                  onChange={(e) => setMemberEmailInput(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">권한 범위</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { value: 'staff', label: '실무 작성·수정 (추천)' },
+                    { value: 'viewer', label: '조회 전용' },
+                  ].map((r) => (
+                    <button
+                      type="button"
+                      key={r.value}
+                      onClick={() => setMemberRoleInput(r.value)}
+                      className={`py-2 rounded-lg font-semibold border ${
+                        memberRoleInput === r.value
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {memberError && (
+                <div className="text-red-600 bg-red-50 p-2 rounded-lg">{memberError}</div>
+              )}
+
+              <button
+                type="submit"
+                disabled={savingMember}
+                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl transition"
+              >
+                {savingMember ? '연결 중...' : '업무 대행 권한 부여하기'}
+              </button>
+            </form>
+
+            <div className="space-y-2 text-xs">
+              <div className="font-bold text-slate-700">
+                현재 연결된 대리인 ({currentBuildingMembers.length}명)
+              </div>
+              {currentBuildingMembers.length === 0 ? (
+                <div className="text-center py-4 text-slate-400 bg-slate-50 rounded-xl">
+                  아직 연결된 실무 대리인이 없습니다.
+                </div>
+              ) : (
+                currentBuildingMembers.map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center justify-between p-3 border border-slate-200 rounded-xl"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900">
+                        {m.member_email || m.member_user_id}
+                      </div>
+                      <div className="text-[11px] text-indigo-600 font-medium mt-0.5">
+                        {m.role === 'staff' ? '업무 대행 (수납·사진·메모 작성 가능)' : '조회 전용'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveMember(m.id)}
+                      className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg"
+                      title="권한 해제"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 새 건물 추가 모달 */}
       {showBuildingModal && (
@@ -1913,8 +2209,9 @@ export default function App() {
                   type="email"
                   value={editableTaxEmail}
                   onChange={(e) => setEditableTaxEmail(e.target.value)}
+                  disabled={!canEditData}
                   placeholder="예: tax@company.com"
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
                 />
               </div>
 
@@ -1967,13 +2264,15 @@ export default function App() {
                 )}
               </button>
 
-              <button
-                onClick={handleConfirmTaxIssued}
-                disabled={submitting}
-                className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
-              >
-                {submitting ? '저장 중...' : '세금계산서 발행 완료로 기록하기'}
-              </button>
+              {canEditData && (
+                <button
+                  onClick={handleConfirmTaxIssued}
+                  disabled={submitting}
+                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+                >
+                  {submitting ? '저장 중...' : '세금계산서 발행 완료로 기록하기'}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1988,9 +2287,16 @@ export default function App() {
           <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs font-semibold text-blue-600">
-                  {APP_NAME} · 호실 통합 관리
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-blue-600">
+                    {APP_NAME} · 호실 통합 관리
+                  </span>
+                  {detailUnit.user_id && detailUnit.user_id !== currentUserId && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">
+                      업무 대행 중
+                    </span>
+                  )}
+                </div>
                 <h2 className="text-lg font-bold text-slate-900">
                   {detailUnit.unit_no} · {detailUnit.tenant?.company_name || '공실'}
                 </h2>
@@ -2043,7 +2349,8 @@ export default function App() {
                       onChange={(e) =>
                         setEditForm({ ...editForm, company_name: e.target.value })
                       }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      disabled={!canEditData}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                     />
                   </div>
                   <div>
@@ -2054,7 +2361,8 @@ export default function App() {
                       onChange={(e) =>
                         setEditForm({ ...editForm, tenant_name: e.target.value })
                       }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      disabled={!canEditData}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                     />
                   </div>
                 </div>
@@ -2068,7 +2376,8 @@ export default function App() {
                       onChange={(e) =>
                         setEditForm({ ...editForm, business_reg_no: e.target.value })
                       }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      disabled={!canEditData}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                     />
                   </div>
                   <div>
@@ -2079,7 +2388,8 @@ export default function App() {
                       onChange={(e) =>
                         setEditForm({ ...editForm, monthly_rent: e.target.value })
                       }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      disabled={!canEditData}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                     />
                   </div>
                 </div>
@@ -2090,8 +2400,9 @@ export default function App() {
                     type="email"
                     value={editForm.tax_email}
                     onChange={(e) => setEditForm({ ...editForm, tax_email: e.target.value })}
+                    disabled={!canEditData}
                     placeholder="미등록 시 여기에 입력 후 저장"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                   />
                 </div>
 
@@ -2103,8 +2414,9 @@ export default function App() {
                     onChange={(e) =>
                       setEditForm({ ...editForm, contact_note: e.target.value })
                     }
+                    disabled={!canEditData}
                     placeholder="예: 담당자 연락처 또는 확인 메모"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                   />
                 </div>
 
@@ -2116,7 +2428,8 @@ export default function App() {
                     onChange={(e) =>
                       setEditForm({ ...editForm, special_terms: e.target.value })
                     }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    disabled={!canEditData}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                   />
                 </div>
 
@@ -2126,79 +2439,84 @@ export default function App() {
                     rows={2}
                     value={editForm.unit_memo}
                     onChange={(e) => setEditForm({ ...editForm, unit_memo: e.target.value })}
+                    disabled={!canEditData}
                     placeholder="예: 시스템에어컨 리모컨 2개, 출입카드 3장 지급"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                   />
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={savingDetail}
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
-                </button>
+                {canEditData && (
+                  <button
+                    type="submit"
+                    disabled={savingDetail}
+                    className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
+                  </button>
+                )}
               </form>
             )}
 
             {detailTab === 'photos' && (
               <div className="space-y-4 text-xs">
-                <form
-                  onSubmit={handleUploadInspection}
-                  className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
-                >
-                  <div className="font-bold text-slate-800">새 현장 사진 등록</div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {[
-                      { value: 'move_in', label: '입실 시' },
-                      { value: 'move_out', label: '퇴실 점검' },
-                      { value: 'repair', label: '수리·복구' },
-                    ].map((st) => (
-                      <button
-                        type="button"
-                        key={st.value}
-                        onClick={() => setPhotoStage(st.value)}
-                        className={`py-1.5 rounded-lg font-semibold border ${
-                          photoStage === st.value
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-white text-slate-600 border-slate-200'
-                        }`}
-                      >
-                        {st.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <input
-                    type="text"
-                    placeholder="위치/제목 (예: 출입문 훼손 여부, 바닥 상태)"
-                    value={photoTitle}
-                    onChange={(e) => setPhotoTitle(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                  />
-                  <input
-                    type="text"
-                    placeholder="상세 메모 (선택)"
-                    value={photoMemo}
-                    onChange={(e) => setPhotoMemo(e.target.value)}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                  />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
-                    required
-                    className="w-full text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold"
-                  />
-                  <button
-                    type="submit"
-                    disabled={uploadingPhoto || !photoFile}
-                    className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl"
+                {canEditData && (
+                  <form
+                    onSubmit={handleUploadInspection}
+                    className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
                   >
-                    {uploadingPhoto ? '사진 업로드 중...' : '사진첩에 저장하기'}
-                  </button>
-                </form>
+                    <div className="font-bold text-slate-800">새 현장 사진 등록</div>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {[
+                        { value: 'move_in', label: '입실 시' },
+                        { value: 'move_out', label: '퇴실 점검' },
+                        { value: 'repair', label: '수리·복구' },
+                      ].map((st) => (
+                        <button
+                          type="button"
+                          key={st.value}
+                          onClick={() => setPhotoStage(st.value)}
+                          className={`py-1.5 rounded-lg font-semibold border ${
+                            photoStage === st.value
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <input
+                      type="text"
+                      placeholder="위치/제목 (예: 출입문 훼손 여부, 바닥 상태)"
+                      value={photoTitle}
+                      onChange={(e) => setPhotoTitle(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                    />
+                    <input
+                      type="text"
+                      placeholder="상세 메모 (선택)"
+                      value={photoMemo}
+                      onChange={(e) => setPhotoMemo(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                    />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                      required
+                      className="w-full text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold"
+                    />
+                    <button
+                      type="submit"
+                      disabled={uploadingPhoto || !photoFile}
+                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl"
+                    >
+                      {uploadingPhoto ? '사진 업로드 중...' : '사진첩에 저장하기'}
+                    </button>
+                  </form>
+                )}
 
                 <div className="space-y-2.5">
                   {inspections.length === 0 ? (
@@ -2222,13 +2540,15 @@ export default function App() {
                             </span>
                             <span className="font-bold text-slate-900">{insp.title}</span>
                           </div>
-                          <button
-                            onClick={() => handleDeleteInspection(insp.id)}
-                            className="text-slate-400 hover:text-red-500 p-1"
-                            title="삭제"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canEditData && (
+                            <button
+                              onClick={() => handleDeleteInspection(insp.id)}
+                              className="text-slate-400 hover:text-red-500 p-1"
+                              title="삭제"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                         {insp.memo && <p className="text-slate-600">{insp.memo}</p>}
                         {insp.photo_url && (
@@ -2250,102 +2570,104 @@ export default function App() {
 
             {detailTab === 'brokers' && (
               <div className="space-y-4 text-xs">
-                <form
-                  onSubmit={handleAddBrokerListing}
-                  className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
-                >
-                  <div className="font-bold text-slate-800">중개사 매물 등록 기록 추가</div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {[
-                      { value: 'lease', label: '임대 내놓기' },
-                      { value: 'sale', label: '매매 내놓기' },
-                    ].map((tp) => (
-                      <button
-                        type="button"
-                        key={tp.value}
-                        onClick={() => setBrokerForm({ ...brokerForm, listing_type: tp.value })}
-                        className={`py-1.5 rounded-lg font-semibold border ${
-                          brokerForm.listing_type === tp.value
-                            ? 'bg-slate-900 text-white border-slate-900'
-                            : 'bg-white text-slate-600 border-slate-200'
-                        }`}
-                      >
-                        {tp.label}
-                      </button>
-                    ))}
-                  </div>
+                {canEditData && (
+                  <form
+                    onSubmit={handleAddBrokerListing}
+                    className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
+                  >
+                    <div className="font-bold text-slate-800">중개사 매물 등록 기록 추가</div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { value: 'lease', label: '임대 내놓기' },
+                        { value: 'sale', label: '매매 내놓기' },
+                      ].map((tp) => (
+                        <button
+                          type="button"
+                          key={tp.value}
+                          onClick={() => setBrokerForm({ ...brokerForm, listing_type: tp.value })}
+                          className={`py-1.5 rounded-lg font-semibold border ${
+                            brokerForm.listing_type === tp.value
+                              ? 'bg-slate-900 text-white border-slate-900'
+                              : 'bg-white text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {tp.label}
+                        </button>
+                      ))}
+                    </div>
 
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      placeholder="부동산 상호명 *"
-                      value={brokerForm.broker_name}
-                      onChange={(e) =>
-                        setBrokerForm({ ...brokerForm, broker_name: e.target.value })
-                      }
-                      required
-                      className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                    />
-                    <input
-                      type="text"
-                      placeholder="연락처 (선택)"
-                      value={brokerForm.broker_contact}
-                      onChange={(e) =>
-                        setBrokerForm({ ...brokerForm, broker_contact: e.target.value })
-                      }
-                      className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                    />
-                  </div>
-
-                  {brokerForm.listing_type === 'lease' ? (
                     <div className="grid grid-cols-2 gap-2">
                       <input
-                        type="number"
-                        placeholder="제시 보증금 (원)"
-                        value={brokerForm.asking_deposit}
+                        type="text"
+                        placeholder="부동산 상호명 *"
+                        value={brokerForm.broker_name}
                         onChange={(e) =>
-                          setBrokerForm({ ...brokerForm, asking_deposit: e.target.value })
+                          setBrokerForm({ ...brokerForm, broker_name: e.target.value })
                         }
+                        required
                         className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
                       />
                       <input
-                        type="number"
-                        placeholder="제시 월세 (원)"
-                        value={brokerForm.asking_rent}
+                        type="text"
+                        placeholder="연락처 (선택)"
+                        value={brokerForm.broker_contact}
                         onChange={(e) =>
-                          setBrokerForm({ ...brokerForm, asking_rent: e.target.value })
+                          setBrokerForm({ ...brokerForm, broker_contact: e.target.value })
                         }
                         className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
                       />
                     </div>
-                  ) : (
+
+                    {brokerForm.listing_type === 'lease' ? (
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="number"
+                          placeholder="제시 보증금 (원)"
+                          value={brokerForm.asking_deposit}
+                          onChange={(e) =>
+                            setBrokerForm({ ...brokerForm, asking_deposit: e.target.value })
+                          }
+                          className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                        />
+                        <input
+                          type="number"
+                          placeholder="제시 월세 (원)"
+                          value={brokerForm.asking_rent}
+                          onChange={(e) =>
+                            setBrokerForm({ ...brokerForm, asking_rent: e.target.value })
+                          }
+                          className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                        />
+                      </div>
+                    ) : (
+                      <input
+                        type="number"
+                        placeholder="제시 매매가 (원)"
+                        value={brokerForm.asking_price}
+                        onChange={(e) =>
+                          setBrokerForm({ ...brokerForm, asking_price: e.target.value })
+                        }
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                      />
+                    )}
+
                     <input
-                      type="number"
-                      placeholder="제시 매매가 (원)"
-                      value={brokerForm.asking_price}
-                      onChange={(e) =>
-                        setBrokerForm({ ...brokerForm, asking_price: e.target.value })
-                      }
+                      type="text"
+                      placeholder="조건 메모 / 반응 피드백"
+                      value={brokerForm.memo}
+                      onChange={(e) => setBrokerForm({ ...brokerForm, memo: e.target.value })}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
                     />
-                  )}
 
-                  <input
-                    type="text"
-                    placeholder="조건 메모 / 반응 피드백"
-                    value={brokerForm.memo}
-                    onChange={(e) => setBrokerForm({ ...brokerForm, memo: e.target.value })}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                  />
-
-                  <button
-                    type="submit"
-                    className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>중개 기록 추가</span>
-                  </button>
-                </form>
+                    <button
+                      type="submit"
+                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>중개 기록 추가</span>
+                    </button>
+                  </form>
+                )}
 
                 <div className="space-y-2">
                   {listings.length === 0 ? (
@@ -2370,6 +2692,7 @@ export default function App() {
                           </div>
                           <button
                             onClick={() => handleToggleListingStatus(item)}
+                            disabled={!canEditData}
                             className={`px-2 py-0.5 rounded-md font-semibold ${
                               item.status === 'active'
                                 ? 'bg-emerald-50 text-emerald-700'
