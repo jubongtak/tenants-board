@@ -440,7 +440,6 @@ export default function App() {
     }
   }, [session?.user?.id, fetchProfile, fetchDashboardData]);
 
-  // 마이페이지 열기
   async function handleOpenMyPage() {
     if (!session?.user?.id) return;
     setProfileMessage({ type: '', text: '' });
@@ -958,7 +957,6 @@ export default function App() {
     return data;
   }
 
-  // 2-A. 선택 기준월 일괄 월세 스케줄 생성
   async function handleBulkGenerateSchedule() {
     if (!canEditData || !session?.user?.id) return;
     const targets = buildingScopedUnits.filter(
@@ -1017,7 +1015,6 @@ export default function App() {
     await fetchDashboardData();
   }
 
-  // 2-B. 현재 선택월 미납 건 오늘 날짜로 일괄 입금완료 처리
   async function handleBulkMarkPaid() {
     if (!canEditData || !session?.user?.id) return;
     const unpaidItems = buildingScopedUnits.filter(
@@ -1051,7 +1048,6 @@ export default function App() {
     await fetchDashboardData();
   }
 
-  // 3. 임차인 퇴실·공실 전환 (계약 종료 처리, 과거 계약/수납 이력 보존)
   async function handleEndLeaseToVacant() {
     if (!detailUnit?.activeLease?.id || !canEditData) return;
     const confirmed = window.confirm(
@@ -1502,361 +1498,133 @@ export default function App() {
 
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 pb-16">
-      {/* 상단 헤더 */}
-      <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-4 py-3.5">
-        <div className="max-w-2xl mx-auto flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <button
-                type="button"
-                onClick={handleGoHome}
-                className="inline-flex items-center gap-1.5 text-sm font-extrabold text-blue-600 hover:text-blue-700 active:opacity-75 transition cursor-pointer"
-                title="홈 화면으로 이동"
-              >
-                <Building2 className="w-4 h-4 shrink-0" />
-                <span>{APP_NAME}</span>
-              </button>
+      {/* 상단 헤더 (다이어트 및 반응형 폭 확장) */}
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
+        <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-wrap">
+            <button
+              type="button"
+              onClick={handleGoHome}
+              className="inline-flex items-center gap-1.5 text-base font-extrabold text-blue-600 hover:text-blue-700 active:opacity-75 transition cursor-pointer shrink-0"
+              title="홈 화면으로 이동"
+            >
+              <Building2 className="w-4 h-4 shrink-0" />
+              <span>{APP_NAME}</span>
+            </button>
 
-              {isDelegatedActiveBuilding && (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  <Briefcase className="w-3 h-3" />
-                  <span>업무 대행 중</span>
-                </span>
-              )}
+            {isDelegatedActiveBuilding && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
+                <Briefcase className="w-3 h-3" />
+                <span>업무 대행 중</span>
+              </span>
+            )}
 
-              {/* 연·월 미니 달력 팝오버 컨트롤 */}
-              <div ref={monthPickerRef} className="relative inline-flex items-center">
-                <div className="inline-flex items-center bg-blue-50 text-blue-900 border border-blue-200 rounded-full p-0.5 text-xs font-bold">
-                  <button
-                    type="button"
-                    onClick={() => handleShiftMonth(-1)}
-                    className="p-1 hover:bg-blue-100 rounded-full transition"
-                    title="이전 달"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5 text-blue-700" />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleToggleMonthPicker}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 hover:bg-blue-100/80 rounded-full transition cursor-pointer"
-                    title="달력에서 연·월 선택"
-                  >
-                    <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span>{currentMonthLabel}</span>
-                    <ChevronDown
-                      className={`w-3 h-3 text-blue-600 transition-transform ${
-                        isMonthPickerOpen ? 'rotate-180' : ''
-                      }`}
-                    />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleShiftMonth(1)}
-                    className="p-1 hover:bg-blue-100 rounded-full transition"
-                    title="다음 달"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5 text-blue-700" />
-                  </button>
-                </div>
-
-                {isMonthPickerOpen && (
-                  <div className="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-lg border border-slate-200 p-3.5 z-30">
-                    <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
-                      <button
-                        type="button"
-                        onClick={() => setPickerYear((y) => y - 1)}
-                        className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 transition"
-                        title="이전 연도"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                      </button>
-                      <span className="text-sm font-extrabold text-slate-900">
-                        {pickerYear}년
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setPickerYear((y) => y + 1)}
-                        className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 transition"
-                        title="다음 연도"
-                      >
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {MONTH_OPTIONS.map((m) => {
-                        const isSelected =
-                          pickerYear === selectedYear && m === selectedMonth;
-                        const isToday =
-                          pickerYear === todayYear && m === todayMonth;
-
-                        return (
-                          <button
-                            key={m}
-                            type="button"
-                            onClick={() => handleSelectPickerMonth(m)}
-                            className={`py-2 rounded-xl text-xs font-bold transition relative ${
-                              isSelected
-                                ? 'bg-blue-600 text-white shadow-xs'
-                                : isToday
-                                ? 'bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100'
-                                : 'text-slate-700 hover:bg-slate-100'
-                            }`}
-                          >
-                            {m}월
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                      <span className="text-slate-400">
-                        오늘: {todayYear}년 {todayMonth}월
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleJumpToTodayMonth}
-                        className="font-bold text-blue-600 hover:text-blue-700 px-2 py-1 rounded-lg hover:bg-blue-50 transition"
-                      >
-                        이번 달로 이동
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {buildings.length === 0 ? (
-              <div className="flex items-center gap-2 mt-2">
-                <h1 className="text-base font-bold text-slate-900">등록된 건물이 없습니다</h1>
+            {/* 연·월 미니 달력 팝오버 컨트롤 */}
+            <div ref={monthPickerRef} className="relative inline-flex items-center shrink-0">
+              <div className="inline-flex items-center bg-blue-50 text-blue-900 border border-blue-200 rounded-full p-0.5 text-xs font-bold">
                 <button
-                  onClick={() => setShowBuildingModal(true)}
-                  className="px-2.5 py-1 text-xs font-semibold bg-blue-600 text-white rounded-lg"
+                  type="button"
+                  onClick={() => handleShiftMonth(-1)}
+                  className="p-1.5 hover:bg-blue-100 rounded-full transition"
+                  title="이전 달"
                 >
-                  + 첫 건물 등록
+                  <ChevronLeft className="w-3.5 h-3.5 text-blue-700" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleToggleMonthPicker}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 hover:bg-blue-100/80 rounded-full transition cursor-pointer"
+                  title="달력에서 연·월 선택"
+                >
+                  <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>{currentMonthLabel}</span>
+                  <ChevronDown
+                    className={`w-3 h-3 text-blue-600 transition-transform ${
+                      isMonthPickerOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleShiftMonth(1)}
+                  className="p-1.5 hover:bg-blue-100 rounded-full transition"
+                  title="다음 달"
+                >
+                  <ChevronRight className="w-3.5 h-3.5 text-blue-700" />
                 </button>
               </div>
-            ) : (
-              <div className="mt-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <div ref={buildingMenuRef} className="relative">
-                    {buildings.length > 1 ? (
-                      <>
+
+              {isMonthPickerOpen && (
+                <div className="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-lg border border-slate-200 p-3.5 z-30">
+                  <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setPickerYear((y) => y - 1)}
+                      className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 transition"
+                      title="이전 연도"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <span className="text-sm font-extrabold text-slate-900">
+                      {pickerYear}년
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPickerYear((y) => y + 1)}
+                      className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 transition"
+                      title="다음 연도"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {MONTH_OPTIONS.map((m) => {
+                      const isSelected =
+                        pickerYear === selectedYear && m === selectedMonth;
+                      const isToday =
+                        pickerYear === todayYear && m === todayMonth;
+
+                      return (
                         <button
+                          key={m}
                           type="button"
-                          onClick={() => {
-                            setIsBuildingMenuOpen((prev) => !prev);
-                            setIsMonthPickerOpen(false);
-                          }}
-                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-extrabold border transition cursor-pointer ${
-                            isBuildingMenuOpen
-                              ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                              : 'bg-slate-50 hover:bg-slate-100 text-slate-900 border-slate-200'
+                          onClick={() => handleSelectPickerMonth(m)}
+                          className={`py-2 rounded-xl text-xs font-bold transition relative ${
+                            isSelected
+                              ? 'bg-blue-600 text-white shadow-xs'
+                              : isToday
+                              ? 'bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100'
+                              : 'text-slate-700 hover:bg-slate-100'
                           }`}
                         >
-                          {selectedBuildingId === 'all' ? (
-                            <>
-                              <Layers className="w-4 h-4 text-blue-500 shrink-0" />
-                              <span>전체 건물 ({buildings.length}개)</span>
-                            </>
-                          ) : (
-                            <>
-                              <Building2
-                                className={`w-4 h-4 shrink-0 ${
-                                  isBuildingMenuOpen ? 'text-blue-300' : 'text-blue-600'
-                                }`}
-                              />
-                              <span className="max-w-[200px] sm:max-w-[260px] truncate">
-                                {activeBuilding?.name}
-                              </span>
-                            </>
-                          )}
-                          <ChevronDown
-                            className={`w-4 h-4 transition-transform ${
-                              isBuildingMenuOpen ? 'rotate-180' : 'text-slate-400'
-                            }`}
-                          />
+                          {m}월
                         </button>
-
-                        {isBuildingMenuOpen && (
-                          <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-30 space-y-1">
-                            <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400">
-                              관리 건물 선택
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedBuildingId('all');
-                                setIsBuildingMenuOpen(false);
-                              }}
-                              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
-                                selectedBuildingId === 'all'
-                                  ? 'bg-blue-50 text-blue-700'
-                                  : 'text-slate-700 hover:bg-slate-50'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2">
-                                <Layers className="w-4 h-4 text-blue-600 shrink-0" />
-                                <span>전체 건물 한눈에 보기 ({buildings.length}개)</span>
-                              </div>
-                              {selectedBuildingId === 'all' && (
-                                <Check className="w-4 h-4 text-blue-600 shrink-0" />
-                              )}
-                            </button>
-
-                            <div className="border-t border-slate-100 my-1" />
-
-                            <div className="max-h-56 overflow-y-auto space-y-1">
-                              {buildings.map((b) => {
-                                const isSelected = selectedBuildingId === b.id;
-                                const isDelegated = b.user_id !== currentUserId;
-                                const unitCount = unitsData.filter(
-                                  (u) => u.building_id === b.id
-                                ).length;
-
-                                return (
-                                  <div
-                                    key={b.id}
-                                    className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl transition ${
-                                      isSelected
-                                        ? 'bg-blue-50/90 text-blue-900'
-                                        : 'hover:bg-slate-50 text-slate-800'
-                                    }`}
-                                  >
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedBuildingId(b.id);
-                                        setIsBuildingMenuOpen(false);
-                                      }}
-                                      className="flex-1 min-w-0 text-left flex items-start justify-between gap-2"
-                                    >
-                                      <div className="min-w-0 flex-1">
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                          <span className="text-xs font-extrabold truncate">
-                                            {b.name}
-                                          </span>
-                                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                                            {unitCount}호실
-                                          </span>
-                                          {isDelegated && (
-                                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
-                                              업무 대행 중
-                                            </span>
-                                          )}
-                                        </div>
-                                        {b.address && (
-                                          <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                                            {b.address}
-                                          </div>
-                                        )}
-                                      </div>
-                                      {isSelected && (
-                                        <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-                                      )}
-                                    </button>
-
-                                    {!isDelegated && (
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleDeleteBuilding(b);
-                                        }}
-                                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition shrink-0"
-                                        title="건물 삭제"
-                                      >
-                                        <Trash2 className="w-3.5 h-3.5" />
-                                      </button>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-
-                            <div className="border-t border-slate-100 pt-1.5">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIsBuildingMenuOpen(false);
-                                  setShowBuildingModal(true);
-                                }}
-                                className="w-full flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-bold text-blue-600 hover:bg-blue-50 transition"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>새 건물 등록하기</span>
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <div className="flex items-center gap-1.5">
-                        <h1 className="text-base font-bold text-slate-900 truncate">
-                          {activeBuilding?.name}
-                        </h1>
-                        {activeBuilding?.user_id === currentUserId && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteBuilding(activeBuilding)}
-                            className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                            title="건물 삭제"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
-                    )}
+                      );
+                    })}
                   </div>
 
-                  <button
-                    onClick={() => setShowBuildingModal(true)}
-                    className="inline-flex items-center gap-0.5 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
-                  >
-                    <Plus className="w-3 h-3" />
-                    <span>건물</span>
-                  </button>
-
-                  {canEditData && (
+                  <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400">
+                      오늘: {todayYear}년 {todayMonth}월
+                    </span>
                     <button
-                      onClick={openAddUnitModal}
-                      className="inline-flex items-center gap-0.5 px-2.5 py-1.5 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
+                      type="button"
+                      onClick={handleJumpToTodayMonth}
+                      className="font-bold text-blue-600 hover:text-blue-700 px-2 py-1 rounded-lg hover:bg-blue-50 transition"
                     >
-                      <Plus className="w-3 h-3" />
-                      <span>호실·계약</span>
+                      이번 달로 이동
                     </button>
-                  )}
-
-                  {ownedBuildings.length > 0 && (
-                    <button
-                      onClick={openMembersModal}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition"
-                    >
-                      <Users className="w-3 h-3" />
-                      <span>
-                        대리인
-                        {memberships.filter((m) => m.owner_user_id === currentUserId).length > 0
-                          ? ` (${memberships.filter((m) => m.owner_user_id === currentUserId).length})`
-                          : ''}
-                      </span>
-                    </button>
-                  )}
+                  </div>
                 </div>
-
-                {activeBuilding?.address && (
-                  <div className="flex items-center gap-1 text-[11px] text-slate-500 mt-1 truncate">
-                    <MapPin className="w-3 h-3 shrink-0 text-slate-400" />
-                    <span className="truncate">{activeBuilding.address}</span>
-                  </div>
-                )}
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
+          {/* 우측 계정 액션 */}
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleOpenMyPage}
@@ -1869,7 +1637,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => supabase.auth.signOut()}
-              className="p-2 text-slate-400 hover:text-slate-600 rounded-lg"
+              className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-xl transition"
               title="로그아웃"
             >
               <LogOut className="w-4 h-4" />
@@ -1878,53 +1646,311 @@ export default function App() {
         </div>
       </header>
 
-      <main className="max-w-2xl mx-auto px-4 pt-4 space-y-4">
+      {/* 본문 영역: 모바일 여백 + 태블릿/PC 폭 확장 */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-4 sm:space-y-5">
+        {/* 건물 선택 & 빠른 관리 바 */}
+        {buildings.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 flex-wrap">
+            <div>
+              <h1 className="text-base font-bold text-slate-900">등록된 건물이 없습니다</h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                첫 건물을 등록해 호실과 월세 수납을 관리해 보세요.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowBuildingModal(true)}
+              className="px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
+            >
+              + 첫 건물 등록
+            </button>
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div ref={buildingMenuRef} className="relative">
+                  {buildings.length > 1 ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsBuildingMenuOpen((prev) => !prev);
+                          setIsMonthPickerOpen(false);
+                        }}
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-extrabold border transition cursor-pointer ${
+                          isBuildingMenuOpen
+                            ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                            : 'bg-slate-50 hover:bg-slate-100 text-slate-900 border-slate-200'
+                        }`}
+                      >
+                        {selectedBuildingId === 'all' ? (
+                          <>
+                            <Layers className="w-4 h-4 text-blue-500 shrink-0" />
+                            <span>전체 건물 ({buildings.length}개)</span>
+                          </>
+                        ) : (
+                          <>
+                            <Building2
+                              className={`w-4 h-4 shrink-0 ${
+                                isBuildingMenuOpen ? 'text-blue-300' : 'text-blue-600'
+                              }`}
+                            />
+                            <span className="max-w-[220px] sm:max-w-[300px] truncate">
+                              {activeBuilding?.name}
+                            </span>
+                          </>
+                        )}
+                        <ChevronDown
+                          className={`w-4 h-4 transition-transform ${
+                            isBuildingMenuOpen ? 'rotate-180' : 'text-slate-400'
+                          }`}
+                        />
+                      </button>
+
+                      {isBuildingMenuOpen && (
+                        <div className="absolute left-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-30 space-y-1">
+                          <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400">
+                            관리 건물 선택
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedBuildingId('all');
+                              setIsBuildingMenuOpen(false);
+                            }}
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+                              selectedBuildingId === 'all'
+                                ? 'bg-blue-50 text-blue-700'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <Layers className="w-4 h-4 text-blue-600 shrink-0" />
+                              <span>전체 건물 한눈에 보기 ({buildings.length}개)</span>
+                            </div>
+                            {selectedBuildingId === 'all' && (
+                              <Check className="w-4 h-4 text-blue-600 shrink-0" />
+                            )}
+                          </button>
+
+                          <div className="border-t border-slate-100 my-1" />
+
+                          <div className="max-h-56 overflow-y-auto space-y-1">
+                            {buildings.map((b) => {
+                              const isSelected = selectedBuildingId === b.id;
+                              const isDelegated = b.user_id !== currentUserId;
+                              const unitCount = unitsData.filter(
+                                (u) => u.building_id === b.id
+                              ).length;
+
+                              return (
+                                <div
+                                  key={b.id}
+                                  className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl transition ${
+                                    isSelected
+                                      ? 'bg-blue-50/90 text-blue-900'
+                                      : 'hover:bg-slate-50 text-slate-800'
+                                  }`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedBuildingId(b.id);
+                                      setIsBuildingMenuOpen(false);
+                                    }}
+                                    className="flex-1 min-w-0 text-left flex items-start justify-between gap-2"
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="text-xs font-extrabold truncate">
+                                          {b.name}
+                                        </span>
+                                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                          {unitCount}호실
+                                        </span>
+                                        {isDelegated && (
+                                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                                            업무 대행 중
+                                          </span>
+                                        )}
+                                      </div>
+                                      {b.address && (
+                                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                                          {b.address}
+                                        </div>
+                                      )}
+                                    </div>
+                                    {isSelected && (
+                                      <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                                    )}
+                                  </button>
+
+                                  {!isDelegated && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteBuilding(b);
+                                      }}
+                                      className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition shrink-0"
+                                      title="건물 삭제"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <div className="border-t border-slate-100 pt-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsBuildingMenuOpen(false);
+                                setShowBuildingModal(true);
+                              }}
+                              className="w-full flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-bold text-blue-600 hover:bg-blue-50 transition"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>새 건물 등록하기</span>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                        {activeBuilding?.name}
+                      </h1>
+                      {activeBuilding?.user_id === currentUserId && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteBuilding(activeBuilding)}
+                          className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                          title="건물 삭제"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {activeBuilding?.address && (
+                  <div className="hidden sm:flex items-center gap-1 text-xs text-slate-500 truncate">
+                    <MapPin className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                    <span className="truncate">{activeBuilding.address}</span>
+                  </div>
+                )}
+              </div>
+
+              {activeBuilding?.address && (
+                <div className="flex sm:hidden items-center gap-1 text-[11px] text-slate-500 mt-1 truncate">
+                  <MapPin className="w-3 h-3 shrink-0 text-slate-400" />
+                  <span className="truncate">{activeBuilding.address}</span>
+                </div>
+              )}
+            </div>
+
+            {/* 관리 액션 버튼 그룹 */}
+            <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowBuildingModal(true)}
+                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>건물 추가</span>
+              </button>
+
+              {canEditData && (
+                <button
+                  type="button"
+                  onClick={openAddUnitModal}
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>호실·계약 추가</span>
+                </button>
+              )}
+
+              {ownedBuildings.length > 0 && (
+                <button
+                  type="button"
+                  onClick={openMembersModal}
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition"
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>
+                    대리인
+                    {memberships.filter((m) => m.owner_user_id === currentUserId).length > 0
+                      ? ` (${memberships.filter((m) => m.owner_user_id === currentUserId).length})`
+                      : ''}
+                  </span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* KPI 요약 바 */}
-        <div className="grid grid-cols-3 gap-2.5">
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200">
-            <div className="text-xs text-slate-500">임대 현황</div>
-            <div className="text-lg font-bold mt-1">{summary.leasedCount}개 호실</div>
-            <div className="text-[11px] text-emerald-600 font-medium mt-0.5">
-              공실 {summary.vacantCount}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between">
+            <div>
+              <div className="text-xs font-medium text-slate-500">임대 현황</div>
+              <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1">
+                {summary.leasedCount}개 호실
+              </div>
+            </div>
+            <div className="text-xs text-emerald-600 font-semibold sm:mt-1">
+              공실 {summary.vacantCount}개
             </div>
           </div>
 
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200">
-            <div className="text-xs text-slate-500">{currentMonthLabel} 월세</div>
-            <div className="text-lg font-bold mt-1 text-blue-700">
-              {(summary.currentTotalRent / 10000).toLocaleString()}만 원
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between">
+            <div>
+              <div className="text-xs font-medium text-slate-500">{currentMonthLabel} 월세</div>
+              <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-blue-700">
+                {(summary.currentTotalRent / 10000).toLocaleString()}만 원
+              </div>
             </div>
-            <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+            <div className="text-xs text-slate-500 font-medium sm:mt-1">
               관리비 {(summary.currentTotalMaint / 10000).toLocaleString()}만 원 별도
             </div>
           </div>
 
-          <div className="bg-white p-3.5 rounded-2xl border border-slate-200">
-            <div className="text-xs text-slate-500">{shortMonthLabel} 할 일</div>
-            <div className="text-lg font-bold mt-1 text-amber-600">
-              미납 {summary.unpaidCount} · 발행 {summary.unissuedTaxCount}
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between">
+            <div>
+              <div className="text-xs font-medium text-slate-500">{shortMonthLabel} 할 일</div>
+              <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-amber-600">
+                미납 {summary.unpaidCount} · 발행 {summary.unissuedTaxCount}
+              </div>
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">
-              만기90일내 {summary.expiring90Count}개
+            <div className="text-xs text-slate-400 sm:mt-1">
+              만기 90일내 {summary.expiring90Count}개
             </div>
           </div>
         </div>
 
-        {/* 일괄 처리 액션 바 (스케줄 일괄 생성 / 미납 일괄 입금완료) */}
+        {/* 일괄 처리 액션 바 */}
         {canEditData && buildingScopedUnits.length > 0 && (
-          <div className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2 flex-wrap bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs">
             <div className="text-slate-600 font-medium">
               {summary.missingScheduleCount > 0
-                ? `미생성 스케줄 ${summary.missingScheduleCount}건`
-                : `${currentMonthLabel} 청구 준비 완료`}
+                ? `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
+                : `${currentMonthLabel} 청구 스케줄 준비 완료`}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               {summary.missingScheduleCount > 0 && (
                 <button
                   type="button"
                   onClick={handleBulkGenerateSchedule}
                   disabled={bulkProcessing}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{shortMonthLabel} 일괄 생성</span>
@@ -1935,7 +1961,7 @@ export default function App() {
                   type="button"
                   onClick={handleBulkMarkPaid}
                   disabled={bulkProcessing}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   <span>미납 일괄 입금</span>
@@ -1957,7 +1983,7 @@ export default function App() {
             <button
               key={tab.key}
               onClick={() => setFilter(tab.key)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+              className={`px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                 filter === tab.key
                   ? 'bg-slate-900 text-white'
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
@@ -1968,7 +1994,7 @@ export default function App() {
           ))}
         </div>
 
-        {/* 호실 카드 리스트 */}
+        {/* 호실 카드 그리드: 모바일 1열 / 태블릿 가로·PC 2열 / 와이드 PC 3열 */}
         {loading ? (
           <div className="text-center py-12 text-sm text-slate-400">
             {currentMonthLabel} 데이터 불러오는 중...
@@ -1985,7 +2011,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={buildings.length === 0 ? () => setShowBuildingModal(true) : openAddUnitModal}
-                className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition"
+                className="inline-flex items-center gap-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{buildings.length === 0 ? '첫 건물 등록하기' : '신규 호실·계약 추가'}</span>
@@ -1993,7 +2019,7 @@ export default function App() {
             )}
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
             {filteredUnits.map((item) => {
               const lease = item.activeLease;
               const tenant = item.tenant;
@@ -2033,125 +2059,131 @@ export default function App() {
               return (
                 <div
                   key={item.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3"
+                  className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between gap-3"
                 >
-                  {(selectedBuildingId === 'all' && buildings.length > 1 && item.buildings?.name) ||
-                  isItemDelegated ? (
-                    <div className="flex items-center justify-between text-[11px]">
-                      {selectedBuildingId === 'all' &&
-                      buildings.length > 1 &&
-                      item.buildings?.name ? (
-                        <span className="font-medium text-slate-400 flex items-center gap-1">
-                          <Building2 className="w-3 h-3" />
-                          <span>{item.buildings.name}</span>
-                        </span>
-                      ) : (
-                        <span />
-                      )}
-                      {isItemDelegated && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-indigo-50 text-indigo-700">
-                          <Briefcase className="w-2.5 h-2.5" />
-                          <span>업무 대행 중</span>
-                        </span>
-                      )}
-                    </div>
-                  ) : null}
-
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-base font-extrabold text-slate-900">
-                          {item.unit_no}
-                        </span>
-                        <span className="text-sm font-bold text-slate-800">
-                          {tenant?.company_name || '공실'}
-                        </span>
-                        {tenant?.tenant_name && (
-                          <span className="text-xs text-slate-500">· {tenant.tenant_name}</span>
+                  <div className="space-y-3">
+                    {(selectedBuildingId === 'all' && buildings.length > 1 && item.buildings?.name) ||
+                    isItemDelegated ? (
+                      <div className="flex items-center justify-between text-[11px]">
+                        {selectedBuildingId === 'all' &&
+                        buildings.length > 1 &&
+                        item.buildings?.name ? (
+                          <span className="font-medium text-slate-400 flex items-center gap-1 truncate">
+                            <Building2 className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{item.buildings.name}</span>
+                          </span>
+                        ) : (
+                          <span />
+                        )}
+                        {isItemDelegated && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-indigo-50 text-indigo-700 shrink-0">
+                            <Briefcase className="w-2.5 h-2.5" />
+                            <span>업무 대행 중</span>
+                          </span>
                         )}
                       </div>
-                      {tenant?.contact_note && (
-                        <div className="text-[11px] text-amber-700 mt-0.5">
-                          * {tenant.contact_note}
-                        </div>
-                      )}
-                      {item.memo && (
-                        <div className="text-[11px] text-slate-500 mt-0.5">메모: {item.memo}</div>
-                      )}
-                    </div>
+                    ) : null}
 
-                    <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
-                      {dday && dday.tier && (
-                        <span
-                          className={`px-2 py-0.5 text-[11px] font-bold rounded-md ${ddayBadgeClass}`}
-                        >
-                          만기 {dday.label}
-                        </span>
-                      )}
-                      {lease?.is_prepaid && (
-                        <span className="px-2 py-0.5 text-[11px] font-semibold bg-purple-50 text-purple-700 rounded-md">
-                          선입금
-                        </span>
-                      )}
-                      {lease?.next_rent_agreed && (
-                        <span className="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 rounded-md">
-                          {isScheduledRentActive ? '인상적용중' : '인상예정'}
-                        </span>
-                      )}
-                      <button
-                        onClick={() => openDetailModal(item, 'info')}
-                        className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
-                      >
-                        <SlidersHorizontal className="w-3 h-3" />
-                        <span>상세·사진·중개</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {lease && (
-                    <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-slate-500">
-                          월 임대료 ({vatMode === 'inclusive' ? 'VAT 포함' : 'VAT 별도'})
-                        </span>
-                        <span className="font-bold text-slate-900 text-right">
-                          {(displayedRent / 10000).toLocaleString()}만 원
-                          {displayedMaint > 0 && (
-                            <span className="text-slate-600 font-semibold">
-                              {' '}
-                              + 관리비 {(displayedMaint / 10000).toLocaleString()}만
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-base font-extrabold text-slate-900">
+                            {item.unit_no}
+                          </span>
+                          <span className="text-sm font-bold text-slate-800 truncate">
+                            {tenant?.company_name || '공실'}
+                          </span>
+                          {tenant?.tenant_name && (
+                            <span className="text-xs text-slate-500 truncate">
+                              · {tenant.tenant_name}
                             </span>
                           )}
-                          <span className="text-slate-400 font-normal block sm:inline">
-                            {' '}
-                            (합계 {displayedTotalWithVat.toLocaleString()}원)
-                          </span>
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-slate-500 flex-wrap gap-1">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5" /> 계약일 {lease.contract_date}
-                          {lease.end_date ? ` ~ ${lease.end_date}` : ''}
-                        </span>
-                        {lease.move_in_date && (
-                          <span className="text-purple-700 font-medium">
-                            입주일 {lease.move_in_date}
-                          </span>
+                        </div>
+                        {tenant?.contact_note && (
+                          <div className="text-[11px] text-amber-700 mt-0.5 line-clamp-1">
+                            * {tenant.contact_note}
+                          </div>
+                        )}
+                        {item.memo && (
+                          <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                            메모: {item.memo}
+                          </div>
                         )}
                       </div>
 
-                      {lease.next_rent_agreed && (
-                        <div className="flex items-center gap-1.5 text-blue-700 font-medium pt-1 border-t border-slate-200/70">
-                          <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-                          <span>
-                            {lease.next_rent_effective_date}부터{' '}
-                            {(lease.next_rent_amount / 10000).toLocaleString()}만 원 인상 합의 완료
+                      <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+                        {dday && dday.tier && (
+                          <span
+                            className={`px-2 py-0.5 text-[11px] font-bold rounded-md ${ddayBadgeClass}`}
+                          >
+                            만기 {dday.label}
+                          </span>
+                        )}
+                        {lease?.is_prepaid && (
+                          <span className="px-2 py-0.5 text-[11px] font-semibold bg-purple-50 text-purple-700 rounded-md">
+                            선입금
+                          </span>
+                        )}
+                        {lease?.next_rent_agreed && (
+                          <span className="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 rounded-md">
+                            {isScheduledRentActive ? '인상적용중' : '인상예정'}
+                          </span>
+                        )}
+                        <button
+                          onClick={() => openDetailModal(item, 'info')}
+                          className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
+                        >
+                          <SlidersHorizontal className="w-3 h-3" />
+                          <span>상세·사진·중개</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {lease && (
+                      <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-slate-500 shrink-0">
+                            월 임대료 ({vatMode === 'inclusive' ? 'VAT 포함' : 'VAT 별도'})
+                          </span>
+                          <span className="font-bold text-slate-900 text-right">
+                            {(displayedRent / 10000).toLocaleString()}만 원
+                            {displayedMaint > 0 && (
+                              <span className="text-slate-600 font-semibold">
+                                {' '}
+                                + 관리비 {(displayedMaint / 10000).toLocaleString()}만
+                              </span>
+                            )}
+                            <span className="text-slate-400 font-normal block sm:inline">
+                              {' '}
+                              (합계 {displayedTotalWithVat.toLocaleString()}원)
+                            </span>
                           </span>
                         </div>
-                      )}
-                    </div>
-                  )}
+
+                        <div className="flex items-center justify-between text-slate-500 flex-wrap gap-1">
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5" /> 계약일 {lease.contract_date}
+                            {lease.end_date ? ` ~ ${lease.end_date}` : ''}
+                          </span>
+                          {lease.move_in_date && (
+                            <span className="text-purple-700 font-medium">
+                              입주일 {lease.move_in_date}
+                            </span>
+                          )}
+                        </div>
+
+                        {lease.next_rent_agreed && (
+                          <div className="flex items-center gap-1.5 text-blue-700 font-medium pt-1 border-t border-slate-200/70">
+                            <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {lease.next_rent_effective_date}부터{' '}
+                              {(lease.next_rent_amount / 10000).toLocaleString()}만 원 인상 합의 완료
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                   {lease && (
                     <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
@@ -2166,7 +2198,7 @@ export default function App() {
                       >
                         {payment?.is_paid ? (
                           <>
-                            <CheckCircle2 className="w-4 h-4" />
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
                             <span>
                               {lease?.is_prepaid
                                 ? `${shortMonthLabel} 선입금 완료 (${payment.paid_date || ''})`
@@ -2175,7 +2207,7 @@ export default function App() {
                           </>
                         ) : (
                           <>
-                            <Clock className="w-4 h-4" />
+                            <Clock className="w-4 h-4 shrink-0" />
                             <span>{shortMonthLabel} 입금확인 누르기</span>
                           </>
                         )}
