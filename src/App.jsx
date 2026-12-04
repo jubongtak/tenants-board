@@ -25,6 +25,7 @@ const supabase = createClient(
   import.meta.env.VITE_SUPABASE_ANON_KEY
 );
 
+const APP_NAME = '임대체크';
 const CURRENT_YEAR_MONTH = '2026-12';
 
 export default function App() {
@@ -86,6 +87,7 @@ export default function App() {
   });
 
   useEffect(() => {
+    document.title = `${APP_NAME} · 동탄 아이티밸리2차`;
     document.documentElement.lang = 'ko';
     document.documentElement.setAttribute('translate', 'no');
 
@@ -239,7 +241,7 @@ export default function App() {
     });
   }, [unitsData, filter]);
 
-  // 입금 버튼 클릭: 미납이면 날짜 선택 모달 오픈, 이미 입금완료면 클릭 시 입금일 수정 또는 입금취소 선택 가능
+  // 입금 버튼 클릭
   function handleOpenPaymentModal(item) {
     if (!item.currentPayment) return;
     const today = new Date().toISOString().slice(0, 10);
@@ -318,7 +320,7 @@ export default function App() {
     const t = item.tenant;
     const p = item.currentPayment;
     const summaryText = [
-      `[전자세금계산서 발행정보 - ${item.unit_no}]`,
+      `[${APP_NAME} 전자세금계산서 발행정보 - ${item.unit_no}]`,
       `상호: ${t?.company_name || ''}`,
       `사업자등록번호: ${t?.business_reg_no || ''}`,
       `성명(대표/담당): ${t?.ceo_name || t?.tenant_name || ''}`,
@@ -544,10 +546,10 @@ export default function App() {
         >
           <div className="flex items-center gap-2 text-slate-900 font-bold text-lg">
             <Building2 className="w-5 h-5 text-blue-600" />
-            <span>지산 임대관리 보드</span>
+            <span>{APP_NAME}</span>
           </div>
           <p className="text-xs text-slate-500">
-            Supabase Authentication에 등록한 관리자 계정으로 로그인하세요.
+            호실 수납·세금계산서·점검 보드에 접속하려면 관리자 계정으로 로그인하세요.
           </p>
           {authError && (
             <div className="text-xs text-red-600 bg-red-50 p-2.5 rounded-lg">{authError}</div>
@@ -587,7 +589,7 @@ export default function App() {
           <div>
             <div className="flex items-center gap-1.5 text-xs text-blue-600 font-semibold">
               <Building2 className="w-3.5 h-3.5" />
-              <span>동탄 아이티밸리2차 지식산업센터</span>
+              <span>{APP_NAME} · 동탄 아이티밸리2차 지식산업센터</span>
             </div>
             <h1 className="text-base font-bold text-slate-900 mt-0.5">
               호실·수납·세금계산서 보드 ({CURRENT_YEAR_MONTH})
@@ -830,7 +832,7 @@ export default function App() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-semibold text-emerald-600">
-                  {CURRENT_YEAR_MONTH}분 임대료 수납 처리
+                  {APP_NAME} · {CURRENT_YEAR_MONTH}분 수납 처리
                 </span>
                 <h2 className="text-lg font-bold text-slate-900">
                   {paymentModalItem.unit_no} · {paymentModalItem.tenant?.company_name}
@@ -1036,7 +1038,9 @@ export default function App() {
           <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs font-semibold text-blue-600">호실 통합 관리</span>
+                <span className="text-xs font-semibold text-blue-600">
+                  {APP_NAME} · 호실 통합 관리
+                </span>
                 <h2 className="text-lg font-bold text-slate-900">
                   {detailUnit.unit_no} · {detailUnit.tenant?.company_name || '공실'}
                 </h2>
