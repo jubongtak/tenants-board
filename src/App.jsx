@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from 'react';
+import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import {
   Building2,
@@ -21,6 +21,7 @@ import {
   MapPin,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
 } from 'lucide-react';
 
 const supabase = createClient(
@@ -30,7 +31,6 @@ const supabase = createClient(
 
 const APP_NAME = '임대체크';
 const APP_TAGLINE = '임대인을 위한 스마트 관리 보드';
-const YEAR_OPTIONS = [2024, 2025, 2026, 2027, 2028];
 const MONTH_OPTIONS = Array.from({ length: 12 }, (_, idx) => idx + 1);
 
 function formatYearMonth(year, month) {
@@ -45,14 +45,23 @@ function shiftYearMonth(year, month, deltaMonths) {
 }
 
 export default function App() {
+  const now = useMemo(() => new Date(), []);
+  const todayYear = now.getFullYear();
+  const todayMonth = now.getMonth() + 1;
+
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
-  // 조회 기준 연·월 상태 (기본값: 2026년 12월)
-  const [selectedYear, setSelectedYear] = useState(2026);
-  const [selectedMonth, setSelectedMonth] = useState(12);
+  // 조회 기준 연·월 상태
+  const [selectedYear, setSelectedYear] = useState(todayYear);
+  const [selectedMonth, setSelectedMonth] = useState(todayMonth);
+
+  // 연·월 팝오버 달력 상태
+  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState(todayYear);
+  const monthPickerRef = useRef(null);
 
   // 건물 및 호실 데이터
   const [buildings, setBuildings] = useState([]);
@@ -119,10 +128,18 @@ export default function App() {
   const currentMonthLabel = `${selectedYear}년 ${selectedMonth}월`;
   const shortMonthLabel = `${selectedMonth}월분`;
 
-  const yearChoices = useMemo(() => {
-    if (YEAR_OPTIONS.includes(selectedYear)) return YEAR_OPTIONS;
-    return [...YEAR_OPTIONS, selectedYear].sort((a, b) => a - b);
-  }, [selectedYear]);
+  // 팝오버 바깥 클릭 시 달력 닫기
+  useEffect(() => {
+    function handleOutsideClick(event) {
+      if (monthPickerRef.current && !monthPickerRef.current.contains(event.target)) {
+        setIsMonthPickerOpen(false);
+      }
+    }
+    if (isMonthPickerOpen) {
+      document.addEventListener('mousedown', handleOutsideClick);
+    }
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [isMonthPickerOpen]);
 
   // 현재 선택된 건물 정보
   const activeBuilding = useMemo(() => {
@@ -248,6 +265,27 @@ export default function App() {
     const next = shiftYearMonth(selectedYear, selectedMonth, delta);
     setSelectedYear(next.year);
     setSelectedMonth(next.month);
+    setPickerYear(next.year);
+  }
+
+  function handleToggleMonthPicker() {
+    if (!isMonthPickerOpen) {
+      setPickerYear(selectedYear);
+    }
+    setIsMonthPickerOpen((prev) => !prev);
+  }
+
+  function handleSelectPickerMonth(monthNum) {
+    setSelectedYear(pickerYear);
+    setSelectedMonth(monthNum);
+    setIsMonthPickerOpen(false);
+  }
+
+  function handleJumpToTodayMonth() {
+    setSelectedYear(todayYear);
+    setSelectedMonth(todayMonth);
+    setPickerYear(todayYear);
+    setIsMonthPickerOpen(false);
   }
 
   // 상단 앱 이름 클릭 시 홈 화면으로 초기화 이동
@@ -256,6 +294,7 @@ export default function App() {
     if (buildings.length > 1) {
       setSelectedBuildingId('all');
     }
+    setIsMonthPickerOpen(false);
     setDetailUnit(null);
     setSelectedInvoiceItem(null);
     setPaymentModalItem(null);
@@ -744,8 +783,8 @@ export default function App() {
 
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 pb-16">
-      {/* 상단 헤더: 앱 이름 홈 버튼 + 연·월 전환기 + 건물명/주소 */}
-      <header className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-3.5">
+      {/* 상단 헤더: 앱 이름 홈 버튼 + 미니 달력 팝오버 연·월 선택기 + 건물명/주소 */}
+      <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-4 py-3.5">
         <div className="max-w-2xl mx-auto flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
@@ -759,53 +798,111 @@ export default function App() {
                 <span>{APP_NAME}</span>
               </button>
 
-              {/* 연·월 이동 컨트롤 */}
-              <div className="inline-flex items-center gap-0.5 bg-blue-50 text-blue-800 border border-blue-200 rounded-full px-1.5 py-0.5 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => handleShiftMonth(-1)}
-                  className="p-0.5 hover:bg-blue-100 rounded-full transition"
-                  title="이전 달"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" />
-                </button>
+              {/* 연·월 미니 달력 팝오버 컨트롤 */}
+              <div ref={monthPickerRef} className="relative inline-flex items-center">
+                <div className="inline-flex items-center bg-blue-50 text-blue-900 border border-blue-200 rounded-full p-0.5 text-xs font-bold">
+                  <button
+                    type="button"
+                    onClick={() => handleShiftMonth(-1)}
+                    className="p-1 hover:bg-blue-100 rounded-full transition"
+                    title="이전 달"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 text-blue-700" />
+                  </button>
 
-                <Calendar className="w-3 h-3 text-blue-600 mx-0.5 shrink-0" />
+                  <button
+                    type="button"
+                    onClick={handleToggleMonthPicker}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 hover:bg-blue-100/80 rounded-full transition cursor-pointer"
+                    title="달력에서 연·월 선택"
+                  >
+                    <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                    <span>{currentMonthLabel}</span>
+                    <ChevronDown
+                      className={`w-3 h-3 text-blue-600 transition-transform ${
+                        isMonthPickerOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
 
-                <select
-                  aria-label="조회 연도 선택"
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(Number(e.target.value))}
-                  className="bg-transparent font-bold text-blue-900 focus:outline-none cursor-pointer pr-0.5"
-                >
-                  {yearChoices.map((yr) => (
-                    <option key={yr} value={yr}>
-                      {yr}년
-                    </option>
-                  ))}
-                </select>
+                  <button
+                    type="button"
+                    onClick={() => handleShiftMonth(1)}
+                    className="p-1 hover:bg-blue-100 rounded-full transition"
+                    title="다음 달"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5 text-blue-700" />
+                  </button>
+                </div>
 
-                <select
-                  aria-label="조회 월 선택"
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(Number(e.target.value))}
-                  className="bg-transparent font-bold text-blue-900 focus:outline-none cursor-pointer"
-                >
-                  {MONTH_OPTIONS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}월
-                    </option>
-                  ))}
-                </select>
+                {/* 미니 달력 팝오버 카드 */}
+                {isMonthPickerOpen && (
+                  <div className="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-lg border border-slate-200 p-3.5 z-30">
+                    {/* 연도 전환 헤더 */}
+                    <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setPickerYear((y) => y - 1)}
+                        className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 transition"
+                        title="이전 연도"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <span className="text-sm font-extrabold text-slate-900">
+                        {pickerYear}년
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPickerYear((y) => y + 1)}
+                        className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-600 transition"
+                        title="다음 연도"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
 
-                <button
-                  type="button"
-                  onClick={() => handleShiftMonth(1)}
-                  className="p-0.5 hover:bg-blue-100 rounded-full transition"
-                  title="다음 달"
-                >
-                  <ChevronRight className="w-3.5 h-3.5" />
-                </button>
+                    {/* 1월 ~ 12월 그리드 */}
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {MONTH_OPTIONS.map((m) => {
+                        const isSelected =
+                          pickerYear === selectedYear && m === selectedMonth;
+                        const isToday =
+                          pickerYear === todayYear && m === todayMonth;
+
+                        return (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => handleSelectPickerMonth(m)}
+                            className={`py-2 rounded-xl text-xs font-bold transition relative ${
+                              isSelected
+                                ? 'bg-blue-600 text-white shadow-xs'
+                                : isToday
+                                ? 'bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100'
+                                : 'text-slate-700 hover:bg-slate-100'
+                            }`}
+                          >
+                            {m}월
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* 하단 이번 달 바로가기 */}
+                    <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
+                      <span className="text-slate-400">
+                        오늘: {todayYear}년 {todayMonth}월
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleJumpToTodayMonth}
+                        className="font-bold text-blue-600 hover:text-blue-700 px-2 py-1 rounded-lg hover:bg-blue-50 transition"
+                      >
+                        이번 달로 이동
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 
