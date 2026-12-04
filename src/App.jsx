@@ -29,6 +29,9 @@ import {
   User,
   Lock,
   Phone,
+  Sparkles,
+  CheckCheck,
+  DoorOpen,
 } from 'lucide-react';
 
 const supabase = createClient(
@@ -49,6 +52,43 @@ function shiftYearMonth(year, month, deltaMonths) {
   const nextYear = Math.floor(totalMonths / 12);
   const nextMonth = (totalMonths % 12) + 1;
   return { year: nextYear, month: nextMonth };
+}
+
+function calcBillingAmounts({ rent, maintenanceFee = 0, vatMode = 'separate' }) {
+  const baseSum = Math.max(0, Number(rent || 0)) + Math.max(0, Number(maintenanceFee || 0));
+  if (vatMode === 'inclusive') {
+    const supplyAmount = Math.round(baseSum / 1.1);
+    const vatAmount = Math.max(0, baseSum - supplyAmount);
+    return {
+      supplyAmount,
+      vatAmount,
+      totalAmount: baseSum,
+    };
+  }
+  const supplyAmount = baseSum;
+  const vatAmount = Math.round(supplyAmount * 0.1);
+  return {
+    supplyAmount,
+    vatAmount,
+    totalAmount: supplyAmount + vatAmount,
+  };
+}
+
+function getLeaseDdayInfo(endDateStr, todayStr) {
+  if (!endDateStr) return null;
+  const endMs = new Date(`${endDateStr}T00:00:00`).getTime();
+  const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
+  if (Number.isNaN(endMs) || Number.isNaN(todayMs)) return null;
+  const diffDays = Math.ceil((endMs - todayMs) / (1000 * 60 * 60 * 24));
+  let tier = null;
+  if (diffDays <= 30) tier = 'd30';
+  else if (diffDays <= 60) tier = 'd60';
+  else if (diffDays <= 90) tier = 'd90';
+
+  const label =
+    diffDays > 0 ? `D-${diffDays}` : diffDays === 0 ? 'D-Day' : `만기 +${Math.abs(diffDays)}일`;
+
+  return { diffDays, tier, label };
 }
 
 export default function App() {
@@ -97,6 +137,7 @@ export default function App() {
   const [unitsData, setUnitsData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [bulkProcessing, setBulkProcessing] = useState(false);
 
   // 건물 추가 모달 상태
   const [showBuildingModal, setShowBuildingModal] = useState(false);
@@ -104,7 +145,7 @@ export default function App() {
   const [newBuildingAddress, setNewBuildingAddress] = useState('');
   const [savingBuilding, setSavingBuilding] = useState(false);
 
-  // 실무 대리인(경리·공동관리자) 관리 모달 상태
+  // 실무 대리인 관리 모달 상태
   const [showMembersModal, setShowMembersModal] = useState(false);
   const [memberBuildingId, setMemberBuildingId] = useState('');
   const [memberEmailInput, setMemberEmailInput] = useState('');
@@ -126,8 +167,11 @@ export default function App() {
     tax_email: '',
     contact_note: '',
     contract_date: todayStr,
+    end_date: '',
     move_in_date: '',
     monthly_rent: '',
+    maintenance_fee: '',
+    vat_mode: 'separate',
     is_prepaid: false,
   });
 
@@ -146,6 +190,7 @@ export default function App() {
   const [detailUnit, setDetailUnit] = useState(null);
   const [detailTab, setDetailTab] = useState('info');
   const [savingDetail, setSavingDetail] = useState(false);
+  const [endingLease, setEndingLease] = useState(false);
 
   // 상세 모달 - 정보 수정 폼
   const [editForm, setEditForm] = useState({
@@ -155,6 +200,9 @@ export default function App() {
     tax_email: '',
     contact_note: '',
     monthly_rent: 0,
+    maintenance_fee: 0,
+    vat_mode: 'separate',
+    end_date: '',
     special_terms: '',
     unit_memo: '',
   });
@@ -309,8 +357,10 @@ export default function App() {
             id,
             status,
             contract_date,
+            end_date,
             move_in_date,
             monthly_rent,
+            maintenance_fee,
             vat_mode,
             is_prepaid,
             next_rent_amount,
@@ -335,6 +385,7 @@ export default function App() {
               paid_date,
               supply_amount,
               vat_amount,
+              maintenance_fee,
               total_amount,
               tax_invoice_status,
               tax_invoice_issued_date
@@ -400,7 +451,6 @@ export default function App() {
     setShowMyPageModal(true);
   }
 
-  // 개인정보(표시 이름·연락처) 저장
   async function handleSaveProfile(e) {
     e.preventDefault();
     if (!session?.user?.id) return;
@@ -416,17 +466,13 @@ export default function App() {
 
     setSavingProfile(false);
     if (error) {
-      setProfileMessage({
-        type: 'error',
-        text: `저장 실패: ${error.message} (profiles 테이블 생성 여부를 확인하세요)`,
-      });
+      setProfileMessage({ type: 'error', text: `저장 실패: ${error.message}` });
       return;
     }
 
     setProfileMessage({ type: 'success', text: '연락처 및 프로필 정보가 저장되었습니다.' });
   }
 
-  // 비밀번호 변경
   async function handleChangePassword(e) {
     e.preventDefault();
     setPasswordMessage({ type: '', text: '' });
@@ -661,8 +707,11 @@ export default function App() {
       tax_email: '',
       contact_note: '',
       contract_date: todayStr,
+      end_date: '',
       move_in_date: '',
       monthly_rent: '',
+      maintenance_fee: '',
+      vat_mode: 'separate',
       is_prepaid: false,
     });
     setShowAddUnitModal(true);
@@ -716,6 +765,9 @@ export default function App() {
       }
 
       const rentAmount = Number(newUnitForm.monthly_rent || 0);
+      const maintFee = Number(newUnitForm.maintenance_fee || 0);
+      const vatMode = newUnitForm.vat_mode || 'separate';
+
       const { data: leaseRow, error: leaseErr } = await supabase
         .from('leases')
         .insert({
@@ -724,9 +776,11 @@ export default function App() {
           tenant_id: tenantRow.id,
           status: 'active',
           contract_date: newUnitForm.contract_date || todayStr,
+          end_date: newUnitForm.end_date || null,
           move_in_date: newUnitForm.move_in_date || null,
           monthly_rent: rentAmount,
-          vat_mode: 'separate',
+          maintenance_fee: maintFee,
+          vat_mode: vatMode,
           is_prepaid: newUnitForm.is_prepaid,
           next_rent_agreed: false,
         })
@@ -739,17 +793,23 @@ export default function App() {
         return;
       }
 
-      const vat = Math.round(rentAmount * 0.1);
+      const billed = calcBillingAmounts({
+        rent: rentAmount,
+        maintenanceFee: maintFee,
+        vatMode,
+      });
+
       await supabase.from('rent_invoices_payments').insert({
         user_id: ownerUserId,
         lease_id: leaseRow.id,
         year_month: currentYearMonth,
         is_paid: newUnitForm.is_prepaid,
         paid_date: newUnitForm.is_prepaid ? newUnitForm.move_in_date || todayStr : null,
-        paid_amount: newUnitForm.is_prepaid ? rentAmount + vat : null,
-        supply_amount: rentAmount,
-        vat_amount: vat,
-        total_amount: rentAmount + vat,
+        paid_amount: newUnitForm.is_prepaid ? billed.totalAmount : null,
+        supply_amount: billed.supplyAmount,
+        vat_amount: billed.vatAmount,
+        maintenance_fee: maintFee,
+        total_amount: billed.totalAmount,
         tax_invoice_status: newUnitForm.is_prepaid ? 'prepaid_skip' : 'unissued',
       });
     }
@@ -768,28 +828,50 @@ export default function App() {
     let leasedCount = 0;
     let vacantCount = 0;
     let currentTotalRent = 0;
+    let currentTotalMaint = 0;
     let nextYearTotalRent = 0;
     let unpaidCount = 0;
     let unissuedTaxCount = 0;
+    let expiring90Count = 0;
+    let missingScheduleCount = 0;
 
     buildingScopedUnits.forEach((item) => {
       if (item.status === 'leased' && item.activeLease) {
         leasedCount += 1;
-        const rent = Number(item.activeLease.monthly_rent || 0);
+        const lease = item.activeLease;
+        const isScheduledRentActive =
+          lease.next_rent_agreed &&
+          lease.next_rent_effective_date &&
+          `${currentYearMonth}-01` >= lease.next_rent_effective_date;
+        const rent = Number(
+          isScheduledRentActive ? lease.next_rent_amount || lease.monthly_rent : lease.monthly_rent || 0
+        );
+        const maint = Number(lease.maintenance_fee || 0);
+
         currentTotalRent += rent;
-        nextYearTotalRent += item.activeLease.next_rent_agreed
-          ? Number(item.activeLease.next_rent_amount || rent)
+        currentTotalMaint += maint;
+        nextYearTotalRent += lease.next_rent_agreed
+          ? Number(lease.next_rent_amount || rent)
           : rent;
 
-        if (item.currentPayment && !item.currentPayment.is_paid) {
-          unpaidCount += 1;
+        const dday = getLeaseDdayInfo(lease.end_date, todayStr);
+        if (dday && dday.diffDays <= 90) {
+          expiring90Count += 1;
         }
-        if (
-          item.currentPayment &&
-          item.currentPayment.is_paid &&
-          item.currentPayment.tax_invoice_status === 'unissued'
-        ) {
-          unissuedTaxCount += 1;
+
+        if (!item.currentPayment) {
+          missingScheduleCount += 1;
+          if (!lease.is_prepaid) unpaidCount += 1;
+        } else {
+          if (!item.currentPayment.is_paid) {
+            unpaidCount += 1;
+          }
+          if (
+            item.currentPayment.is_paid &&
+            item.currentPayment.tax_invoice_status === 'unissued'
+          ) {
+            unissuedTaxCount += 1;
+          }
         }
       } else {
         vacantCount += 1;
@@ -800,16 +882,19 @@ export default function App() {
       leasedCount,
       vacantCount,
       currentTotalRent,
+      currentTotalMaint,
       nextYearTotalRent,
       unpaidCount,
       unissuedTaxCount,
+      expiring90Count,
+      missingScheduleCount,
     };
-  }, [buildingScopedUnits]);
+  }, [buildingScopedUnits, currentYearMonth, todayStr]);
 
   const filteredUnits = useMemo(() => {
     return buildingScopedUnits.filter((item) => {
       if (filter === 'unpaid') {
-        return item.currentPayment && !item.currentPayment.is_paid;
+        return item.activeLease && (!item.currentPayment || !item.currentPayment.is_paid);
       }
       if (filter === 'tax_needed') {
         return (
@@ -818,12 +903,16 @@ export default function App() {
           item.currentPayment.tax_invoice_status === 'unissued'
         );
       }
+      if (filter === 'expiring_90') {
+        const dday = getLeaseDdayInfo(item.activeLease?.end_date, todayStr);
+        return Boolean(item.activeLease && dday && dday.diffDays <= 90);
+      }
       if (filter === 'special') {
         return item.activeLease?.is_prepaid || item.activeLease?.next_rent_agreed;
       }
       return true;
     });
-  }, [buildingScopedUnits, filter]);
+  }, [buildingScopedUnits, filter, todayStr]);
 
   async function ensurePaymentRecord(item) {
     if (item.currentPayment) return item.currentPayment;
@@ -839,7 +928,13 @@ export default function App() {
     const baseRent = Number(
       isEffectiveChange ? lease.next_rent_amount || lease.monthly_rent : lease.monthly_rent || 0
     );
-    const vat = Math.round(baseRent * 0.1);
+    const maintFee = Number(lease.maintenance_fee || 0);
+    const vatMode = lease.vat_mode || 'separate';
+    const billed = calcBillingAmounts({
+      rent: baseRent,
+      maintenanceFee: maintFee,
+      vatMode,
+    });
 
     const { data, error } = await supabase
       .from('rent_invoices_payments')
@@ -847,17 +942,140 @@ export default function App() {
         user_id: ownerUserId,
         lease_id: lease.id,
         year_month: currentYearMonth,
-        is_paid: false,
-        supply_amount: baseRent,
-        vat_amount: vat,
-        total_amount: baseRent + vat,
-        tax_invoice_status: 'unissued',
+        is_paid: Boolean(lease.is_prepaid),
+        paid_date: lease.is_prepaid ? lease.move_in_date || todayStr : null,
+        paid_amount: lease.is_prepaid ? billed.totalAmount : null,
+        supply_amount: billed.supplyAmount,
+        vat_amount: billed.vatAmount,
+        maintenance_fee: maintFee,
+        total_amount: billed.totalAmount,
+        tax_invoice_status: lease.is_prepaid ? 'prepaid_skip' : 'unissued',
       })
       .select()
       .single();
 
     if (error || !data) return null;
     return data;
+  }
+
+  // 2-A. 선택 기준월 일괄 월세 스케줄 생성
+  async function handleBulkGenerateSchedule() {
+    if (!canEditData || !session?.user?.id) return;
+    const targets = buildingScopedUnits.filter(
+      (u) => u.status === 'leased' && u.activeLease && !u.currentPayment
+    );
+    if (targets.length === 0) {
+      alert(`${currentMonthLabel} 청구 스케줄을 새로 만들 임대 호실이 없습니다.`);
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `${currentMonthLabel} 기준으로 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 한 번에 생성할까요?`
+    );
+    if (!confirmed) return;
+
+    setBulkProcessing(true);
+    const rows = targets.map((item) => {
+      const lease = item.activeLease;
+      const ownerUserId = item.user_id || item.buildings?.user_id || session.user.id;
+      const isEffectiveChange =
+        lease.next_rent_agreed &&
+        lease.next_rent_effective_date &&
+        `${currentYearMonth}-01` >= lease.next_rent_effective_date;
+      const baseRent = Number(
+        isEffectiveChange ? lease.next_rent_amount || lease.monthly_rent : lease.monthly_rent || 0
+      );
+      const maintFee = Number(lease.maintenance_fee || 0);
+      const vatMode = lease.vat_mode || 'separate';
+      const billed = calcBillingAmounts({
+        rent: baseRent,
+        maintenanceFee: maintFee,
+        vatMode,
+      });
+
+      return {
+        user_id: ownerUserId,
+        lease_id: lease.id,
+        year_month: currentYearMonth,
+        is_paid: Boolean(lease.is_prepaid),
+        paid_date: lease.is_prepaid ? lease.move_in_date || todayStr : null,
+        paid_amount: lease.is_prepaid ? billed.totalAmount : null,
+        supply_amount: billed.supplyAmount,
+        vat_amount: billed.vatAmount,
+        maintenance_fee: maintFee,
+        total_amount: billed.totalAmount,
+        tax_invoice_status: lease.is_prepaid ? 'prepaid_skip' : 'unissued',
+      };
+    });
+
+    const { error } = await supabase.from('rent_invoices_payments').insert(rows);
+    setBulkProcessing(false);
+    if (error) {
+      alert(`일괄 스케줄 생성 실패: ${error.message}`);
+      return;
+    }
+    await fetchDashboardData();
+  }
+
+  // 2-B. 현재 선택월 미납 건 오늘 날짜로 일괄 입금완료 처리
+  async function handleBulkMarkPaid() {
+    if (!canEditData || !session?.user?.id) return;
+    const unpaidItems = buildingScopedUnits.filter(
+      (u) => u.status === 'leased' && u.activeLease && (!u.currentPayment || !u.currentPayment.is_paid)
+    );
+    if (unpaidItems.length === 0) {
+      alert(`${currentMonthLabel} 미납 호실이 없습니다.`);
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `${currentMonthLabel} 미납 ${unpaidItems.length}개 호실을 오늘(${todayStr}) 입금완료로 일괄 처리할까요?`
+    );
+    if (!confirmed) return;
+
+    setBulkProcessing(true);
+    for (const item of unpaidItems) {
+      const payment = await ensurePaymentRecord(item);
+      if (payment) {
+        await supabase
+          .from('rent_invoices_payments')
+          .update({
+            is_paid: true,
+            paid_date: todayStr,
+            paid_amount: payment.total_amount,
+          })
+          .eq('id', payment.id);
+      }
+    }
+    setBulkProcessing(false);
+    await fetchDashboardData();
+  }
+
+  // 3. 임차인 퇴실·공실 전환 (계약 종료 처리, 과거 계약/수납 이력 보존)
+  async function handleEndLeaseToVacant() {
+    if (!detailUnit?.activeLease?.id || !canEditData) return;
+    const confirmed = window.confirm(
+      `${detailUnit.unit_no} (${detailUnit.tenant?.company_name || '임차인'}) 계약을 종료하고 공실로 전환할까요?\n\n과거 계약·수납·점검·중개 기록은 그대로 보존되며, 추후 새 계약을 바로 등록할 수 있습니다.`
+    );
+    if (!confirmed) return;
+
+    setEndingLease(true);
+    await supabase
+      .from('leases')
+      .update({
+        status: 'ended',
+        end_date: editForm.end_date || todayStr,
+      })
+      .eq('id', detailUnit.activeLease.id);
+
+    await supabase
+      .from('units')
+      .update({ status: 'vacant' })
+      .eq('id', detailUnit.id);
+
+    setEndingLease(false);
+    setDetailUnit(null);
+    await fetchDashboardData();
   }
 
   async function handleOpenPaymentModal(item) {
@@ -944,7 +1162,7 @@ export default function App() {
       `사업자등록번호: ${t?.business_reg_no || ''}`,
       `성명(대표/담당): ${t?.ceo_name || t?.tenant_name || ''}`,
       `이메일: ${editableTaxEmail || '(미입력)'}`,
-      `품목: 부동산 임대료 (${currentYearMonth}분)`,
+      `품목: 부동산 임대료·관리비 (${currentYearMonth}분)`,
       `공급가액: ${Number(p?.supply_amount || 0).toLocaleString()}원`,
       `세액(VAT): ${Number(p?.vat_amount || 0).toLocaleString()}원`,
       `합계금액: ${Number(p?.total_amount || 0).toLocaleString()}원`,
@@ -991,6 +1209,9 @@ export default function App() {
       tax_email: item.tenant?.tax_email || '',
       contact_note: item.tenant?.contact_note || '',
       monthly_rent: item.activeLease?.monthly_rent || 0,
+      maintenance_fee: item.activeLease?.maintenance_fee || 0,
+      vat_mode: item.activeLease?.vat_mode || 'separate',
+      end_date: item.activeLease?.end_date || '',
       special_terms: item.activeLease?.special_terms || '',
       unit_memo: item.memo || '',
     });
@@ -1043,22 +1264,33 @@ export default function App() {
 
     if (detailUnit.activeLease?.id) {
       const newRent = Number(editForm.monthly_rent || 0);
+      const newMaint = Number(editForm.maintenance_fee || 0);
+      const newVatMode = editForm.vat_mode || 'separate';
+
       await supabase
         .from('leases')
         .update({
           monthly_rent: newRent,
+          maintenance_fee: newMaint,
+          vat_mode: newVatMode,
+          end_date: editForm.end_date || null,
           special_terms: editForm.special_terms.trim() || null,
         })
         .eq('id', detailUnit.activeLease.id);
 
       if (detailUnit.currentPayment && !detailUnit.currentPayment.is_paid) {
-        const vat = Math.round(newRent * 0.1);
+        const billed = calcBillingAmounts({
+          rent: newRent,
+          maintenanceFee: newMaint,
+          vatMode: newVatMode,
+        });
         await supabase
           .from('rent_invoices_payments')
           .update({
-            supply_amount: newRent,
-            vat_amount: vat,
-            total_amount: newRent + vat,
+            supply_amount: billed.supplyAmount,
+            vat_amount: billed.vatAmount,
+            maintenance_fee: newMaint,
+            total_amount: billed.totalAmount,
           })
           .eq('id', detailUnit.currentPayment.id);
       }
@@ -1583,7 +1815,6 @@ export default function App() {
                   <button
                     onClick={() => setShowBuildingModal(true)}
                     className="inline-flex items-center gap-0.5 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
-                    title="새 건물 추가"
                   >
                     <Plus className="w-3 h-3" />
                     <span>건물</span>
@@ -1593,7 +1824,6 @@ export default function App() {
                     <button
                       onClick={openAddUnitModal}
                       className="inline-flex items-center gap-0.5 px-2.5 py-1.5 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
-                      title="신규 호실 및 계약 추가"
                     >
                       <Plus className="w-3 h-3" />
                       <span>호실·계약</span>
@@ -1604,7 +1834,6 @@ export default function App() {
                     <button
                       onClick={openMembersModal}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition"
-                      title="경리·실무 대리인 권한 관리"
                     >
                       <Users className="w-3 h-3" />
                       <span>
@@ -1627,7 +1856,6 @@ export default function App() {
             )}
           </div>
 
-          {/* 우측 버튼: 마이페이지 + 로그아웃 */}
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
@@ -1666,13 +1894,9 @@ export default function App() {
             <div className="text-lg font-bold mt-1 text-blue-700">
               {(summary.currentTotalRent / 10000).toLocaleString()}만 원
             </div>
-            {summary.nextYearTotalRent !== summary.currentTotalRent ? (
-              <div className="text-[11px] text-blue-600 font-medium mt-0.5">
-                인상 반영 시 {(summary.nextYearTotalRent / 10000).toLocaleString()}만
-              </div>
-            ) : (
-              <div className="text-[11px] text-slate-400 mt-0.5">VAT 별도 기준</div>
-            )}
+            <div className="text-[11px] text-slate-500 font-medium mt-0.5">
+              관리비 {(summary.currentTotalMaint / 10000).toLocaleString()}만 원 별도
+            </div>
           </div>
 
           <div className="bg-white p-3.5 rounded-2xl border border-slate-200">
@@ -1680,9 +1904,46 @@ export default function App() {
             <div className="text-lg font-bold mt-1 text-amber-600">
               미납 {summary.unpaidCount} · 발행 {summary.unissuedTaxCount}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5">수납·계산서 체크</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">
+              만기90일내 {summary.expiring90Count}개
+            </div>
           </div>
         </div>
+
+        {/* 일괄 처리 액션 바 (스케줄 일괄 생성 / 미납 일괄 입금완료) */}
+        {canEditData && buildingScopedUnits.length > 0 && (
+          <div className="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl px-3.5 py-2.5 text-xs">
+            <div className="text-slate-600 font-medium">
+              {summary.missingScheduleCount > 0
+                ? `미생성 스케줄 ${summary.missingScheduleCount}건`
+                : `${currentMonthLabel} 청구 준비 완료`}
+            </div>
+            <div className="flex items-center gap-1.5">
+              {summary.missingScheduleCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleBulkGenerateSchedule}
+                  disabled={bulkProcessing}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{shortMonthLabel} 일괄 생성</span>
+                </button>
+              )}
+              {summary.unpaidCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleBulkMarkPaid}
+                  disabled={bulkProcessing}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" />
+                  <span>미납 일괄 입금</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* 필터 탭 */}
         <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -1690,6 +1951,7 @@ export default function App() {
             { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
             { key: 'unpaid', label: `입금대기 (${summary.unpaidCount})` },
             { key: 'tax_needed', label: `계산서 발행필요 (${summary.unissuedTaxCount})` },
+            { key: 'expiring_90', label: `만기 90일내 (${summary.expiring90Count})` },
             { key: 'special', label: '인상예정·선입금' },
           ].map((tab) => (
             <button
@@ -1737,6 +1999,7 @@ export default function App() {
               const tenant = item.tenant;
               const payment = item.currentPayment;
               const isItemDelegated = item.user_id && item.user_id !== currentUserId;
+              const dday = getLeaseDdayInfo(lease?.end_date, todayStr);
 
               const isScheduledRentActive =
                 lease?.next_rent_agreed &&
@@ -1747,9 +2010,25 @@ export default function App() {
                   ? lease.next_rent_amount || lease.monthly_rent
                   : lease?.monthly_rent || 0
               );
+              const displayedMaint = Number(
+                payment ? payment.maintenance_fee || 0 : lease?.maintenance_fee || 0
+              );
+              const vatMode = lease?.vat_mode || 'separate';
+              const computedBilling = calcBillingAmounts({
+                rent: displayedRent,
+                maintenanceFee: displayedMaint,
+                vatMode,
+              });
               const displayedTotalWithVat = payment
-                ? payment.total_amount
-                : displayedRent + Math.round(displayedRent * 0.1);
+                ? Number(payment.total_amount || 0)
+                : computedBilling.totalAmount;
+
+              const ddayBadgeClass =
+                dday?.tier === 'd30'
+                  ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                  : dday?.tier === 'd60'
+                  ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                  : 'bg-orange-50 text-orange-700 border border-orange-200';
 
               return (
                 <div
@@ -1801,7 +2080,14 @@ export default function App() {
                       )}
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+                      {dday && dday.tier && (
+                        <span
+                          className={`px-2 py-0.5 text-[11px] font-bold rounded-md ${ddayBadgeClass}`}
+                        >
+                          만기 {dday.label}
+                        </span>
+                      )}
                       {lease?.is_prepaid && (
                         <span className="px-2 py-0.5 text-[11px] font-semibold bg-purple-50 text-purple-700 rounded-md">
                           선입금
@@ -1824,20 +2110,29 @@ export default function App() {
 
                   {lease && (
                     <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-slate-500">월 임대료 (VAT 별도)</span>
-                        <span className="font-bold text-slate-900">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-500">
+                          월 임대료 ({vatMode === 'inclusive' ? 'VAT 포함' : 'VAT 별도'})
+                        </span>
+                        <span className="font-bold text-slate-900 text-right">
                           {(displayedRent / 10000).toLocaleString()}만 원
-                          <span className="text-slate-400 font-normal">
+                          {displayedMaint > 0 && (
+                            <span className="text-slate-600 font-semibold">
+                              {' '}
+                              + 관리비 {(displayedMaint / 10000).toLocaleString()}만
+                            </span>
+                          )}
+                          <span className="text-slate-400 font-normal block sm:inline">
                             {' '}
-                            (부가세 포함 {displayedTotalWithVat.toLocaleString()}원)
+                            (합계 {displayedTotalWithVat.toLocaleString()}원)
                           </span>
                         </span>
                       </div>
 
-                      <div className="flex items-center justify-between text-slate-500">
+                      <div className="flex items-center justify-between text-slate-500 flex-wrap gap-1">
                         <span className="flex items-center gap-1">
                           <Calendar className="w-3.5 h-3.5" /> 계약일 {lease.contract_date}
+                          {lease.end_date ? ` ~ ${lease.end_date}` : ''}
                         </span>
                         {lease.move_in_date && (
                           <span className="text-purple-700 font-medium">
@@ -1859,7 +2154,7 @@ export default function App() {
                   )}
 
                   {lease && (
-                    <div className="flex items-center justify-between gap-2 pt-1">
+                    <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
                       <button
                         onClick={() => handleOpenPaymentModal(item)}
                         disabled={!canEditData}
@@ -1925,7 +2220,7 @@ export default function App() {
         )}
       </main>
 
-      {/* 마이페이지 모달 (개인정보 수정 + 비밀번호 변경 + 계정 현황) */}
+      {/* 마이페이지 모달 */}
       {showMyPageModal && (
         <div
           translate="no"
@@ -1946,7 +2241,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* 로그인 계정 요약 */}
             <div className="bg-slate-50 rounded-2xl p-3.5 text-xs space-y-1.5">
               <div className="text-slate-500">로그인 계정</div>
               <div className="font-bold text-slate-900 text-sm">{session?.user?.email}</div>
@@ -1957,7 +2251,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* 1. 연락처 및 표시 이름 수정 */}
             <form
               onSubmit={handleSaveProfile}
               className="border border-slate-200 rounded-2xl p-4 space-y-3 text-xs"
@@ -2017,7 +2310,6 @@ export default function App() {
               </button>
             </form>
 
-            {/* 2. 비밀번호 변경 */}
             <form
               onSubmit={handleChangePassword}
               className="border border-slate-200 rounded-2xl p-4 space-y-3 text-xs"
@@ -2075,7 +2367,7 @@ export default function App() {
         </div>
       )}
 
-      {/* 실무 대리인(경리·공동관리자) 권한 관리 모달 */}
+      {/* 실무 대리인 관리 모달 */}
       {showMembersModal && (
         <div
           translate="no"
@@ -2404,7 +2696,24 @@ export default function App() {
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
-                        월 임대료 (VAT 별도, 원) *
+                        세금계산서 수신 이메일
+                      </label>
+                      <input
+                        type="email"
+                        placeholder="tax@company.com"
+                        value={newUnitForm.tax_email}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, tax_email: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        월 임대료 (원) *
                       </label>
                       <input
                         type="number"
@@ -2417,31 +2726,68 @@ export default function App() {
                         className="w-full px-3 py-2 border border-slate-300 rounded-xl"
                       />
                     </div>
+                    <div>
+                      <label className="block text-slate-600 mb-1">월 관리비 (원, 선택)</label>
+                      <input
+                        type="number"
+                        placeholder="예: 50000"
+                        value={newUnitForm.maintenance_fee}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, maintenance_fee: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
                   </div>
 
                   <div>
-                    <label className="block text-slate-600 mb-1">세금계산서 수신 이메일</label>
-                    <input
-                      type="email"
-                      placeholder="tax@company.com"
-                      value={newUnitForm.tax_email}
-                      onChange={(e) =>
-                        setNewUnitForm({ ...newUnitForm, tax_email: e.target.value })
-                      }
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl"
-                    />
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      부가세(VAT) 기준
+                    </label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {[
+                        { value: 'separate', label: 'VAT 별도 (+10%)' },
+                        { value: 'inclusive', label: 'VAT 포함 (역산)' },
+                      ].map((vm) => (
+                        <button
+                          type="button"
+                          key={vm.value}
+                          onClick={() =>
+                            setNewUnitForm({ ...newUnitForm, vat_mode: vm.value })
+                          }
+                          className={`py-2 rounded-xl font-semibold border transition ${
+                            newUnitForm.vat_mode === vm.value
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'bg-white text-slate-600 border-slate-200'
+                          }`}
+                        >
+                          {vm.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="block text-slate-600 mb-1">계약일</label>
+                      <label className="block text-slate-600 mb-1">계약 시작일</label>
                       <input
                         type="date"
                         value={newUnitForm.contract_date}
                         onChange={(e) =>
                           setNewUnitForm({ ...newUnitForm, contract_date: e.target.value })
                         }
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                        className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-600 mb-1">계약 만기일</label>
+                      <input
+                        type="date"
+                        value={newUnitForm.end_date}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, end_date: e.target.value })
+                        }
+                        className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
@@ -2452,7 +2798,7 @@ export default function App() {
                         onChange={(e) =>
                           setNewUnitForm({ ...newUnitForm, move_in_date: e.target.value })
                         }
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                        className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
                       />
                     </div>
                   </div>
@@ -2532,7 +2878,9 @@ export default function App() {
                 <strong className="text-slate-900">
                   {Number(paymentModalItem.currentPayment?.total_amount || 0).toLocaleString()}원
                 </strong>{' '}
-                (VAT 포함)
+                (공급가{' '}
+                {Number(paymentModalItem.currentPayment?.supply_amount || 0).toLocaleString()}원 +
+                VAT {Number(paymentModalItem.currentPayment?.vat_amount || 0).toLocaleString()}원)
               </div>
               {paymentModalItem.activeLease?.move_in_date && (
                 <div className="text-purple-700">
@@ -2814,7 +3162,22 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-500 mb-1">월 임대료 (VAT 별도, 원)</label>
+                    <label className="block text-slate-500 mb-1">계약 만기일</label>
+                    <input
+                      type="date"
+                      value={editForm.end_date}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, end_date: e.target.value })
+                      }
+                      disabled={!canEditData}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-slate-500 mb-1">월 임대료 (원)</label>
                     <input
                       type="number"
                       value={editForm.monthly_rent}
@@ -2824,6 +3187,42 @@ export default function App() {
                       disabled={!canEditData}
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                     />
+                  </div>
+                  <div>
+                    <label className="block text-slate-500 mb-1">월 관리비 (원)</label>
+                    <input
+                      type="number"
+                      value={editForm.maintenance_fee}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, maintenance_fee: e.target.value })
+                      }
+                      disabled={!canEditData}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-500 mb-1">부가세(VAT) 계산 기준</label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {[
+                      { value: 'separate', label: 'VAT 별도 (+10%)' },
+                      { value: 'inclusive', label: 'VAT 포함 (역산)' },
+                    ].map((vm) => (
+                      <button
+                        type="button"
+                        key={vm.value}
+                        disabled={!canEditData}
+                        onClick={() => setEditForm({ ...editForm, vat_mode: vm.value })}
+                        className={`py-2 rounded-xl font-semibold border transition ${
+                          editForm.vat_mode === vm.value
+                            ? 'bg-blue-600 text-white border-blue-600'
+                            : 'bg-white text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        {vm.label}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
@@ -2879,14 +3278,32 @@ export default function App() {
                 </div>
 
                 {canEditData && (
-                  <button
-                    type="submit"
-                    disabled={savingDetail}
-                    className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5"
-                  >
-                    <Save className="w-4 h-4" />
-                    <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
-                  </button>
+                  <div className="space-y-2 pt-1">
+                    <button
+                      type="submit"
+                      disabled={savingDetail}
+                      className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5"
+                    >
+                      <Save className="w-4 h-4" />
+                      <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
+                    </button>
+
+                    {detailUnit.activeLease && (
+                      <button
+                        type="button"
+                        onClick={handleEndLeaseToVacant}
+                        disabled={endingLease}
+                        className="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+                      >
+                        <DoorOpen className="w-4 h-4" />
+                        <span>
+                          {endingLease
+                            ? '퇴실 처리 중...'
+                            : '임차인 퇴실 · 공실 전환 (이력 보존)'}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 )}
               </form>
             )}
