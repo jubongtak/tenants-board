@@ -54,6 +54,28 @@ function shiftYearMonth(year, month, deltaMonths) {
   return { year: nextYear, month: nextMonth };
 }
 
+function formatDateYmd(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function addYearsToDateStr(dateStr, yearsToAdd) {
+  const base = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(base.getTime())) return null;
+  const targetYear = base.getFullYear() + yearsToAdd;
+  const targetMonth = base.getMonth();
+  const targetDay = base.getDate();
+
+  // 윤년 2월 29일 등 말일 보정
+  const candidate = new Date(targetYear, targetMonth, targetDay);
+  if (candidate.getMonth() !== targetMonth) {
+    return formatDateYmd(new Date(targetYear, targetMonth + 1, 0));
+  }
+  return formatDateYmd(candidate);
+}
+
 function calcBillingAmounts({ rent, maintenanceFee = 0, vatMode = 'separate' }) {
   const baseSum = Math.max(0, Number(rent || 0)) + Math.max(0, Number(maintenanceFee || 0));
   if (vatMode === 'inclusive') {
@@ -74,28 +96,63 @@ function calcBillingAmounts({ rent, maintenanceFee = 0, vatMode = 'separate' }) 
   };
 }
 
-function getLeaseDdayInfo(endDateStr, todayStr) {
-  if (!endDateStr) return null;
-  const endMs = new Date(`${endDateStr}T00:00:00`).getTime();
-  const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
-  if (Number.isNaN(endMs) || Number.isNaN(todayMs)) return null;
-  const diffDays = Math.ceil((endMs - todayMs) / (1000 * 60 * 60 * 24));
+/**
+ * 1년 단위 계약 + 만기 전 별도 의사 표시가 없을 시 묵시적 갱신 계산
+ */
+function getLeaseRenewalInfo(lease, todayStr) {
+  if (!lease) return null;
+
+  const baseEndStr =
+    lease.end_date ||
+    (lease.contract_date ? addYearsToDateStr(lease.contract_date, 1) : null);
+
+  if (!baseEndStr) return null;
+
+  const baseEndDate = new Date(`${baseEndStr}T00:00:00`);
+  const todayDate = new Date(`${todayStr}T00:00:00`);
+  if (Number.isNaN(baseEndDate.getTime()) || Number.isNaN(todayDate.getTime())) return null;
+
+  let renewalCount = 0;
+  let effectiveEndStr = baseEndStr;
+
+  if (lease.status === 'active') {
+    while (true) {
+      const currentEndObj = new Date(`${effectiveEndStr}T00:00:00`);
+      if (currentEndObj >= todayDate) break;
+      renewalCount += 1;
+      const nextEnd = addYearsToDateStr(baseEndStr, renewalCount);
+      if (!nextEnd || nextEnd === effectiveEndStr) break;
+      effectiveEndStr = nextEnd;
+    }
+  }
+
+  const effectiveEndObj = new Date(`${effectiveEndStr}T00:00:00`);
+  const diffDays = Math.ceil((effectiveEndObj.getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24));
+
   let tier = null;
   if (diffDays <= 30) tier = 'd30';
   else if (diffDays <= 60) tier = 'd60';
   else if (diffDays <= 90) tier = 'd90';
 
-  const label =
+  const ddayLabel =
     diffDays > 0 ? `D-${diffDays}` : diffDays === 0 ? 'D-Day' : `만기 +${Math.abs(diffDays)}일`;
 
-  return { diffDays, tier, label };
+  return {
+    baseEndStr,
+    effectiveEndStr,
+    renewalCount,
+    isAutoRenewed: renewalCount > 0,
+    diffDays,
+    tier,
+    ddayLabel,
+  };
 }
 
 export default function App() {
   const now = useMemo(() => new Date(), []);
   const todayYear = now.getFullYear();
   const todayMonth = now.getMonth() + 1;
-  const todayStr = useMemo(() => now.toISOString().slice(0, 10), [now]);
+  const todayStr = useMemo(() => formatDateYmd(now), [now]);
 
   // 인증(로그인 / 회원가입) 상태
   const [session, setSession] = useState(null);
@@ -167,7 +224,7 @@ export default function App() {
     tax_email: '',
     contact_note: '',
     contract_date: todayStr,
-    end_date: '',
+    end_date: addYearsToDateStr(todayStr, 1) || '',
     move_in_date: '',
     monthly_rent: '',
     maintenance_fee: '',
@@ -706,7 +763,7 @@ export default function App() {
       tax_email: '',
       contact_note: '',
       contract_date: todayStr,
-      end_date: '',
+      end_date: addYearsToDateStr(todayStr, 1) || '',
       move_in_date: '',
       monthly_rent: '',
       maintenance_fee: '',
@@ -766,6 +823,9 @@ export default function App() {
       const rentAmount = Number(newUnitForm.monthly_rent || 0);
       const maintFee = Number(newUnitForm.maintenance_fee || 0);
       const vatMode = newUnitForm.vat_mode || 'separate';
+      const contractStart = newUnitForm.contract_date || todayStr;
+      const computedEndDate =
+        newUnitForm.end_date || addYearsToDateStr(contractStart, 1) || null;
 
       const { data: leaseRow, error: leaseErr } = await supabase
         .from('leases')
@@ -774,8 +834,8 @@ export default function App() {
           unit_id: unitRow.id,
           tenant_id: tenantRow.id,
           status: 'active',
-          contract_date: newUnitForm.contract_date || todayStr,
-          end_date: newUnitForm.end_date || null,
+          contract_date: contractStart,
+          end_date: computedEndDate,
           move_in_date: newUnitForm.move_in_date || null,
           monthly_rent: rentAmount,
           maintenance_fee: maintFee,
@@ -832,6 +892,7 @@ export default function App() {
     let unpaidCount = 0;
     let unissuedTaxCount = 0;
     let expiring90Count = 0;
+    let autoRenewedCount = 0;
     let missingScheduleCount = 0;
 
     buildingScopedUnits.forEach((item) => {
@@ -853,8 +914,11 @@ export default function App() {
           ? Number(lease.next_rent_amount || rent)
           : rent;
 
-        const dday = getLeaseDdayInfo(lease.end_date, todayStr);
-        if (dday && dday.diffDays <= 90) {
+        const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
+        if (renewalInfo?.isAutoRenewed) {
+          autoRenewedCount += 1;
+        }
+        if (renewalInfo && renewalInfo.diffDays <= 90) {
           expiring90Count += 1;
         }
 
@@ -886,6 +950,7 @@ export default function App() {
       unpaidCount,
       unissuedTaxCount,
       expiring90Count,
+      autoRenewedCount,
       missingScheduleCount,
     };
   }, [buildingScopedUnits, currentYearMonth, todayStr]);
@@ -903,8 +968,12 @@ export default function App() {
         );
       }
       if (filter === 'expiring_90') {
-        const dday = getLeaseDdayInfo(item.activeLease?.end_date, todayStr);
-        return Boolean(item.activeLease && dday && dday.diffDays <= 90);
+        const renewalInfo = getLeaseRenewalInfo(item.activeLease, todayStr);
+        return Boolean(item.activeLease && renewalInfo && renewalInfo.diffDays <= 90);
+      }
+      if (filter === 'auto_renewed') {
+        const renewalInfo = getLeaseRenewalInfo(item.activeLease, todayStr);
+        return Boolean(item.activeLease && renewalInfo?.isAutoRenewed);
       }
       if (filter === 'special') {
         return item.activeLease?.is_prepaid || item.activeLease?.next_rent_agreed;
@@ -1388,6 +1457,10 @@ export default function App() {
     return memberships.filter((m) => m.building_id === memberBuildingId);
   }, [memberships, memberBuildingId]);
 
+  const detailRenewalInfo = useMemo(() => {
+    return getLeaseRenewalInfo(detailUnit?.activeLease, todayStr);
+  }, [detailUnit?.activeLease, todayStr]);
+
   // 로그인 / 회원가입 화면
   if (!session) {
     return (
@@ -1623,7 +1696,6 @@ export default function App() {
             </div>
           </div>
 
-          {/* 우측 계정 액션 */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
@@ -1856,7 +1928,6 @@ export default function App() {
               )}
             </div>
 
-            {/* 관리 액션 버튼 그룹 */}
             <div className="flex items-center gap-1.5 flex-wrap shrink-0">
               <button
                 type="button"
@@ -1907,7 +1978,7 @@ export default function App() {
               </div>
             </div>
             <div className="text-xs text-emerald-600 font-semibold sm:mt-1 text-right sm:text-left">
-              공실 {summary.vacantCount}개
+              공실 {summary.vacantCount}개 · 묵시적갱신 {summary.autoRenewedCount}개
             </div>
           </div>
 
@@ -1978,6 +2049,7 @@ export default function App() {
             { key: 'unpaid', label: `입금대기 (${summary.unpaidCount})` },
             { key: 'tax_needed', label: `계산서 발행필요 (${summary.unissuedTaxCount})` },
             { key: 'expiring_90', label: `만기 90일내 (${summary.expiring90Count})` },
+            { key: 'auto_renewed', label: `묵시적 갱신 (${summary.autoRenewedCount})` },
             { key: 'special', label: '인상예정·선입금' },
           ].map((tab) => (
             <button
@@ -1994,7 +2066,7 @@ export default function App() {
           ))}
         </div>
 
-        {/* 호실 카드 그리드: 모바일 1열 / 태블릿 가로·PC 2열 / 와이드 PC 3열 */}
+        {/* 호실 카드 그리드 */}
         {loading ? (
           <div className="text-center py-12 text-sm text-slate-400">
             {currentMonthLabel} 데이터 불러오는 중...
@@ -2025,7 +2097,7 @@ export default function App() {
               const tenant = item.tenant;
               const payment = item.currentPayment;
               const isItemDelegated = item.user_id && item.user_id !== currentUserId;
-              const dday = getLeaseDdayInfo(lease?.end_date, todayStr);
+              const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
 
               const isScheduledRentActive =
                 lease?.next_rent_agreed &&
@@ -2050,9 +2122,9 @@ export default function App() {
                 : computedBilling.totalAmount;
 
               const ddayBadgeClass =
-                dday?.tier === 'd30'
+                renewalInfo?.tier === 'd30'
                   ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                  : dday?.tier === 'd60'
+                  : renewalInfo?.tier === 'd60'
                   ? 'bg-amber-50 text-amber-800 border border-amber-200'
                   : 'bg-orange-50 text-orange-700 border border-orange-200';
 
@@ -2062,7 +2134,6 @@ export default function App() {
                   className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between gap-3.5"
                 >
                   <div className="space-y-3">
-                    {/* 다건 전체보기 건물명 또는 대행 배지 */}
                     {(selectedBuildingId === 'all' && buildings.length > 1 && item.buildings?.name) ||
                     isItemDelegated ? (
                       <div className="flex items-center justify-between gap-2 text-[11px]">
@@ -2085,7 +2156,6 @@ export default function App() {
                       </div>
                     ) : null}
 
-                    {/* 카드 상단: 호실 · 업체명 · 상태 배지 + 상세 버튼 */}
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -2103,11 +2173,16 @@ export default function App() {
                         </div>
 
                         <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-                          {dday && dday.tier && (
+                          {renewalInfo?.isAutoRenewed && (
+                            <span className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-teal-50 text-teal-700 border border-teal-200">
+                              묵시적 갱신 ({renewalInfo.renewalCount}차)
+                            </span>
+                          )}
+                          {renewalInfo && renewalInfo.tier && (
                             <span
                               className={`px-2 py-0.5 text-[11px] font-bold rounded-md ${ddayBadgeClass}`}
                             >
-                              만기 {dday.label}
+                              만기 {renewalInfo.ddayLabel}
                             </span>
                           )}
                           {lease?.is_prepaid && (
@@ -2149,7 +2224,6 @@ export default function App() {
                       </button>
                     </div>
 
-                    {/* 카드 중단: 임대료 및 계약 요약 */}
                     {lease && (
                       <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5">
                         <div className="flex items-baseline justify-between gap-2 flex-wrap">
@@ -2177,8 +2251,8 @@ export default function App() {
                           <span className="flex items-center gap-1">
                             <Calendar className="w-3.5 h-3.5 shrink-0" />
                             <span>
-                              계약 {lease.contract_date}
-                              {lease.end_date ? ` ~ ${lease.end_date}` : ''}
+                              계약 {lease.contract_date} ~{' '}
+                              {renewalInfo?.effectiveEndStr || lease.end_date || '-'}
                             </span>
                           </span>
                           {lease.move_in_date && (
@@ -2187,6 +2261,12 @@ export default function App() {
                             </span>
                           )}
                         </div>
+
+                        {renewalInfo?.isAutoRenewed && (
+                          <div className="text-[11px] text-teal-700 font-medium pt-0.5">
+                            1년 단위 자동연장 적용 중 (최초 만기 {renewalInfo.baseEndStr})
+                          </div>
+                        )}
 
                         {lease.next_rent_agreed && (
                           <div className="flex items-center gap-1.5 text-blue-700 font-medium pt-1.5 border-t border-slate-200/70">
@@ -2201,7 +2281,6 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* 카드 하단: 입금확인 & 세금계산서 터치 영역 */}
                   {lease && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                       <button
@@ -2828,14 +2907,20 @@ export default function App() {
                       <input
                         type="date"
                         value={newUnitForm.contract_date}
-                        onChange={(e) =>
-                          setNewUnitForm({ ...newUnitForm, contract_date: e.target.value })
-                        }
+                        onChange={(e) => {
+                          const nextStart = e.target.value;
+                          const suggestedEnd = nextStart ? addYearsToDateStr(nextStart, 1) || '' : '';
+                          setNewUnitForm({
+                            ...newUnitForm,
+                            contract_date: nextStart,
+                            end_date: suggestedEnd,
+                          });
+                        }}
                         className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-600 mb-1">계약 만기일</label>
+                      <label className="block text-slate-600 mb-1">1년 만기일</label>
                       <input
                         type="date"
                         value={newUnitForm.end_date}
@@ -2856,6 +2941,10 @@ export default function App() {
                         className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
                       />
                     </div>
+                  </div>
+
+                  <div className="text-[11px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
+                    1년 단위 계약 기준 · 만기 전 별도 언급이 없으면 1년 단위로 묵시적 갱신 처리됩니다.
                   </div>
 
                   <label className="flex items-center gap-2 bg-purple-50/70 p-2.5 rounded-xl cursor-pointer">
@@ -3145,6 +3234,21 @@ export default function App() {
               </button>
             </div>
 
+            {detailRenewalInfo && (
+              <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-xs text-teal-900 space-y-1">
+                <div className="font-bold">
+                  1년 단위 계약 ·{' '}
+                  {detailRenewalInfo.isAutoRenewed
+                    ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중`
+                    : '기본 1년 계약 기간 중'}
+                </div>
+                <div className="text-[11px] text-teal-800">
+                  최초 만기일 {detailRenewalInfo.baseEndStr} → 현재 유효 만기일{' '}
+                  <strong>{detailRenewalInfo.effectiveEndStr}</strong> ({detailRenewalInfo.ddayLabel})
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
               <button
                 onClick={() => setDetailTab('info')}
@@ -3217,7 +3321,7 @@ export default function App() {
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-500 mb-1">계약 만기일</label>
+                    <label className="block text-slate-500 mb-1">계약 만기일 (1년 기준)</label>
                     <input
                       type="date"
                       value={editForm.end_date}
@@ -3308,7 +3412,7 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="block text-slate-500 mb-1">계약 특약 메모</label>
+                  <label className="block text-slate-500 mb-1">계약 특약·갱신 협의 메모</label>
                   <textarea
                     rows={2}
                     value={editForm.special_terms}
