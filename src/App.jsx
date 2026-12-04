@@ -25,6 +25,7 @@ import {
   UserPlus,
   Users,
   Briefcase,
+  Layers,
 } from 'lucide-react';
 
 const supabase = createClient(
@@ -67,10 +68,13 @@ export default function App() {
   const [selectedYear, setSelectedYear] = useState(todayYear);
   const [selectedMonth, setSelectedMonth] = useState(todayMonth);
 
-  // 연·월 팝오버 달력 상태
+  // 연·월 팝오버 달력 & 커스텀 건물 드롭다운 상태
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(todayYear);
   const monthPickerRef = useRef(null);
+
+  const [isBuildingMenuOpen, setIsBuildingMenuOpen] = useState(false);
+  const buildingMenuRef = useRef(null);
 
   // 건물·멤버십·호실 데이터
   const [buildings, setBuildings] = useState([]);
@@ -100,7 +104,7 @@ export default function App() {
   const [newUnitForm, setNewUnitForm] = useState({
     building_id: '',
     unit_no: '',
-    unit_status: 'leased', // 'leased' | 'vacant'
+    unit_status: 'leased',
     unit_memo: '',
     company_name: '',
     tenant_name: '',
@@ -126,7 +130,7 @@ export default function App() {
 
   // 호실 상세/수정 모달 상태
   const [detailUnit, setDetailUnit] = useState(null);
-  const [detailTab, setDetailTab] = useState('info'); // 'info' | 'photos' | 'brokers'
+  const [detailTab, setDetailTab] = useState('info');
   const [savingDetail, setSavingDetail] = useState(false);
 
   // 상세 모달 - 정보 수정 폼
@@ -166,18 +170,21 @@ export default function App() {
   const shortMonthLabel = `${selectedMonth}월분`;
   const currentUserId = session?.user?.id || null;
 
-  // 팝오버 바깥 클릭 시 달력 닫기
+  // 팝오버 바깥 클릭 시 달력/건물 메뉴 닫기
   useEffect(() => {
     function handleOutsideClick(event) {
       if (monthPickerRef.current && !monthPickerRef.current.contains(event.target)) {
         setIsMonthPickerOpen(false);
       }
+      if (buildingMenuRef.current && !buildingMenuRef.current.contains(event.target)) {
+        setIsBuildingMenuOpen(false);
+      }
     }
-    if (isMonthPickerOpen) {
+    if (isMonthPickerOpen || isBuildingMenuOpen) {
       document.addEventListener('mousedown', handleOutsideClick);
     }
     return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [isMonthPickerOpen]);
+  }, [isMonthPickerOpen, isBuildingMenuOpen]);
 
   // 현재 선택된 건물 정보
   const activeBuilding = useMemo(() => {
@@ -188,7 +195,6 @@ export default function App() {
     return buildings.find((b) => b.id === selectedBuildingId) || buildings[0];
   }, [buildings, selectedBuildingId]);
 
-  // 내가 소유한 건물 목록 vs 업무 대행 중인 건물 여부 판별
   const ownedBuildings = useMemo(() => {
     if (!currentUserId) return [];
     return buildings.filter((b) => b.user_id === currentUserId);
@@ -202,7 +208,6 @@ export default function App() {
     return buildings.some((b) => b.user_id !== currentUserId);
   }, [activeBuilding, buildings, currentUserId]);
 
-  // 현재 선택된 건물의 내 권한 ('owner' | 'staff' | 'viewer')
   const currentRole = useMemo(() => {
     if (!currentUserId) return 'viewer';
     if (activeBuilding) {
@@ -241,7 +246,6 @@ export default function App() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // RLS 정책에 따라 소유 건물 + 업무 대행 배정 건물 모두 조회
   const fetchDashboardData = useCallback(async () => {
     if (!session?.user?.id) return;
     setLoading(true);
@@ -359,6 +363,7 @@ export default function App() {
   function handleToggleMonthPicker() {
     if (!isMonthPickerOpen) {
       setPickerYear(selectedYear);
+      setIsBuildingMenuOpen(false);
     }
     setIsMonthPickerOpen((prev) => !prev);
   }
@@ -382,6 +387,7 @@ export default function App() {
       setSelectedBuildingId('all');
     }
     setIsMonthPickerOpen(false);
+    setIsBuildingMenuOpen(false);
     setDetailUnit(null);
     setSelectedInvoiceItem(null);
     setPaymentModalItem(null);
@@ -391,7 +397,6 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  // 로그인 / 회원가입 처리
   async function handleAuthSubmit(e) {
     e.preventDefault();
     setAuthError('');
@@ -433,7 +438,6 @@ export default function App() {
     }
   }
 
-  // 건물 추가 저장
   async function handleCreateBuilding(e) {
     e.preventDefault();
     if (!newBuildingName.trim() || !session?.user?.id) return;
@@ -461,7 +465,6 @@ export default function App() {
     }
   }
 
-  // 실무 대리인(경리·공동관리자) 모달 열기
   function openMembersModal() {
     const targetBuilding =
       activeBuilding && activeBuilding.user_id === currentUserId
@@ -475,7 +478,6 @@ export default function App() {
     setShowMembersModal(true);
   }
 
-  // 이메일로 실무 대리인 연결
   async function handleAddMember(e) {
     e.preventDefault();
     if (!memberBuildingId || !memberEmailInput.trim()) return;
@@ -503,7 +505,6 @@ export default function App() {
     await fetchDashboardData();
   }
 
-  // 신규 호실 / 계약 모달 열기
   function openAddUnitModal() {
     if (buildings.length === 0) {
       setShowBuildingModal(true);
@@ -538,7 +539,6 @@ export default function App() {
     setShowAddUnitModal(true);
   }
 
-  // 신규 호실 / 계약 저장 (업무 대행 시에는 해당 건물 소유자 user_id로 귀속)
   async function handleCreateUnitAndLease(e) {
     e.preventDefault();
     if (!session?.user?.id || !newUnitForm.building_id || !newUnitForm.unit_no.trim()) return;
@@ -630,13 +630,11 @@ export default function App() {
     await fetchDashboardData();
   }
 
-  // 선택된 건물 기준 호실 목록
   const buildingScopedUnits = useMemo(() => {
     if (selectedBuildingId === 'all') return unitsData;
     return unitsData.filter((u) => u.building_id === selectedBuildingId);
   }, [unitsData, selectedBuildingId]);
 
-  // 요약 지표 계산
   const summary = useMemo(() => {
     let leasedCount = 0;
     let vacantCount = 0;
@@ -679,7 +677,6 @@ export default function App() {
     };
   }, [buildingScopedUnits]);
 
-  // 필터링된 호실 목록
   const filteredUnits = useMemo(() => {
     return buildingScopedUnits.filter((item) => {
       if (filter === 'unpaid') {
@@ -699,7 +696,6 @@ export default function App() {
     });
   }, [buildingScopedUnits, filter]);
 
-  // 선택된 연·월의 납부 레코드 확보 (없으면 계약 기준으로 자동 생성)
   async function ensurePaymentRecord(item) {
     if (item.currentPayment) return item.currentPayment;
     if (!item.activeLease?.id || !session?.user?.id) return null;
@@ -735,7 +731,6 @@ export default function App() {
     return data;
   }
 
-  // 입금 버튼 클릭
   async function handleOpenPaymentModal(item) {
     if (!canEditData) return;
     const payment = await ensurePaymentRecord(item);
@@ -857,7 +852,6 @@ export default function App() {
     }
   }
 
-  // 호실 상세/수정 모달 열기
   async function openDetailModal(item, initialTab = 'info') {
     setDetailUnit(item);
     setDetailTab(initialTab);
@@ -895,7 +889,6 @@ export default function App() {
     setListings(data || []);
   }
 
-  // 정보 및 메모 저장
   async function handleSaveUnitDetail(e) {
     e.preventDefault();
     if (!detailUnit || !canEditData) return;
@@ -947,7 +940,6 @@ export default function App() {
     setDetailUnit(null);
   }
 
-  // 입·퇴실 사진 업로드
   async function handleUploadInspection(e) {
     e.preventDefault();
     if (!detailUnit || !photoFile || !session?.user?.id || !canEditData) return;
@@ -994,7 +986,6 @@ export default function App() {
     await fetchInspections(detailUnit.id);
   }
 
-  // 중개사 매물 메모 추가
   async function handleAddBrokerListing(e) {
     e.preventDefault();
     if (!detailUnit || !brokerForm.broker_name.trim() || !session?.user?.id || !canEditData) return;
@@ -1036,7 +1027,6 @@ export default function App() {
     if (detailUnit) await fetchBrokerListings(detailUnit.id);
   }
 
-  // 현재 모달에서 선택된 건물의 대리인 목록
   const currentBuildingMembers = useMemo(() => {
     return memberships.filter((m) => m.building_id === memberBuildingId);
   }, [memberships, memberBuildingId]);
@@ -1166,7 +1156,6 @@ export default function App() {
                 <span>{APP_NAME}</span>
               </button>
 
-              {/* 업무 대행 중 배지 (대리인/경리 계정 접속 시 표시) */}
               {isDelegatedActiveBuilding && (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
                   <Briefcase className="w-3 h-3" />
@@ -1279,7 +1268,7 @@ export default function App() {
             </div>
 
             {buildings.length === 0 ? (
-              <div className="flex items-center gap-2 mt-1.5">
+              <div className="flex items-center gap-2 mt-2">
                 <h1 className="text-base font-bold text-slate-900">등록된 건물이 없습니다</h1>
                 <button
                   onClick={() => setShowBuildingModal(true)}
@@ -1289,30 +1278,153 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <div className="mt-1">
+              <div className="mt-2">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  {buildings.length > 1 ? (
-                    <select
-                      value={selectedBuildingId}
-                      onChange={(e) => setSelectedBuildingId(e.target.value)}
-                      className="text-base font-bold text-slate-900 bg-transparent border border-slate-200 rounded-lg px-2 py-0.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="all">전체 건물 ({buildings.length}개)</option>
-                      {buildings.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name} {b.user_id !== currentUserId ? '(업무 대행 중)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <h1 className="text-base font-bold text-slate-900 truncate">
-                      {activeBuilding?.name}
-                    </h1>
-                  )}
+                  {/* 커스텀 건물 선택 드롭다운 */}
+                  <div ref={buildingMenuRef} className="relative">
+                    {buildings.length > 1 ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsBuildingMenuOpen((prev) => !prev);
+                            setIsMonthPickerOpen(false);
+                          }}
+                          className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-extrabold border transition cursor-pointer ${
+                            isBuildingMenuOpen
+                              ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
+                              : 'bg-slate-50 hover:bg-slate-100 text-slate-900 border-slate-200'
+                          }`}
+                        >
+                          {selectedBuildingId === 'all' ? (
+                            <>
+                              <Layers className="w-4 h-4 text-blue-500 shrink-0" />
+                              <span>전체 건물 ({buildings.length}개)</span>
+                            </>
+                          ) : (
+                            <>
+                              <Building2
+                                className={`w-4 h-4 shrink-0 ${
+                                  isBuildingMenuOpen ? 'text-blue-300' : 'text-blue-600'
+                                }`}
+                              />
+                              <span className="max-w-[200px] sm:max-w-[260px] truncate">
+                                {activeBuilding?.name}
+                              </span>
+                            </>
+                          )}
+                          <ChevronDown
+                            className={`w-4 h-4 transition-transform ${
+                              isBuildingMenuOpen ? 'rotate-180' : 'text-slate-400'
+                            }`}
+                          />
+                        </button>
+
+                        {isBuildingMenuOpen && (
+                          <div className="absolute left-0 top-full mt-2 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-30 space-y-1">
+                            <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400">
+                              관리 건물 선택
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedBuildingId('all');
+                                setIsBuildingMenuOpen(false);
+                              }}
+                              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition ${
+                                selectedBuildingId === 'all'
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : 'text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2">
+                                <Layers className="w-4 h-4 text-blue-600 shrink-0" />
+                                <span>전체 건물 한눈에 보기 ({buildings.length}개)</span>
+                              </div>
+                              {selectedBuildingId === 'all' && (
+                                <Check className="w-4 h-4 text-blue-600 shrink-0" />
+                              )}
+                            </button>
+
+                            <div className="border-t border-slate-100 my-1" />
+
+                            <div className="max-h-56 overflow-y-auto space-y-1">
+                              {buildings.map((b) => {
+                                const isSelected = selectedBuildingId === b.id;
+                                const isDelegated = b.user_id !== currentUserId;
+                                const unitCount = unitsData.filter(
+                                  (u) => u.building_id === b.id
+                                ).length;
+
+                                return (
+                                  <button
+                                    key={b.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedBuildingId(b.id);
+                                      setIsBuildingMenuOpen(false);
+                                    }}
+                                    className={`w-full flex items-start justify-between gap-2 px-3 py-2.5 rounded-xl text-left transition ${
+                                      isSelected
+                                        ? 'bg-blue-50/90 text-blue-900'
+                                        : 'hover:bg-slate-50 text-slate-800'
+                                    }`}
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="text-xs font-extrabold truncate">
+                                          {b.name}
+                                        </span>
+                                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                          {unitCount}호실
+                                        </span>
+                                        {isDelegated && (
+                                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                                            업무 대행 중
+                                          </span>
+                                        )}
+                                      </div>
+                                      {b.address && (
+                                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                                          {b.address}
+                                        </div>
+                                      )}
+                                    </div>
+                                    {isSelected && (
+                                      <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="border-t border-slate-100 pt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIsBuildingMenuOpen(false);
+                                  setShowBuildingModal(true);
+                                }}
+                                className="w-full flex items-center justify-center gap-1 py-2 rounded-xl text-xs font-bold text-blue-600 hover:bg-blue-50 transition"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>새 건물 등록하기</span>
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <h1 className="text-base font-bold text-slate-900 truncate">
+                        {activeBuilding?.name}
+                      </h1>
+                    )}
+                  </div>
 
                   <button
                     onClick={() => setShowBuildingModal(true)}
-                    className="inline-flex items-center gap-0.5 px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-md transition"
+                    className="inline-flex items-center gap-0.5 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
                     title="새 건물 추가"
                   >
                     <Plus className="w-3 h-3" />
@@ -1322,7 +1434,7 @@ export default function App() {
                   {canEditData && (
                     <button
                       onClick={openAddUnitModal}
-                      className="inline-flex items-center gap-0.5 px-2.5 py-0.5 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md transition"
+                      className="inline-flex items-center gap-0.5 px-2.5 py-1.5 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
                       title="신규 호실 및 계약 추가"
                     >
                       <Plus className="w-3 h-3" />
@@ -1333,7 +1445,7 @@ export default function App() {
                   {ownedBuildings.length > 0 && (
                     <button
                       onClick={openMembersModal}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-md transition"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition"
                       title="경리·실무 대리인 권한 관리"
                     >
                       <Users className="w-3 h-3" />
@@ -1348,7 +1460,7 @@ export default function App() {
                 </div>
 
                 {activeBuilding?.address && (
-                  <div className="flex items-center gap-1 text-[11px] text-slate-500 mt-0.5 truncate">
+                  <div className="flex items-center gap-1 text-[11px] text-slate-500 mt-1 truncate">
                     <MapPin className="w-3 h-3 shrink-0 text-slate-400" />
                     <span className="truncate">{activeBuilding.address}</span>
                   </div>
