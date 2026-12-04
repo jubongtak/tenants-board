@@ -1412,7 +1412,7 @@ export default function App() {
                 setAuthError('');
                 setAuthNotice('');
               }}
-              className={`py-2 rounded-lg transition ${
+              className={`py-2.5 rounded-lg transition ${
                 authMode === 'login'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-500 hover:text-slate-700'
@@ -1427,7 +1427,7 @@ export default function App() {
                 setAuthError('');
                 setAuthNotice('');
               }}
-              className={`py-2 rounded-lg flex items-center justify-center gap-1 transition ${
+              className={`py-2.5 rounded-lg flex items-center justify-center gap-1 transition ${
                 authMode === 'signup'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-500 hover:text-slate-700'
@@ -1483,7 +1483,7 @@ export default function App() {
           <button
             type="submit"
             disabled={authSubmitting}
-            className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition"
+            className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition"
           >
             {authSubmitting
               ? '처리 중...'
@@ -1498,14 +1498,14 @@ export default function App() {
 
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 pb-16">
-      {/* 상단 헤더 (다이어트 및 반응형 폭 확장) */}
+      {/* 상단 헤더 */}
       <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-wrap">
             <button
               type="button"
               onClick={handleGoHome}
-              className="inline-flex items-center gap-1.5 text-base font-extrabold text-blue-600 hover:text-blue-700 active:opacity-75 transition cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 text-base font-extrabold text-blue-600 hover:text-blue-700 active:opacity-75 transition cursor-pointer shrink-0 py-1"
               title="홈 화면으로 이동"
             >
               <Building2 className="w-4 h-4 shrink-0" />
@@ -1525,7 +1525,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleShiftMonth(-1)}
-                  className="p-1.5 hover:bg-blue-100 rounded-full transition"
+                  className="p-2 hover:bg-blue-100 rounded-full transition"
                   title="이전 달"
                 >
                   <ChevronLeft className="w-3.5 h-3.5 text-blue-700" />
@@ -1534,7 +1534,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleToggleMonthPicker}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 hover:bg-blue-100/80 rounded-full transition cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 hover:bg-blue-100/80 rounded-full transition cursor-pointer"
                   title="달력에서 연·월 선택"
                 >
                   <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
@@ -1549,7 +1549,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => handleShiftMonth(1)}
-                  className="p-1.5 hover:bg-blue-100 rounded-full transition"
+                  className="p-2 hover:bg-blue-100 rounded-full transition"
                   title="다음 달"
                 >
                   <ChevronRight className="w-3.5 h-3.5 text-blue-700" />
@@ -1628,7 +1628,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleOpenMyPage}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+              className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
               title="마이페이지"
             >
               <User className="w-4 h-4 text-slate-600" />
@@ -1646,7 +1646,7 @@ export default function App() {
         </div>
       </header>
 
-      {/* 본문 영역: 모바일 여백 + 태블릿/PC 폭 확장 */}
+      {/* 본문 영역 */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-4 sm:space-y-5">
         {/* 건물 선택 & 빠른 관리 바 */}
         {buildings.length === 0 ? (
@@ -1660,7 +1660,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowBuildingModal(true)}
-              className="px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
+              className="min-h-[40px] px-4 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
             >
               + 첫 건물 등록
             </button>
@@ -1678,7 +1678,7 @@ export default function App() {
                           setIsBuildingMenuOpen((prev) => !prev);
                           setIsMonthPickerOpen(false);
                         }}
-                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-sm font-extrabold border transition cursor-pointer ${
+                        className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-sm font-extrabold border transition cursor-pointer ${
                           isBuildingMenuOpen
                             ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                             : 'bg-slate-50 hover:bg-slate-100 text-slate-900 border-slate-200'
@@ -1861,7 +1861,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setShowBuildingModal(true)}
-                className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
+                className="min-h-[38px] inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>건물 추가</span>
@@ -1871,7 +1871,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openAddUnitModal}
-                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
+                  className="min-h-[38px] inline-flex items-center gap-1 px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>호실·계약 추가</span>
@@ -1882,7 +1882,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openMembersModal}
-                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition"
+                  className="min-h-[38px] inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition"
                 >
                   <Users className="w-3.5 h-3.5" />
                   <span>
@@ -1899,38 +1899,38 @@ export default function App() {
 
         {/* KPI 요약 바 */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
             <div>
               <div className="text-xs font-medium text-slate-500">임대 현황</div>
               <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1">
                 {summary.leasedCount}개 호실
               </div>
             </div>
-            <div className="text-xs text-emerald-600 font-semibold sm:mt-1">
+            <div className="text-xs text-emerald-600 font-semibold sm:mt-1 text-right sm:text-left">
               공실 {summary.vacantCount}개
             </div>
           </div>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
             <div>
               <div className="text-xs font-medium text-slate-500">{currentMonthLabel} 월세</div>
               <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-blue-700">
                 {(summary.currentTotalRent / 10000).toLocaleString()}만 원
               </div>
             </div>
-            <div className="text-xs text-slate-500 font-medium sm:mt-1">
+            <div className="text-xs text-slate-500 font-medium sm:mt-1 text-right sm:text-left">
               관리비 {(summary.currentTotalMaint / 10000).toLocaleString()}만 원 별도
             </div>
           </div>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
             <div>
               <div className="text-xs font-medium text-slate-500">{shortMonthLabel} 할 일</div>
               <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-amber-600">
                 미납 {summary.unpaidCount} · 발행 {summary.unissuedTaxCount}
               </div>
             </div>
-            <div className="text-xs text-slate-400 sm:mt-1">
+            <div className="text-xs text-slate-400 sm:mt-1 text-right sm:text-left">
               만기 90일내 {summary.expiring90Count}개
             </div>
           </div>
@@ -1938,19 +1938,19 @@ export default function App() {
 
         {/* 일괄 처리 액션 바 */}
         {canEditData && buildingScopedUnits.length > 0 && (
-          <div className="flex items-center justify-between gap-2 flex-wrap bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs">
+          <div className="flex items-center justify-between gap-2.5 flex-wrap bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs">
             <div className="text-slate-600 font-medium">
               {summary.missingScheduleCount > 0
                 ? `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
                 : `${currentMonthLabel} 청구 스케줄 준비 완료`}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {summary.missingScheduleCount > 0 && (
                 <button
                   type="button"
                   onClick={handleBulkGenerateSchedule}
                   disabled={bulkProcessing}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
+                  className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   <span>{shortMonthLabel} 일괄 생성</span>
@@ -1961,7 +1961,7 @@ export default function App() {
                   type="button"
                   onClick={handleBulkMarkPaid}
                   disabled={bulkProcessing}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
+                  className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
                 >
                   <CheckCheck className="w-3.5 h-3.5" />
                   <span>미납 일괄 입금</span>
@@ -1983,7 +1983,7 @@ export default function App() {
             <button
               key={tab.key}
               onClick={() => setFilter(tab.key)}
-              className={`px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+              className={`min-h-[36px] px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                 filter === tab.key
                   ? 'bg-slate-900 text-white'
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
@@ -2011,7 +2011,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={buildings.length === 0 ? () => setShowBuildingModal(true) : openAddUnitModal}
-                className="inline-flex items-center gap-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition"
+                className="min-h-[42px] inline-flex items-center gap-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>{buildings.length === 0 ? '첫 건물 등록하기' : '신규 호실·계약 추가'}</span>
@@ -2059,12 +2059,13 @@ export default function App() {
               return (
                 <div
                   key={item.id}
-                  className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between gap-3"
+                  className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between gap-3.5"
                 >
                   <div className="space-y-3">
+                    {/* 다건 전체보기 건물명 또는 대행 배지 */}
                     {(selectedBuildingId === 'all' && buildings.length > 1 && item.buildings?.name) ||
                     isItemDelegated ? (
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
                         {selectedBuildingId === 'all' &&
                         buildings.length > 1 &&
                         item.buildings?.name ? (
@@ -2084,10 +2085,11 @@ export default function App() {
                       </div>
                     ) : null}
 
+                    {/* 카드 상단: 호실 · 업체명 · 상태 배지 + 상세 버튼 */}
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-base font-extrabold text-slate-900">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-base font-extrabold text-slate-900 shrink-0">
                             {item.unit_no}
                           </span>
                           <span className="text-sm font-bold text-slate-800 truncate">
@@ -2099,54 +2101,65 @@ export default function App() {
                             </span>
                           )}
                         </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                          {dday && dday.tier && (
+                            <span
+                              className={`px-2 py-0.5 text-[11px] font-bold rounded-md ${ddayBadgeClass}`}
+                            >
+                              만기 {dday.label}
+                            </span>
+                          )}
+                          {lease?.is_prepaid && (
+                            <span className="px-2 py-0.5 text-[11px] font-semibold bg-purple-50 text-purple-700 rounded-md">
+                              선입금
+                            </span>
+                          )}
+                          {lease?.next_rent_agreed && (
+                            <span className="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 rounded-md">
+                              {isScheduledRentActive ? '인상적용중' : '인상예정'}
+                            </span>
+                          )}
+                          {!lease && (
+                            <span className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600 rounded-md">
+                              공실
+                            </span>
+                          )}
+                        </div>
+
                         {tenant?.contact_note && (
-                          <div className="text-[11px] text-amber-700 mt-0.5 line-clamp-1">
+                          <div className="text-[11px] text-amber-700 mt-1.5 line-clamp-1">
                             * {tenant.contact_note}
                           </div>
                         )}
                         {item.memo && (
-                          <div className="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
+                          <div className="text-[11px] text-slate-500 mt-1 line-clamp-1">
                             메모: {item.memo}
                           </div>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
-                        {dday && dday.tier && (
-                          <span
-                            className={`px-2 py-0.5 text-[11px] font-bold rounded-md ${ddayBadgeClass}`}
-                          >
-                            만기 {dday.label}
-                          </span>
-                        )}
-                        {lease?.is_prepaid && (
-                          <span className="px-2 py-0.5 text-[11px] font-semibold bg-purple-50 text-purple-700 rounded-md">
-                            선입금
-                          </span>
-                        )}
-                        {lease?.next_rent_agreed && (
-                          <span className="px-2 py-0.5 text-[11px] font-semibold bg-blue-50 text-blue-700 rounded-md">
-                            {isScheduledRentActive ? '인상적용중' : '인상예정'}
-                          </span>
-                        )}
-                        <button
-                          onClick={() => openDetailModal(item, 'info')}
-                          className="flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition"
-                        >
-                          <SlidersHorizontal className="w-3 h-3" />
-                          <span>상세·사진·중개</span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openDetailModal(item, 'info')}
+                        className="min-h-[36px] inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition shrink-0"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5" />
+                        <span>상세</span>
+                      </button>
                     </div>
 
+                    {/* 카드 중단: 임대료 및 계약 요약 */}
                     {lease && (
                       <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-baseline justify-between gap-2 flex-wrap">
                           <span className="text-slate-500 shrink-0">
-                            월 임대료 ({vatMode === 'inclusive' ? 'VAT 포함' : 'VAT 별도'})
+                            월세 ({vatMode === 'inclusive' ? 'VAT 포함' : 'VAT 별도'})
                           </span>
-                          <span className="font-bold text-slate-900 text-right">
-                            {(displayedRent / 10000).toLocaleString()}만 원
+                          <div className="text-right">
+                            <span className="font-extrabold text-sm text-slate-900">
+                              {(displayedRent / 10000).toLocaleString()}만 원
+                            </span>
                             {displayedMaint > 0 && (
                               <span className="text-slate-600 font-semibold">
                                 {' '}
@@ -2155,29 +2168,32 @@ export default function App() {
                             )}
                             <span className="text-slate-400 font-normal block sm:inline">
                               {' '}
-                              (합계 {displayedTotalWithVat.toLocaleString()}원)
+                              ({displayedTotalWithVat.toLocaleString()}원)
                             </span>
-                          </span>
+                          </div>
                         </div>
 
-                        <div className="flex items-center justify-between text-slate-500 flex-wrap gap-1">
+                        <div className="flex items-center justify-between text-slate-500 flex-wrap gap-1 pt-0.5">
                           <span className="flex items-center gap-1">
-                            <Calendar className="w-3.5 h-3.5" /> 계약일 {lease.contract_date}
-                            {lease.end_date ? ` ~ ${lease.end_date}` : ''}
+                            <Calendar className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              계약 {lease.contract_date}
+                              {lease.end_date ? ` ~ ${lease.end_date}` : ''}
+                            </span>
                           </span>
                           {lease.move_in_date && (
                             <span className="text-purple-700 font-medium">
-                              입주일 {lease.move_in_date}
+                              입주 {lease.move_in_date}
                             </span>
                           )}
                         </div>
 
                         {lease.next_rent_agreed && (
-                          <div className="flex items-center gap-1.5 text-blue-700 font-medium pt-1 border-t border-slate-200/70">
+                          <div className="flex items-center gap-1.5 text-blue-700 font-medium pt-1.5 border-t border-slate-200/70">
                             <TrendingUp className="w-3.5 h-3.5 shrink-0" />
-                            <span>
+                            <span className="line-clamp-1">
                               {lease.next_rent_effective_date}부터{' '}
-                              {(lease.next_rent_amount / 10000).toLocaleString()}만 원 인상 합의 완료
+                              {(lease.next_rent_amount / 10000).toLocaleString()}만 원 인상 합의
                             </span>
                           </div>
                         )}
@@ -2185,12 +2201,14 @@ export default function App() {
                     )}
                   </div>
 
+                  {/* 카드 하단: 입금확인 & 세금계산서 터치 영역 */}
                   {lease && (
-                    <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                       <button
+                        type="button"
                         onClick={() => handleOpenPaymentModal(item)}
                         disabled={!canEditData}
-                        className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                        className={`min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition ${
                           payment?.is_paid
                             ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                             : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
@@ -2199,47 +2217,52 @@ export default function App() {
                         {payment?.is_paid ? (
                           <>
                             <CheckCircle2 className="w-4 h-4 shrink-0" />
-                            <span>
+                            <span className="truncate">
                               {lease?.is_prepaid
-                                ? `${shortMonthLabel} 선입금 완료 (${payment.paid_date || ''})`
-                                : `${shortMonthLabel} 입금완료 (${payment.paid_date || '완료'})`}
+                                ? `선입금 완료 (${payment.paid_date || ''})`
+                                : `입금완료 (${payment.paid_date || '완료'})`}
                             </span>
                           </>
                         ) : (
                           <>
                             <Clock className="w-4 h-4 shrink-0" />
-                            <span>{shortMonthLabel} 입금확인 누르기</span>
+                            <span className="truncate">{shortMonthLabel} 입금확인</span>
                           </>
                         )}
                       </button>
 
                       {payment?.tax_invoice_status === 'issued' ? (
                         <button
+                          type="button"
                           onClick={() => openTaxModal(item)}
-                          className="flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600"
+                          className="min-h-[42px] flex items-center justify-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
                         >
-                          <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>계산서 발행완료 ({payment.tax_invoice_issued_date})</span>
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span className="truncate">
+                            계산서 완료 ({payment.tax_invoice_issued_date})
+                          </span>
                         </button>
                       ) : payment?.tax_invoice_status === 'prepaid_skip' ? (
                         <button
+                          type="button"
                           onClick={() => openTaxModal(item)}
-                          className="px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 text-slate-500 hover:bg-slate-200"
+                          className="min-h-[42px] flex items-center justify-center px-3 py-2 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition"
                         >
-                          선입금 정산 (필요시 발행)
+                          <span className="truncate">선입금 정산 (계산서 확인)</span>
                         </button>
                       ) : (
                         <button
+                          type="button"
                           onClick={() => openTaxModal(item)}
-                          className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
+                          className={`min-h-[42px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition ${
                             payment?.is_paid
                               ? 'bg-blue-600 hover:bg-blue-700 text-white shadow-xs'
                               : 'bg-white border border-slate-300 text-slate-700 hover:bg-slate-50'
                           }`}
                         >
-                          <FileText className="w-3.5 h-3.5" />
-                          <span>
-                            {payment?.is_paid ? '세금계산서 발행하기' : '계산서 정보 미리보기'}
+                          <FileText className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">
+                            {payment?.is_paid ? '세금계산서 발행' : '계산서 정보 확인'}
                           </span>
                         </button>
                       )}
@@ -2336,7 +2359,7 @@ export default function App() {
               <button
                 type="submit"
                 disabled={savingProfile}
-                className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl transition"
+                className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl transition"
               >
                 {savingProfile ? '저장 중...' : '개인정보 저장'}
               </button>
@@ -2390,7 +2413,7 @@ export default function App() {
               <button
                 type="submit"
                 disabled={savingPassword}
-                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold rounded-xl transition"
+                className="w-full min-h-[42px] py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold rounded-xl transition"
               >
                 {savingPassword ? '변경 중...' : '비밀번호 변경하기'}
               </button>
@@ -2490,7 +2513,7 @@ export default function App() {
               <button
                 type="submit"
                 disabled={savingMember}
-                className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl transition"
+                className="w-full min-h-[42px] py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl transition"
               >
                 {savingMember ? '연결 중...' : '업무 대행 권한 부여하기'}
               </button>
@@ -2586,7 +2609,7 @@ export default function App() {
             <button
               type="submit"
               disabled={savingBuilding}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+              className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
             >
               {savingBuilding ? '등록 중...' : '건물 저장하기'}
             </button>
@@ -2868,7 +2891,7 @@ export default function App() {
             <button
               type="submit"
               disabled={savingNewUnit}
-              className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+              className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
             >
               {savingNewUnit ? '저장 중...' : '호실·계약 등록하기'}
             </button>
@@ -2938,7 +2961,7 @@ export default function App() {
               <button
                 type="submit"
                 disabled={savingPayment}
-                className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+                className="w-full min-h-[44px] py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
               >
                 {savingPayment ? '저장 중...' : '이 날짜로 입금완료 저장'}
               </button>
@@ -2948,7 +2971,7 @@ export default function App() {
                   type="button"
                   onClick={handleCancelPayment}
                   disabled={savingPayment}
-                  className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-xl transition"
+                  className="w-full min-h-[40px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-xl transition"
                 >
                   입금대기 상태로 되돌리기
                 </button>
@@ -3062,7 +3085,7 @@ export default function App() {
             <div className="space-y-2">
               <button
                 onClick={() => copyAllTaxPayload(selectedInvoiceItem)}
-                className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition"
+                className="w-full min-h-[42px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition"
               >
                 {copiedField === 'all' ? (
                   <>
@@ -3081,7 +3104,7 @@ export default function App() {
                 <button
                   onClick={handleConfirmTaxIssued}
                   disabled={submitting}
-                  className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+                  className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
                 >
                   {submitting ? '저장 중...' : '세금계산서 발행 완료로 기록하기'}
                 </button>
@@ -3314,7 +3337,7 @@ export default function App() {
                     <button
                       type="submit"
                       disabled={savingDetail}
-                      className="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5"
+                      className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5"
                     >
                       <Save className="w-4 h-4" />
                       <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
@@ -3325,7 +3348,7 @@ export default function App() {
                         type="button"
                         onClick={handleEndLeaseToVacant}
                         disabled={endingLease}
-                        className="w-full py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+                        className="w-full min-h-[40px] py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
                       >
                         <DoorOpen className="w-4 h-4" />
                         <span>
@@ -3393,7 +3416,7 @@ export default function App() {
                     <button
                       type="submit"
                       disabled={uploadingPhoto || !photoFile}
-                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl"
+                      className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl"
                     >
                       {uploadingPhoto ? '사진 업로드 중...' : '사진첩에 저장하기'}
                     </button>
@@ -3543,7 +3566,7 @@ export default function App() {
 
                     <button
                       type="submit"
-                      className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1"
+                      className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1"
                     >
                       <Plus className="w-4 h-4" />
                       <span>중개 기록 추가</span>
