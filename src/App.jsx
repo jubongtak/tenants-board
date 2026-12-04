@@ -37,6 +37,11 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
 
+  // 입금일 지정 모달 상태
+  const [paymentModalItem, setPaymentModalItem] = useState(null);
+  const [paidDateInput, setPaidDateInput] = useState('');
+  const [savingPayment, setSavingPayment] = useState(false);
+
   // 세금계산서 발행 모달 상태
   const [selectedInvoiceItem, setSelectedInvoiceItem] = useState(null);
   const [editableTaxEmail, setEditableTaxEmail] = useState('');
@@ -234,29 +239,65 @@ export default function App() {
     });
   }, [unitsData, filter]);
 
-  // 입금 확인 토글
-  async function handleTogglePaid(item) {
+  // 입금 버튼 클릭: 미납이면 날짜 선택 모달 오픈, 이미 입금완료면 클릭 시 입금일 수정 또는 입금취소 선택 가능
+  function handleOpenPaymentModal(item) {
     if (!item.currentPayment) return;
-    const nextPaid = !item.currentPayment.is_paid;
     const today = new Date().toISOString().slice(0, 10);
+    setPaymentModalItem(item);
+    setPaidDateInput(
+      item.currentPayment.paid_date || item.activeLease?.move_in_date || today
+    );
+  }
+
+  async function handleConfirmPayment(e) {
+    e.preventDefault();
+    if (!paymentModalItem?.currentPayment || !paidDateInput) return;
+    setSavingPayment(true);
 
     const { error } = await supabase
       .from('rent_invoices_payments')
       .update({
-        is_paid: nextPaid,
-        paid_date: nextPaid ? today : null,
-        paid_amount: nextPaid ? item.currentPayment.total_amount : null,
+        is_paid: true,
+        paid_date: paidDateInput,
+        paid_amount: paymentModalItem.currentPayment.total_amount,
       })
-      .eq('id', item.currentPayment.id);
+      .eq('id', paymentModalItem.currentPayment.id);
 
+    setSavingPayment(false);
     if (!error) {
+      const updatedItem = {
+        ...paymentModalItem,
+        currentPayment: {
+          ...paymentModalItem.currentPayment,
+          is_paid: true,
+          paid_date: paidDateInput,
+        },
+      };
+      setPaymentModalItem(null);
       await fetchDashboardData();
-      if (nextPaid && item.currentPayment.tax_invoice_status === 'unissued') {
-        openTaxModal({
-          ...item,
-          currentPayment: { ...item.currentPayment, is_paid: true, paid_date: today },
-        });
+      if (paymentModalItem.currentPayment.tax_invoice_status === 'unissued') {
+        openTaxModal(updatedItem);
       }
+    }
+  }
+
+  async function handleCancelPayment() {
+    if (!paymentModalItem?.currentPayment) return;
+    setSavingPayment(true);
+
+    const { error } = await supabase
+      .from('rent_invoices_payments')
+      .update({
+        is_paid: false,
+        paid_date: null,
+        paid_amount: null,
+      })
+      .eq('id', paymentModalItem.currentPayment.id);
+
+    setSavingPayment(false);
+    if (!error) {
+      setPaymentModalItem(null);
+      await fetchDashboardData();
     }
   }
 
@@ -392,7 +433,6 @@ export default function App() {
         })
         .eq('id', detailUnit.activeLease.id);
 
-      // 이번 달 미납 레코드 금액도 동기화
       if (detailUnit.currentPayment && !detailUnit.currentPayment.is_paid) {
         const vat = Math.round(newRent * 0.1);
         await supabase
@@ -710,14 +750,14 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* 하단 액션 바: 입금 확인 & 전자세금계산서 발행 */}
+                  {/* 하단 액션 바: 입금 확인(입금일 지정) & 전자세금계산서 발행 */}
                   {payment && (
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <button
-                        onClick={() => handleTogglePaid(item)}
+                        onClick={() => handleOpenPaymentModal(item)}
                         className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${
                           payment.is_paid
-                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                             : 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
                         }`}
                       >
@@ -726,7 +766,7 @@ export default function App() {
                             <CheckCircle2 className="w-4 h-4" />
                             <span>
                               {lease?.is_prepaid
-                                ? '선입금 완료'
+                                ? `선입금 완료 (${payment.paid_date || ''})`
                                 : `입금확인 완료 (${payment.paid_date || '완료'})`}
                             </span>
                           </>
@@ -776,6 +816,86 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* 입금일 직접 지정 / 수정 모달 */}
+      {paymentModalItem && (
+        <div
+          translate="no"
+          className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <form
+            onSubmit={handleConfirmPayment}
+            className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-semibold text-emerald-600">
+                  {CURRENT_YEAR_MONTH}분 임대료 수납 처리
+                </span>
+                <h2 className="text-lg font-bold text-slate-900">
+                  {paymentModalItem.unit_no} · {paymentModalItem.tenant?.company_name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPaymentModalItem(null)}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl space-y-1">
+              <div>
+                합계 수납액:{' '}
+                <strong className="text-slate-900">
+                  {Number(paymentModalItem.currentPayment?.total_amount || 0).toLocaleString()}원
+                </strong>{' '}
+                (VAT 포함)
+              </div>
+              {paymentModalItem.activeLease?.move_in_date && (
+                <div className="text-purple-700">
+                  입주일 참고: {paymentModalItem.activeLease.move_in_date}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                실제 입금일 선택 (입주일·과거 날짜 지정 가능)
+              </label>
+              <input
+                type="date"
+                value={paidDateInput}
+                onChange={(e) => setPaidDateInput(e.target.value)}
+                required
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <button
+                type="submit"
+                disabled={savingPayment}
+                className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+              >
+                {savingPayment ? '저장 중...' : '이 날짜로 입금완료 저장'}
+              </button>
+
+              {paymentModalItem.currentPayment?.is_paid && (
+                <button
+                  type="button"
+                  onClick={handleCancelPayment}
+                  disabled={savingPayment}
+                  className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-xl transition"
+                >
+                  입금대기 상태로 되돌리기
+                </button>
+              )}
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* 반자동 전자세금계산서 발행 모달 */}
       {selectedInvoiceItem && (
