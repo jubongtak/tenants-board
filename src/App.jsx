@@ -26,6 +26,9 @@ import {
   Users,
   Briefcase,
   Layers,
+  User,
+  Lock,
+  Phone,
 } from 'lucide-react';
 
 const supabase = createClient(
@@ -56,13 +59,24 @@ export default function App() {
 
   // 인증(로그인 / 회원가입) 상태
   const [session, setSession] = useState(null);
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
+  const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  // 마이페이지 모달 상태
+  const [showMyPageModal, setShowMyPageModal] = useState(false);
+  const [profileForm, setProfileForm] = useState({ display_name: '', phone: '' });
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMessage, setProfileMessage] = useState({ type: '', text: '' });
+
+  const [newPassword, setNewPassword] = useState('');
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
 
   // 조회 기준 연·월 상태
   const [selectedYear, setSelectedYear] = useState(todayYear);
@@ -170,7 +184,6 @@ export default function App() {
   const shortMonthLabel = `${selectedMonth}월분`;
   const currentUserId = session?.user?.id || null;
 
-  // 팝오버 바깥 클릭 시 달력/건물 메뉴 닫기
   useEffect(() => {
     function handleOutsideClick(event) {
       if (monthPickerRef.current && !monthPickerRef.current.contains(event.target)) {
@@ -186,7 +199,6 @@ export default function App() {
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [isMonthPickerOpen, isBuildingMenuOpen]);
 
-  // 현재 선택된 건물 정보
   const activeBuilding = useMemo(() => {
     if (buildings.length === 0) return null;
     if (selectedBuildingId === 'all') {
@@ -198,6 +210,11 @@ export default function App() {
   const ownedBuildings = useMemo(() => {
     if (!currentUserId) return [];
     return buildings.filter((b) => b.user_id === currentUserId);
+  }, [buildings, currentUserId]);
+
+  const delegatedBuildings = useMemo(() => {
+    if (!currentUserId) return [];
+    return buildings.filter((b) => b.user_id !== currentUserId);
   }, [buildings, currentUserId]);
 
   const isDelegatedActiveBuilding = useMemo(() => {
@@ -244,6 +261,24 @@ export default function App() {
       setSession(nextSession);
     });
     return () => subscription.unsubscribe();
+  }, []);
+
+  const fetchProfile = useCallback(async (userId) => {
+    if (!userId) return;
+    const { data } = await supabase
+      .from('profiles')
+      .select('display_name, phone')
+      .eq('id', userId)
+      .maybeSingle();
+
+    if (data) {
+      setProfileForm({
+        display_name: data.display_name || '',
+        phone: data.phone || '',
+      });
+    } else {
+      setProfileForm({ display_name: '', phone: '' });
+    }
   }, []);
 
   const fetchDashboardData = useCallback(async () => {
@@ -345,13 +380,79 @@ export default function App() {
 
   useEffect(() => {
     if (session?.user?.id) {
+      fetchProfile(session.user.id);
       fetchDashboardData();
     } else {
       setBuildings([]);
       setMemberships([]);
       setUnitsData([]);
     }
-  }, [session?.user?.id, fetchDashboardData]);
+  }, [session?.user?.id, fetchProfile, fetchDashboardData]);
+
+  // 마이페이지 열기
+  async function handleOpenMyPage() {
+    if (!session?.user?.id) return;
+    setProfileMessage({ type: '', text: '' });
+    setPasswordMessage({ type: '', text: '' });
+    setNewPassword('');
+    setNewPasswordConfirm('');
+    await fetchProfile(session.user.id);
+    setShowMyPageModal(true);
+  }
+
+  // 개인정보(표시 이름·연락처) 저장
+  async function handleSaveProfile(e) {
+    e.preventDefault();
+    if (!session?.user?.id) return;
+    setSavingProfile(true);
+    setProfileMessage({ type: '', text: '' });
+
+    const { error } = await supabase.from('profiles').upsert({
+      id: session.user.id,
+      display_name: profileForm.display_name.trim() || null,
+      phone: profileForm.phone.trim() || null,
+      updated_at: new Date().toISOString(),
+    });
+
+    setSavingProfile(false);
+    if (error) {
+      setProfileMessage({
+        type: 'error',
+        text: `저장 실패: ${error.message} (profiles 테이블 생성 여부를 확인하세요)`,
+      });
+      return;
+    }
+
+    setProfileMessage({ type: 'success', text: '연락처 및 프로필 정보가 저장되었습니다.' });
+  }
+
+  // 비밀번호 변경
+  async function handleChangePassword(e) {
+    e.preventDefault();
+    setPasswordMessage({ type: '', text: '' });
+
+    if (newPassword.length < 6) {
+      setPasswordMessage({ type: 'error', text: '새 비밀번호는 6자 이상으로 입력해 주세요.' });
+      return;
+    }
+    if (newPassword !== newPasswordConfirm) {
+      setPasswordMessage({ type: 'error', text: '새 비밀번호 확인이 일치하지 않습니다.' });
+      return;
+    }
+
+    setSavingPassword(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setSavingPassword(false);
+
+    if (error) {
+      setPasswordMessage({ type: 'error', text: `비밀번호 변경 실패: ${error.message}` });
+      return;
+    }
+
+    setNewPassword('');
+    setNewPasswordConfirm('');
+    setPasswordMessage({ type: 'success', text: '비밀번호가 성공적으로 변경되었습니다.' });
+  }
 
   function handleShiftMonth(delta) {
     const next = shiftYearMonth(selectedYear, selectedMonth, delta);
@@ -394,6 +495,7 @@ export default function App() {
     setShowBuildingModal(false);
     setShowAddUnitModal(false);
     setShowMembersModal(false);
+    setShowMyPageModal(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -463,7 +565,8 @@ export default function App() {
     } else if (error) {
       alert(`건물 등록 오류: ${error.message}`);
     }
-    // 건물 삭제 (본인 소유 건물만 가능, 연결된 호실·계약·수납·사진·중개 데이터 함께 삭제)
+  }
+
   async function handleDeleteBuilding(building) {
     if (!building || building.user_id !== currentUserId) return;
 
@@ -489,7 +592,6 @@ export default function App() {
     }
     setIsBuildingMenuOpen(false);
     await fetchDashboardData();
-  }
   }
 
   function openMembersModal() {
@@ -1307,7 +1409,6 @@ export default function App() {
             ) : (
               <div className="mt-2">
                 <div className="flex items-center gap-1.5 flex-wrap">
-                  {/* 커스텀 건물 선택 드롭다운 */}
                   <div ref={buildingMenuRef} className="relative">
                     {buildings.length > 1 ? (
                       <>
@@ -1385,43 +1486,61 @@ export default function App() {
                                 ).length;
 
                                 return (
-                                  <button
+                                  <div
                                     key={b.id}
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedBuildingId(b.id);
-                                      setIsBuildingMenuOpen(false);
-                                    }}
-                                    className={`w-full flex items-start justify-between gap-2 px-3 py-2.5 rounded-xl text-left transition ${
+                                    className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl transition ${
                                       isSelected
                                         ? 'bg-blue-50/90 text-blue-900'
                                         : 'hover:bg-slate-50 text-slate-800'
                                     }`}
                                   >
-                                    <div className="min-w-0 flex-1">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className="text-xs font-extrabold truncate">
-                                          {b.name}
-                                        </span>
-                                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
-                                          {unitCount}호실
-                                        </span>
-                                        {isDelegated && (
-                                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
-                                            업무 대행 중
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedBuildingId(b.id);
+                                        setIsBuildingMenuOpen(false);
+                                      }}
+                                      className="flex-1 min-w-0 text-left flex items-start justify-between gap-2"
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-xs font-extrabold truncate">
+                                            {b.name}
                                           </span>
+                                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                            {unitCount}호실
+                                          </span>
+                                          {isDelegated && (
+                                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700">
+                                              업무 대행 중
+                                            </span>
+                                          )}
+                                        </div>
+                                        {b.address && (
+                                          <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                                            {b.address}
+                                          </div>
                                         )}
                                       </div>
-                                      {b.address && (
-                                        <div className="text-[11px] text-slate-400 truncate mt-0.5">
-                                          {b.address}
-                                        </div>
+                                      {isSelected && (
+                                        <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                                       )}
-                                    </div>
-                                    {isSelected && (
-                                      <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                                    </button>
+
+                                    {!isDelegated && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleDeleteBuilding(b);
+                                        }}
+                                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition shrink-0"
+                                        title="건물 삭제"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
                                     )}
-                                  </button>
+                                  </div>
                                 );
                               })}
                             </div>
@@ -1443,9 +1562,21 @@ export default function App() {
                         )}
                       </>
                     ) : (
-                      <h1 className="text-base font-bold text-slate-900 truncate">
-                        {activeBuilding?.name}
-                      </h1>
+                      <div className="flex items-center gap-1.5">
+                        <h1 className="text-base font-bold text-slate-900 truncate">
+                          {activeBuilding?.name}
+                        </h1>
+                        {activeBuilding?.user_id === currentUserId && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBuilding(activeBuilding)}
+                            className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
+                            title="건물 삭제"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
 
@@ -1496,13 +1627,26 @@ export default function App() {
             )}
           </div>
 
-          <button
-            onClick={() => supabase.auth.signOut()}
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-lg shrink-0"
-            title="로그아웃"
-          >
-            <LogOut className="w-4 h-4" />
-          </button>
+          {/* 우측 버튼: 마이페이지 + 로그아웃 */}
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={handleOpenMyPage}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+              title="마이페이지"
+            >
+              <User className="w-4 h-4 text-slate-600" />
+              <span className="hidden sm:inline">마이페이지</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => supabase.auth.signOut()}
+              className="p-2 text-slate-400 hover:text-slate-600 rounded-lg"
+              title="로그아웃"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </header>
 
@@ -1780,6 +1924,156 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* 마이페이지 모달 (개인정보 수정 + 비밀번호 변경 + 계정 현황) */}
+      {showMyPageModal && (
+        <div
+          translate="no"
+          className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
+                <h2 className="text-lg font-bold text-slate-900">마이페이지</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMyPageModal(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* 로그인 계정 요약 */}
+            <div className="bg-slate-50 rounded-2xl p-3.5 text-xs space-y-1.5">
+              <div className="text-slate-500">로그인 계정</div>
+              <div className="font-bold text-slate-900 text-sm">{session?.user?.email}</div>
+              <div className="flex items-center gap-3 text-[11px] text-slate-500 pt-1">
+                <span>보유 건물 {ownedBuildings.length}개</span>
+                <span>·</span>
+                <span>업무 대행 중 {delegatedBuildings.length}개</span>
+              </div>
+            </div>
+
+            {/* 1. 연락처 및 표시 이름 수정 */}
+            <form
+              onSubmit={handleSaveProfile}
+              className="border border-slate-200 rounded-2xl p-4 space-y-3 text-xs"
+            >
+              <div className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
+                <User className="w-4 h-4 text-blue-600" />
+                <span>개인정보 수정</span>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">표시 이름 (선택)</label>
+                <input
+                  type="text"
+                  placeholder="예: 홍길동 임대인"
+                  value={profileForm.display_name}
+                  onChange={(e) =>
+                    setProfileForm({ ...profileForm, display_name: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  <span className="inline-flex items-center gap-1">
+                    <Phone className="w-3.5 h-3.5 text-slate-400" />
+                    <span>연락처 (휴대폰 번호)</span>
+                  </span>
+                </label>
+                <input
+                  type="tel"
+                  placeholder="010-0000-0000"
+                  value={profileForm.phone}
+                  onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              {profileMessage.text && (
+                <div
+                  className={`p-2.5 rounded-xl font-medium ${
+                    profileMessage.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-red-50 text-red-600'
+                  }`}
+                >
+                  {profileMessage.text}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={savingProfile}
+                className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl transition"
+              >
+                {savingProfile ? '저장 중...' : '개인정보 저장'}
+              </button>
+            </form>
+
+            {/* 2. 비밀번호 변경 */}
+            <form
+              onSubmit={handleChangePassword}
+              className="border border-slate-200 rounded-2xl p-4 space-y-3 text-xs"
+            >
+              <div className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
+                <Lock className="w-4 h-4 text-slate-700" />
+                <span>비밀번호 변경</span>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">새 비밀번호 *</label>
+                <input
+                  type="password"
+                  placeholder="6자 이상 입력"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">새 비밀번호 확인 *</label>
+                <input
+                  type="password"
+                  placeholder="새 비밀번호 한 번 더 입력"
+                  value={newPasswordConfirm}
+                  onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                  required
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+
+              {passwordMessage.text && (
+                <div
+                  className={`p-2.5 rounded-xl font-medium ${
+                    passwordMessage.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-red-50 text-red-600'
+                  }`}
+                >
+                  {passwordMessage.text}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={savingPassword}
+                className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold rounded-xl transition"
+              >
+                {savingPassword ? '변경 중...' : '비밀번호 변경하기'}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* 실무 대리인(경리·공동관리자) 권한 관리 모달 */}
       {showMembersModal && (
