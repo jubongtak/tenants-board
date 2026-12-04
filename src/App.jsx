@@ -463,6 +463,33 @@ export default function App() {
     } else if (error) {
       alert(`건물 등록 오류: ${error.message}`);
     }
+    // 건물 삭제 (본인 소유 건물만 가능, 연결된 호실·계약·수납·사진·중개 데이터 함께 삭제)
+  async function handleDeleteBuilding(building) {
+    if (!building || building.user_id !== currentUserId) return;
+
+    const unitCount = unitsData.filter((u) => u.building_id === building.id).length;
+    const confirmed = window.confirm(
+      `"${building.name}" 건물을 삭제하시겠습니까?\n\n등록된 호실 ${unitCount}개 및 계약·수납·사진·중개 기록이 모두 함께 삭제되며 되돌릴 수 없습니다.`
+    );
+    if (!confirmed) return;
+
+    const { error } = await supabase
+      .from('buildings')
+      .delete()
+      .eq('id', building.id)
+      .eq('user_id', currentUserId);
+
+    if (error) {
+      alert(`건물 삭제 실패: ${error.message}`);
+      return;
+    }
+
+    if (selectedBuildingId === building.id) {
+      setSelectedBuildingId('all');
+    }
+    setIsBuildingMenuOpen(false);
+    await fetchDashboardData();
+  }
   }
 
   function openMembersModal() {
