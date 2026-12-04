@@ -22,6 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
+  UserPlus,
 } from 'lucide-react';
 
 const supabase = createClient(
@@ -48,11 +49,17 @@ export default function App() {
   const now = useMemo(() => new Date(), []);
   const todayYear = now.getFullYear();
   const todayMonth = now.getMonth() + 1;
+  const todayStr = useMemo(() => now.toISOString().slice(0, 10), [now]);
 
+  // 인증(로그인 / 회원가입) 상태
   const [session, setSession] = useState(null);
+  const [authMode, setAuthMode] = useState('login'); // 'login' | 'signup'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordConfirm, setPasswordConfirm] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   // 조회 기준 연·월 상태
   const [selectedYear, setSelectedYear] = useState(todayYear);
@@ -75,6 +82,25 @@ export default function App() {
   const [newBuildingName, setNewBuildingName] = useState('');
   const [newBuildingAddress, setNewBuildingAddress] = useState('');
   const [savingBuilding, setSavingBuilding] = useState(false);
+
+  // 신규 호실 / 계약 추가 모달 상태
+  const [showAddUnitModal, setShowAddUnitModal] = useState(false);
+  const [savingNewUnit, setSavingNewUnit] = useState(false);
+  const [newUnitForm, setNewUnitForm] = useState({
+    building_id: '',
+    unit_no: '',
+    unit_status: 'leased', // 'leased' | 'vacant'
+    unit_memo: '',
+    company_name: '',
+    tenant_name: '',
+    business_reg_no: '',
+    tax_email: '',
+    contact_note: '',
+    contract_date: todayStr,
+    move_in_date: '',
+    monthly_rent: '',
+    is_prepaid: false,
+  });
 
   // 입금일 지정 모달 상태
   const [paymentModalItem, setPaymentModalItem] = useState(null);
@@ -164,20 +190,23 @@ export default function App() {
     });
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
     });
     return () => subscription.unsubscribe();
   }, []);
 
   const fetchDashboardData = useCallback(async () => {
+    if (!session?.user?.id) return;
     setLoading(true);
     const targetYm = formatYearMonth(selectedYear, selectedMonth);
+    const userId = session.user.id;
 
     const [buildingsRes, unitsRes] = await Promise.all([
       supabase
         .from('buildings')
         .select('id, name, address')
+        .eq('user_id', userId)
         .order('created_at', { ascending: true }),
       supabase
         .from('units')
@@ -224,6 +253,7 @@ export default function App() {
             )
           )
         `)
+        .eq('user_id', userId)
         .order('unit_no', { ascending: true }),
     ]);
 
@@ -233,6 +263,8 @@ export default function App() {
         setSelectedBuildingId((prev) =>
           prev === 'all' ? buildingsRes.data[0].id : prev
         );
+      } else if (buildingsRes.data.length === 0) {
+        setSelectedBuildingId('all');
       }
     }
 
@@ -253,13 +285,16 @@ export default function App() {
       setUnitsData(formatted);
     }
     setLoading(false);
-  }, [selectedYear, selectedMonth]);
+  }, [session?.user?.id, selectedYear, selectedMonth]);
 
   useEffect(() => {
-    if (session) {
+    if (session?.user?.id) {
       fetchDashboardData();
+    } else {
+      setBuildings([]);
+      setUnitsData([]);
     }
-  }, [session, fetchDashboardData]);
+  }, [session?.user?.id, fetchDashboardData]);
 
   function handleShiftMonth(delta) {
     const next = shiftYearMonth(selectedYear, selectedMonth, delta);
@@ -299,25 +334,62 @@ export default function App() {
     setSelectedInvoiceItem(null);
     setPaymentModalItem(null);
     setShowBuildingModal(false);
+    setShowAddUnitModal(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  async function handleLogin(e) {
+  // 로그인 / 회원가입 처리
+  async function handleAuthSubmit(e) {
     e.preventDefault();
     setAuthError('');
+    setAuthNotice('');
+
+    if (authMode === 'signup') {
+      if (password.length < 6) {
+        setAuthError('비밀번호는 최소 6자 이상으로 입력해 주세요.');
+        return;
+      }
+      if (password !== passwordConfirm) {
+        setAuthError('비밀번호 확인이 일치하지 않습니다.');
+        return;
+      }
+
+      setAuthSubmitting(true);
+      const { data, error } = await supabase.auth.signUp({ email, password });
+      setAuthSubmitting(false);
+
+      if (error) {
+        setAuthError(`회원가입 실패: ${error.message}`);
+        return;
+      }
+
+      if (data?.session) {
+        setSession(data.session);
+      } else {
+        setAuthNotice('계정이 등록되었습니다. 로그인해 주세요.');
+        setAuthMode('login');
+      }
+      return;
+    }
+
+    setAuthSubmitting(true);
     const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setAuthError('로그인 실패: 이메일 또는 비밀번호를 확인하세요.');
+    setAuthSubmitting(false);
+    if (error) {
+      setAuthError('로그인 실패: 이메일 또는 비밀번호를 확인하세요.');
+    }
   }
 
   // 건물 추가 저장
   async function handleCreateBuilding(e) {
     e.preventDefault();
-    if (!newBuildingName.trim()) return;
+    if (!newBuildingName.trim() || !session?.user?.id) return;
     setSavingBuilding(true);
 
     const { data, error } = await supabase
       .from('buildings')
       .insert({
+        user_id: session.user.id,
         name: newBuildingName.trim(),
         address: newBuildingAddress.trim() || null,
       })
@@ -331,7 +403,126 @@ export default function App() {
       setShowBuildingModal(false);
       await fetchDashboardData();
       setSelectedBuildingId(data.id);
+    } else if (error) {
+      alert(`건물 등록 오류: ${error.message}`);
     }
+  }
+
+  // 신규 호실 / 계약 모달 열기
+  function openAddUnitModal() {
+    if (buildings.length === 0) {
+      setShowBuildingModal(true);
+      return;
+    }
+    const defaultBuildingId =
+      selectedBuildingId !== 'all' ? selectedBuildingId : buildings[0].id;
+    setNewUnitForm({
+      building_id: defaultBuildingId,
+      unit_no: '',
+      unit_status: 'leased',
+      unit_memo: '',
+      company_name: '',
+      tenant_name: '',
+      business_reg_no: '',
+      tax_email: '',
+      contact_note: '',
+      contract_date: todayStr,
+      move_in_date: '',
+      monthly_rent: '',
+      is_prepaid: false,
+    });
+    setShowAddUnitModal(true);
+  }
+
+  // 신규 호실 / 계약 저장
+  async function handleCreateUnitAndLease(e) {
+    e.preventDefault();
+    if (!session?.user?.id || !newUnitForm.building_id || !newUnitForm.unit_no.trim()) return;
+    setSavingNewUnit(true);
+
+    const userId = session.user.id;
+    const isLeased = newUnitForm.unit_status === 'leased';
+
+    const { data: unitRow, error: unitErr } = await supabase
+      .from('units')
+      .insert({
+        user_id: userId,
+        building_id: newUnitForm.building_id,
+        unit_no: newUnitForm.unit_no.trim(),
+        status: isLeased ? 'leased' : 'vacant',
+        memo: newUnitForm.unit_memo.trim() || null,
+      })
+      .select()
+      .single();
+
+    if (unitErr || !unitRow) {
+      setSavingNewUnit(false);
+      alert(`호실 등록 실패: ${unitErr?.message || '중복된 호실 번호인지 확인해 주세요.'}`);
+      return;
+    }
+
+    if (isLeased) {
+      const { data: tenantRow, error: tenantErr } = await supabase
+        .from('tenants')
+        .insert({
+          user_id: userId,
+          company_name: newUnitForm.company_name.trim() || '상호 미입력',
+          tenant_name: newUnitForm.tenant_name.trim() || '담당자 미입력',
+          business_reg_no: newUnitForm.business_reg_no.trim() || null,
+          tax_email: newUnitForm.tax_email.trim() || null,
+          contact_note: newUnitForm.contact_note.trim() || null,
+        })
+        .select()
+        .single();
+
+      if (tenantErr || !tenantRow) {
+        setSavingNewUnit(false);
+        alert(`임차인 등록 실패: ${tenantErr?.message}`);
+        return;
+      }
+
+      const rentAmount = Number(newUnitForm.monthly_rent || 0);
+      const { data: leaseRow, error: leaseErr } = await supabase
+        .from('leases')
+        .insert({
+          user_id: userId,
+          unit_id: unitRow.id,
+          tenant_id: tenantRow.id,
+          status: 'active',
+          contract_date: newUnitForm.contract_date || todayStr,
+          move_in_date: newUnitForm.move_in_date || null,
+          monthly_rent: rentAmount,
+          vat_mode: 'separate',
+          is_prepaid: newUnitForm.is_prepaid,
+          next_rent_agreed: false,
+        })
+        .select()
+        .single();
+
+      if (leaseErr || !leaseRow) {
+        setSavingNewUnit(false);
+        alert(`계약 등록 실패: ${leaseErr?.message}`);
+        return;
+      }
+
+      const vat = Math.round(rentAmount * 0.1);
+      await supabase.from('rent_invoices_payments').insert({
+        user_id: userId,
+        lease_id: leaseRow.id,
+        year_month: currentYearMonth,
+        is_paid: newUnitForm.is_prepaid,
+        paid_date: newUnitForm.is_prepaid ? newUnitForm.move_in_date || todayStr : null,
+        paid_amount: newUnitForm.is_prepaid ? rentAmount + vat : null,
+        supply_amount: rentAmount,
+        vat_amount: vat,
+        total_amount: rentAmount + vat,
+        tax_invoice_status: newUnitForm.is_prepaid ? 'prepaid_skip' : 'unissued',
+      });
+    }
+
+    setSavingNewUnit(false);
+    setShowAddUnitModal(false);
+    await fetchDashboardData();
   }
 
   // 선택된 건물 기준 호실 목록
@@ -406,7 +597,7 @@ export default function App() {
   // 선택된 연·월의 납부 레코드 확보 (없으면 계약 기준으로 자동 생성)
   async function ensurePaymentRecord(item) {
     if (item.currentPayment) return item.currentPayment;
-    if (!item.activeLease?.id) return null;
+    if (!item.activeLease?.id || !session?.user?.id) return null;
 
     const lease = item.activeLease;
     const isEffectiveChange =
@@ -422,6 +613,7 @@ export default function App() {
     const { data, error } = await supabase
       .from('rent_invoices_payments')
       .insert({
+        user_id: session.user.id,
         lease_id: lease.id,
         year_month: currentYearMonth,
         is_paid: false,
@@ -441,9 +633,8 @@ export default function App() {
   async function handleOpenPaymentModal(item) {
     const payment = await ensurePaymentRecord(item);
     if (!payment) return;
-    const today = new Date().toISOString().slice(0, 10);
     setPaymentModalItem({ ...item, currentPayment: payment });
-    setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || today);
+    setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
   }
 
   async function handleConfirmPayment(e) {
@@ -533,7 +724,6 @@ export default function App() {
   async function handleConfirmTaxIssued() {
     if (!selectedInvoiceItem?.currentPayment) return;
     setSubmitting(true);
-    const today = new Date().toISOString().slice(0, 10);
 
     if (
       selectedInvoiceItem.tenant?.id &&
@@ -549,7 +739,7 @@ export default function App() {
       .from('rent_invoices_payments')
       .update({
         tax_invoice_status: 'issued',
-        tax_invoice_issued_date: today,
+        tax_invoice_issued_date: todayStr,
       })
       .eq('id', selectedInvoiceItem.currentPayment.id);
 
@@ -653,11 +843,11 @@ export default function App() {
   // 입·퇴실 사진 업로드
   async function handleUploadInspection(e) {
     e.preventDefault();
-    if (!detailUnit || !photoFile) return;
+    if (!detailUnit || !photoFile || !session?.user?.id) return;
     setUploadingPhoto(true);
 
     const ext = photoFile.name.split('.').pop() || 'jpg';
-    const filePath = `${detailUnit.id}/${Date.now()}.${ext}`;
+    const filePath = `${session.user.id}/${detailUnit.id}/${Date.now()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from('unit-inspections')
@@ -674,6 +864,7 @@ export default function App() {
       .getPublicUrl(filePath);
 
     await supabase.from('unit_inspections').insert({
+      user_id: session.user.id,
       unit_id: detailUnit.id,
       lease_id: detailUnit.activeLease?.id || null,
       stage: photoStage,
@@ -698,9 +889,10 @@ export default function App() {
   // 중개사 매물 메모 추가
   async function handleAddBrokerListing(e) {
     e.preventDefault();
-    if (!detailUnit || !brokerForm.broker_name.trim()) return;
+    if (!detailUnit || !brokerForm.broker_name.trim() || !session?.user?.id) return;
 
     await supabase.from('broker_listings').insert({
+      user_id: session.user.id,
       unit_id: detailUnit.id,
       listing_type: brokerForm.listing_type,
       broker_name: brokerForm.broker_name.trim(),
@@ -733,12 +925,12 @@ export default function App() {
     if (detailUnit) await fetchBrokerListings(detailUnit.id);
   }
 
-  // 로그인 화면
+  // 로그인 / 회원가입 화면
   if (!session) {
     return (
       <div translate="no" className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
         <form
-          onSubmit={handleLogin}
+          onSubmit={handleAuthSubmit}
           className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4"
         >
           <div>
@@ -748,12 +940,56 @@ export default function App() {
             </div>
             <div className="text-xs font-medium text-blue-600 mt-1">{APP_TAGLINE}</div>
           </div>
+
+          <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('login');
+                setAuthError('');
+                setAuthNotice('');
+              }}
+              className={`py-2 rounded-lg transition ${
+                authMode === 'login'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              로그인
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('signup');
+                setAuthError('');
+                setAuthNotice('');
+              }}
+              className={`py-2 rounded-lg flex items-center justify-center gap-1 transition ${
+                authMode === 'signup'
+                  ? 'bg-white text-slate-900 shadow-xs'
+                  : 'text-slate-500 hover:text-slate-700'
+              }`}
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>회원가입</span>
+            </button>
+          </div>
+
           <p className="text-xs text-slate-500">
-            월세 수납·전자세금계산서·입퇴실 점검 보드에 접속하려면 계정으로 로그인하세요.
+            {authMode === 'login'
+              ? '월세 수납·전자세금계산서·입퇴실 점검 보드에 접속하려면 계정으로 로그인하세요.'
+              : '새 계정을 만들면 나만의 건물과 호실 데이터를 독립적으로 관리할 수 있습니다.'}
           </p>
+
           {authError && (
             <div className="text-xs text-red-600 bg-red-50 p-2.5 rounded-lg">{authError}</div>
           )}
+          {authNotice && (
+            <div className="text-xs text-emerald-700 bg-emerald-50 p-2.5 rounded-lg">
+              {authNotice}
+            </div>
+          )}
+
           <input
             type="email"
             placeholder="이메일 주소"
@@ -764,17 +1000,33 @@ export default function App() {
           />
           <input
             type="password"
-            placeholder="비밀번호"
+            placeholder={authMode === 'signup' ? '비밀번호 (6자 이상)' : '비밀번호'}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+          {authMode === 'signup' && (
+            <input
+              type="password"
+              placeholder="비밀번호 확인"
+              value={passwordConfirm}
+              onChange={(e) => setPasswordConfirm(e.target.value)}
+              required
+              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          )}
+
           <button
             type="submit"
-            className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition"
+            disabled={authSubmitting}
+            className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition"
           >
-            로그인
+            {authSubmitting
+              ? '처리 중...'
+              : authMode === 'login'
+              ? '로그인'
+              : '계정 만들기'}
           </button>
         </form>
       </div>
@@ -783,7 +1035,7 @@ export default function App() {
 
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 pb-16">
-      {/* 상단 헤더: 앱 이름 홈 버튼 + 미니 달력 팝오버 연·월 선택기 + 건물명/주소 */}
+      {/* 상단 헤더 */}
       <header className="sticky top-0 z-20 bg-white border-b border-slate-200 px-4 py-3.5">
         <div className="max-w-2xl mx-auto flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
@@ -835,10 +1087,8 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* 미니 달력 팝오버 카드 */}
                 {isMonthPickerOpen && (
                   <div className="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-lg border border-slate-200 p-3.5 z-30">
-                    {/* 연도 전환 헤더 */}
                     <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
                       <button
                         type="button"
@@ -861,7 +1111,6 @@ export default function App() {
                       </button>
                     </div>
 
-                    {/* 1월 ~ 12월 그리드 */}
                     <div className="grid grid-cols-4 gap-1.5">
                       {MONTH_OPTIONS.map((m) => {
                         const isSelected =
@@ -888,7 +1137,6 @@ export default function App() {
                       })}
                     </div>
 
-                    {/* 하단 이번 달 바로가기 */}
                     <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
                       <span className="text-slate-400">
                         오늘: {todayYear}년 {todayMonth}월
@@ -918,7 +1166,7 @@ export default function App() {
               </div>
             ) : (
               <div className="mt-1">
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 flex-wrap">
                   {buildings.length > 1 ? (
                     <select
                       value={selectedBuildingId}
@@ -945,6 +1193,15 @@ export default function App() {
                   >
                     <Plus className="w-3 h-3" />
                     <span>건물</span>
+                  </button>
+
+                  <button
+                    onClick={openAddUnitModal}
+                    className="inline-flex items-center gap-0.5 px-2.5 py-0.5 text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md transition"
+                    title="신규 호실 및 계약 추가"
+                  >
+                    <Plus className="w-3 h-3" />
+                    <span>호실·계약</span>
                   </button>
                 </div>
 
@@ -1030,11 +1287,21 @@ export default function App() {
             {currentMonthLabel} 데이터 불러오는 중...
           </div>
         ) : filteredUnits.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-2">
+          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
             <div className="text-sm font-semibold text-slate-700">표시할 호실이 없습니다</div>
             <p className="text-xs text-slate-400">
-              선택한 필터 조건에 해당하는 호실이 없거나 아직 등록된 호실이 없습니다.
+              {buildings.length === 0
+                ? '먼저 관리할 건물을 등록한 뒤 호실과 계약을 추가해 보세요.'
+                : '새 호실과 임차인 계약을 등록해 관리를 시작하세요.'}
             </p>
+            <button
+              type="button"
+              onClick={buildings.length === 0 ? () => setShowBuildingModal(true) : openAddUnitModal}
+              className="inline-flex items-center gap-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>{buildings.length === 0 ? '첫 건물 등록하기' : '신규 호실·계약 추가'}</span>
+            </button>
           </div>
         ) : (
           <div className="space-y-3">
@@ -1061,7 +1328,6 @@ export default function App() {
                   key={item.id}
                   className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3"
                 >
-                  {/* 전체 건물 보기일 때 건물명 배지 표시 */}
                   {selectedBuildingId === 'all' && buildings.length > 1 && item.buildings?.name && (
                     <div className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
                       <Building2 className="w-3 h-3" />
@@ -1069,7 +1335,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* 카드 상단: 호실 + 상호 + 배지 + 상세버튼 */}
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="flex items-center gap-2 flex-wrap">
@@ -1114,7 +1379,6 @@ export default function App() {
                     </div>
                   </div>
 
-                  {/* 계약 및 임대료 핵심 정보 */}
                   {lease && (
                     <div className="bg-slate-50 rounded-xl p-3 text-xs space-y-1.5">
                       <div className="flex items-center justify-between">
@@ -1151,7 +1415,6 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* 하단 액션 바: 입금 확인(입금일 지정) & 전자세금계산서 발행 */}
                   {lease && (
                     <div className="flex items-center justify-between gap-2 pt-1">
                       <button
@@ -1273,6 +1536,234 @@ export default function App() {
               className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
             >
               {savingBuilding ? '등록 중...' : '건물 저장하기'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* 신규 호실 / 계약 추가 모달 */}
+      {showAddUnitModal && (
+        <div
+          translate="no"
+          className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <form
+            onSubmit={handleCreateUnitAndLease}
+            className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
+                <h2 className="text-lg font-bold text-slate-900">신규 호실 · 계약 추가</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddUnitModal(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">건물 선택 *</label>
+                  <select
+                    value={newUnitForm.building_id}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, building_id: e.target.value })
+                    }
+                    required
+                    className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white"
+                  >
+                    {buildings.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">호실 번호 *</label>
+                  <input
+                    type="text"
+                    placeholder="예: 901호"
+                    value={newUnitForm.unit_no}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, unit_no: e.target.value })
+                    }
+                    required
+                    className="w-full px-3 py-2.5 border border-slate-300 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">현재 상태</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { value: 'leased', label: '임대 중 (계약 등록)' },
+                    { value: 'vacant', label: '공실로 등록' },
+                  ].map((opt) => (
+                    <button
+                      type="button"
+                      key={opt.value}
+                      onClick={() =>
+                        setNewUnitForm({ ...newUnitForm, unit_status: opt.value })
+                      }
+                      className={`py-2 rounded-xl font-semibold border transition ${
+                        newUnitForm.unit_status === opt.value
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {newUnitForm.unit_status === 'leased' && (
+                <>
+                  <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        임차인 상호명 *
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="예: (주)동탄테크"
+                        value={newUnitForm.company_name}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, company_name: e.target.value })
+                        }
+                        required
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        대표자/담당자 성명 *
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="예: 홍길동"
+                        value={newUnitForm.tenant_name}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, tenant_name: e.target.value })
+                        }
+                        required
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-slate-600 mb-1">사업자등록번호</label>
+                      <input
+                        type="text"
+                        placeholder="000-00-00000"
+                        value={newUnitForm.business_reg_no}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, business_reg_no: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        월 임대료 (VAT 별도, 원) *
+                      </label>
+                      <input
+                        type="number"
+                        placeholder="예: 350000"
+                        value={newUnitForm.monthly_rent}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, monthly_rent: e.target.value })
+                        }
+                        required
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-600 mb-1">세금계산서 수신 이메일</label>
+                    <input
+                      type="email"
+                      placeholder="tax@company.com"
+                      value={newUnitForm.tax_email}
+                      onChange={(e) =>
+                        setNewUnitForm({ ...newUnitForm, tax_email: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-slate-600 mb-1">계약일</label>
+                      <input
+                        type="date"
+                        value={newUnitForm.contract_date}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, contract_date: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-600 mb-1">입주일 (선택)</label>
+                      <input
+                        type="date"
+                        value={newUnitForm.move_in_date}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, move_in_date: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 bg-purple-50/70 p-2.5 rounded-xl cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={newUnitForm.is_prepaid}
+                      onChange={(e) =>
+                        setNewUnitForm({ ...newUnitForm, is_prepaid: e.target.checked })
+                      }
+                      className="rounded text-purple-600"
+                    />
+                    <span className="text-purple-900 font-medium">
+                      선입금 계약 ({currentMonthLabel} 수납 완료로 처리)
+                    </span>
+                  </label>
+                </>
+              )}
+
+              <div>
+                <label className="block text-slate-600 mb-1">호실 메모 (선택)</label>
+                <input
+                  type="text"
+                  placeholder="예: 출입카드 2장 지급, 보증금 300만"
+                  value={newUnitForm.unit_memo}
+                  onChange={(e) =>
+                    setNewUnitForm({ ...newUnitForm, unit_memo: e.target.value })
+                  }
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={savingNewUnit}
+              className="w-full py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+            >
+              {savingNewUnit ? '저장 중...' : '호실·계약 등록하기'}
             </button>
           </form>
         </div>
@@ -1488,7 +1979,7 @@ export default function App() {
         </div>
       )}
 
-      {/* 호실 상세·수정 모달 (정보/메모 수정 + 입·퇴실 사진첩 + 중개사 매물 메모) */}
+      {/* 호실 상세·수정 모달 */}
       {detailUnit && (
         <div
           translate="no"
@@ -1512,7 +2003,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* 모달 내부 3개 탭 */}
             <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
               <button
                 onClick={() => setDetailTab('info')}
@@ -1542,7 +2032,6 @@ export default function App() {
               </button>
             </div>
 
-            {/* 탭 1: 정보·메모 수정 */}
             {detailTab === 'info' && (
               <form onSubmit={handleSaveUnitDetail} className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-2.5">
@@ -1653,7 +2142,6 @@ export default function App() {
               </form>
             )}
 
-            {/* 탭 2: 입·퇴실 비교 사진첩 */}
             {detailTab === 'photos' && (
               <div className="space-y-4 text-xs">
                 <form
@@ -1760,7 +2248,6 @@ export default function App() {
               </div>
             )}
 
-            {/* 탭 3: 중개사 매물 메모 */}
             {detailTab === 'brokers' && (
               <div className="space-y-4 text-xs">
                 <form
