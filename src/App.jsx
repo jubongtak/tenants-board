@@ -30,6 +30,11 @@ const APP_NAME = '임대체크';
 const APP_TAGLINE = '임대인을 위한 스마트 관리 보드';
 const CURRENT_YEAR_MONTH = '2026-12';
 
+function formatKoreanYearMonth(ym) {
+  const [year, month] = ym.split('-');
+  return `${year}년 ${Number(month)}월`;
+}
+
 export default function App() {
   const [session, setSession] = useState(null);
   const [email, setEmail] = useState('');
@@ -97,6 +102,9 @@ export default function App() {
     memo: '',
   });
 
+  const currentMonthLabel = formatKoreanYearMonth(CURRENT_YEAR_MONTH);
+  const shortMonthLabel = `${Number(CURRENT_YEAR_MONTH.split('-')[1])}월분`;
+
   // 현재 선택된 건물 정보
   const activeBuilding = useMemo(() => {
     if (buildings.length === 0) return null;
@@ -131,6 +139,19 @@ export default function App() {
       fetchDashboardData();
     }
   }, [session]);
+
+  // 상단 앱 이름 클릭 시 홈 화면으로 초기화 이동
+  function handleGoHome() {
+    setFilter('all');
+    if (buildings.length > 1) {
+      setSelectedBuildingId('all');
+    }
+    setDetailUnit(null);
+    setSelectedInvoiceItem(null);
+    setPaymentModalItem(null);
+    setShowBuildingModal(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 
   async function handleLogin(e) {
     e.preventDefault();
@@ -658,19 +679,29 @@ export default function App() {
 
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 pb-16">
-      {/* 상단 헤더: 사용자 등록 건물명/주소 자동 표기 */}
+      {/* 상단 헤더: 앱 이름 홈 버튼 + 이번 달 월세 기준 배지 + 건물명/주소 */}
       <header className="sticky top-0 z-10 bg-white border-b border-slate-200 px-4 py-3.5">
         <div className="max-w-2xl mx-auto flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-xs text-blue-600 font-semibold">
-              <Building2 className="w-3.5 h-3.5 shrink-0" />
-              <span>{APP_NAME}</span>
-              <span className="text-slate-300">|</span>
-              <span className="text-slate-500 font-medium">{CURRENT_YEAR_MONTH} 기준</span>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={handleGoHome}
+                className="inline-flex items-center gap-1.5 text-sm font-extrabold text-blue-600 hover:text-blue-700 active:opacity-75 transition cursor-pointer"
+                title="홈 화면으로 이동"
+              >
+                <Building2 className="w-4 h-4 shrink-0" />
+                <span>{APP_NAME}</span>
+              </button>
+
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                <Calendar className="w-3 h-3 shrink-0" />
+                <span>이번 달 · {currentMonthLabel} 월세</span>
+              </span>
             </div>
 
             {buildings.length === 0 ? (
-              <div className="flex items-center gap-2 mt-1">
+              <div className="flex items-center gap-2 mt-1.5">
                 <h1 className="text-base font-bold text-slate-900">등록된 건물이 없습니다</h1>
                 <button
                   onClick={() => setShowBuildingModal(true)}
@@ -680,7 +711,7 @@ export default function App() {
                 </button>
               </div>
             ) : (
-              <div className="mt-0.5">
+              <div className="mt-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   {buildings.length > 1 ? (
                     <select
@@ -743,8 +774,8 @@ export default function App() {
           </div>
 
           <div className="bg-white p-3.5 rounded-2xl border border-slate-200">
-            <div className="text-xs text-slate-500">월 임대료 합계</div>
-            <div className="text-lg font-bold mt-1">
+            <div className="text-xs text-slate-500">이번 달 월세 ({shortMonthLabel})</div>
+            <div className="text-lg font-bold mt-1 text-blue-700">
               {(summary.currentTotalRent / 10000).toLocaleString()}만 원
             </div>
             {summary.nextYearTotalRent !== summary.currentTotalRent ? (
@@ -757,7 +788,7 @@ export default function App() {
           </div>
 
           <div className="bg-white p-3.5 rounded-2xl border border-slate-200">
-            <div className="text-xs text-slate-500">할 일 알림</div>
+            <div className="text-xs text-slate-500">{shortMonthLabel} 할 일</div>
             <div className="text-lg font-bold mt-1 text-amber-600">
               미납 {summary.unpaidCount} · 발행 {summary.unissuedTaxCount}
             </div>
@@ -917,14 +948,14 @@ export default function App() {
                             <CheckCircle2 className="w-4 h-4" />
                             <span>
                               {lease?.is_prepaid
-                                ? `선입금 완료 (${payment.paid_date || ''})`
-                                : `입금확인 완료 (${payment.paid_date || '완료'})`}
+                                ? `${shortMonthLabel} 선입금 완료 (${payment.paid_date || ''})`
+                                : `${shortMonthLabel} 입금완료 (${payment.paid_date || '완료'})`}
                             </span>
                           </>
                         ) : (
                           <>
                             <Clock className="w-4 h-4" />
-                            <span>입금확인 누르기</span>
+                            <span>{shortMonthLabel} 입금확인 누르기</span>
                           </>
                         )}
                       </button>
@@ -1006,9 +1037,7 @@ export default function App() {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  주소 (선택)
-                </label>
+                <label className="block font-semibold text-slate-700 mb-1">주소 (선택)</label>
                 <input
                   type="text"
                   placeholder="예: 경기도 성남시 분당구..."
@@ -1043,7 +1072,7 @@ export default function App() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-semibold text-emerald-600">
-                  {APP_NAME} · {CURRENT_YEAR_MONTH}분 수납 처리
+                  {APP_NAME} · {currentMonthLabel} 월세 수납 처리
                 </span>
                 <h2 className="text-lg font-bold text-slate-900">
                   {paymentModalItem.unit_no} · {paymentModalItem.tenant?.company_name}
@@ -1120,7 +1149,7 @@ export default function App() {
             <div className="flex items-center justify-between">
               <div>
                 <span className="text-xs font-semibold text-blue-600">
-                  전자세금계산서 반자동 발행 준비
+                  {currentMonthLabel} 전자세금계산서 발행 준비
                 </span>
                 <h2 className="text-lg font-bold text-slate-900">
                   {selectedInvoiceItem.unit_no} · {selectedInvoiceItem.tenant?.company_name}
