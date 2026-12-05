@@ -29,9 +29,12 @@ import {
   User,
   Lock,
   Phone,
+  MessageSquare,
+  Send,
   Sparkles,
   CheckCheck,
   DoorOpen,
+  ArrowUpDown,
 } from 'lucide-react';
 
 const supabase = createClient(
@@ -42,6 +45,7 @@ const supabase = createClient(
 const APP_NAME = '임대체크';
 const APP_TAGLINE = '임대인을 위한 스마트 관리 보드';
 const MONTH_OPTIONS = Array.from({ length: 12 }, (_, idx) => idx + 1);
+const DAY_OPTIONS = Array.from({ length: 31 }, (_, idx) => idx + 1);
 
 function formatYearMonth(year, month) {
   return `${year}-${String(month).padStart(2, '0')}`;
@@ -68,7 +72,6 @@ function addYearsToDateStr(dateStr, yearsToAdd) {
   const targetMonth = base.getMonth();
   const targetDay = base.getDate();
 
-  // 윤년 2월 29일 등 말일 보정
   const candidate = new Date(targetYear, targetMonth, targetDay);
   if (candidate.getMonth() !== targetMonth) {
     return formatDateYmd(new Date(targetYear, targetMonth + 1, 0));
@@ -93,6 +96,90 @@ function calcBillingAmounts({ rent, maintenanceFee = 0, vatMode = 'separate' }) 
     supplyAmount,
     vatAmount,
     totalAmount: supplyAmount + vatAmount,
+  };
+}
+
+function extractPhoneCandidate(rawPhone, fallbackNote) {
+  const direct = (rawPhone || '').trim();
+  if (direct) return direct;
+  if (!fallbackNote) return '';
+  const matched = String(fallbackNote).match(/01[016789][-\s]?\d{3,4}[-\s]?\d{4}/);
+  return matched ? matched[0].replace(/\s+/g, '') : '';
+}
+
+function formatPhoneDisplay(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (digits.length === 11) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+  }
+  if (digits.length === 10) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  return phone || '';
+}
+
+/**
+ * 해당 조회 연·월 기준 약정 납부일 및 연체 경과일 계산
+ */
+function getPaymentScheduleInfo(lease, payment, selectedYear, selectedMonth, todayStr) {
+  if (!lease) return null;
+  const payDay = Number(lease.payment_day || 0);
+  const isPaid = Boolean(payment?.is_paid);
+
+  if (!payDay || payDay < 1 || payDay > 31) {
+    return {
+      hasPayDay: false,
+      payDay: null,
+      dueDateStr: null,
+      isPaid,
+      isOverdue: false,
+      overdueDays: 0,
+      statusLabel: isPaid ? '완납' : '미납',
+    };
+  }
+
+  const lastDayOfMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+  const clampedDay = Math.min(payDay, lastDayOfMonth);
+  const dueDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(
+    clampedDay
+  ).padStart(2, '0')}`;
+
+  if (isPaid) {
+    return {
+      hasPayDay: true,
+      payDay,
+      dueDateStr,
+      isPaid: true,
+      isOverdue: false,
+      overdueDays: 0,
+      statusLabel: `매월 ${payDay}일`,
+    };
+  }
+
+  const dueDateObj = new Date(`${dueDateStr}T00:00:00`);
+  const todayObj = new Date(`${todayStr}T00:00:00`);
+  const diffDays = Math.floor((todayObj.getTime() - dueDateObj.getTime()) / (1000 * 60 * 60 * 24));
+
+  if (diffDays > 0) {
+    return {
+      hasPayDay: true,
+      payDay,
+      dueDateStr,
+      isPaid: false,
+      isOverdue: true,
+      overdueDays: diffDays,
+      statusLabel: `${diffDays}일 경과`,
+    };
+  }
+
+  return {
+    hasPayDay: true,
+    payDay,
+    dueDateStr,
+    isPaid: false,
+    isOverdue: false,
+    overdueDays: 0,
+    statusLabel: `매월 ${payDay}일`,
   };
 }
 
@@ -148,6 +235,45 @@ function getLeaseRenewalInfo(lease, todayStr) {
   };
 }
 
+const SMS_TEMPLATES = [
+  {
+    key: 'overdue',
+    label: '미납 안내',
+    build: ({ buildingName, unitNo, companyName, monthLabel, totalAmount, payDay, overdueDays }) => {
+      const bPrefix = buildingName ? `[${buildingName}] ` : '';
+      const duePart = payDay
+        ? `약정 납부일(매월 ${payDay}일)${overdueDays > 0 ? `로부터 ${overdueDays}일이 경과하여` : ' 기준'}`
+        : '';
+      return `안녕하세요, ${bPrefix}${unitNo} ${companyName} 담당자님.\n${monthLabel}분 임대료·관리비 합계 ${totalAmount.toLocaleString()}원(VAT포함)이 ${duePart} 아직 입금 확인되지 않아 안내드립니다.\n확인 후 입금 부탁드리며, 이미 입금하셨다면 회신 부탁드립니다. 감사합니다.`;
+    },
+  },
+  {
+    key: 'upcoming',
+    label: '납부일 사전 안내',
+    build: ({ buildingName, unitNo, companyName, monthLabel, totalAmount, payDay }) => {
+      const bPrefix = buildingName ? `[${buildingName}] ` : '';
+      const dayText = payDay ? `매월 ${payDay}일` : '이번 달 납부일';
+      return `안녕하세요, ${bPrefix}${unitNo} ${companyName} 담당자님.\n${monthLabel}분 임대료·관리비 청구 내역 안내드립니다.\n• 청구금액: ${totalAmount.toLocaleString()}원 (VAT포함)\n• 약정 납부일: ${dayText}\n입금 확인 후 전자세금계산서를 발행해 드리겠습니다. 감사합니다.`;
+    },
+  },
+  {
+    key: 'paid_tax',
+    label: '입금확인·계산서 안내',
+    build: ({ buildingName, unitNo, companyName, monthLabel, totalAmount }) => {
+      const bPrefix = buildingName ? `[${buildingName}] ` : '';
+      return `안녕하세요, ${bPrefix}${unitNo} ${companyName} 담당자님.\n${monthLabel}분 임대료·관리비 ${totalAmount.toLocaleString()}원 입금 확인되었습니다.\n등록된 이메일로 전자세금계산서 발행 진행하겠습니다. 감사합니다.`;
+    },
+  },
+  {
+    key: 'notice',
+    label: '건물 점검·공지',
+    build: ({ buildingName, unitNo, companyName }) => {
+      const bPrefix = buildingName ? `[${buildingName}] ` : '';
+      return `안녕하세요, ${bPrefix}${unitNo} ${companyName} 담당자님.\n건물 시설 점검 및 관리 안내드립니다.\n• 일시: \n• 내용: \n협조해 주셔서 감사합니다.`;
+    },
+  },
+];
+
 export default function App() {
   const now = useMemo(() => new Date(), []);
   const todayYear = now.getFullYear();
@@ -197,6 +323,7 @@ export default function App() {
   const [unitsData, setUnitsData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [sortBy, setSortBy] = useState('unit_no'); // 'unit_no' | 'payment_day'
   const [bulkProcessing, setBulkProcessing] = useState(false);
 
   // 건물 추가 모달 상태
@@ -213,6 +340,12 @@ export default function App() {
   const [savingMember, setSavingMember] = useState(false);
   const [memberError, setMemberError] = useState('');
 
+  // 안내 문자 템플릿 모달 상태
+  const [smsModalItem, setSmsModalItem] = useState(null);
+  const [smsTemplateKey, setSmsTemplateKey] = useState('overdue');
+  const [smsBody, setSmsBody] = useState('');
+  const [smsCopied, setSmsCopied] = useState(false);
+
   // 신규 호실 / 계약 추가 모달 상태
   const [showAddUnitModal, setShowAddUnitModal] = useState(false);
   const [savingNewUnit, setSavingNewUnit] = useState(false);
@@ -223,12 +356,15 @@ export default function App() {
     unit_memo: '',
     company_name: '',
     tenant_name: '',
+    tenant_phone: '',
     business_reg_no: '',
     tax_email: '',
     contact_note: '',
     contract_date: todayStr,
     end_date: addYearsToDateStr(todayStr, 1) || '',
     move_in_date: '',
+    payment_day: '',
+    deposit: '',
     monthly_rent: '',
     maintenance_fee: '',
     vat_mode: 'separate',
@@ -256,9 +392,12 @@ export default function App() {
   const [editForm, setEditForm] = useState({
     company_name: '',
     tenant_name: '',
+    tenant_phone: '',
     business_reg_no: '',
     tax_email: '',
     contact_note: '',
+    payment_day: '',
+    deposit: 0,
     monthly_rent: 0,
     maintenance_fee: 0,
     vat_mode: 'separate',
@@ -419,6 +558,9 @@ export default function App() {
             contract_date,
             end_date,
             move_in_date,
+            payment_day,
+            deposit,
+            tenant_phone,
             monthly_rent,
             maintenance_fee,
             vat_mode,
@@ -477,11 +619,16 @@ export default function App() {
           activeLease?.rent_invoices_payments?.find(
             (p) => p.year_month === targetYm
           ) || null;
+        const resolvedPhone = extractPhoneCandidate(
+          activeLease?.tenant_phone,
+          activeLease?.tenants?.contact_note
+        );
         return {
           ...unit,
           activeLease,
           tenant: activeLease?.tenants || null,
           currentPayment,
+          resolvedPhone,
         };
       });
       setUnitsData(formatted);
@@ -643,6 +790,7 @@ export default function App() {
     setDetailUnit(null);
     setSelectedInvoiceItem(null);
     setPaymentModalItem(null);
+    setSmsModalItem(null);
     setShowBuildingModal(false);
     setShowAddUnitModal(false);
     setShowMembersModal(false);
@@ -785,6 +933,82 @@ export default function App() {
     await fetchDashboardData();
   }
 
+  function openSmsModal(item) {
+    const lease = item.activeLease;
+    const payment = item.currentPayment;
+    const schedule = getPaymentScheduleInfo(lease, payment, selectedYear, selectedMonth, todayStr);
+    const isScheduledRentActive =
+      lease?.next_rent_agreed &&
+      lease?.next_rent_effective_date &&
+      `${currentYearMonth}-01` >= lease.next_rent_effective_date;
+    const displayedRent = Number(
+      isScheduledRentActive
+        ? lease.next_rent_amount || lease.monthly_rent
+        : lease?.monthly_rent || 0
+    );
+    const displayedMaint = Number(
+      payment ? payment.maintenance_fee || 0 : lease?.maintenance_fee || 0
+    );
+    const billed = calcBillingAmounts({
+      rent: displayedRent,
+      maintenanceFee: displayedMaint,
+      vatMode: lease?.vat_mode || 'separate',
+    });
+    const totalAmount = payment ? Number(payment.total_amount || 0) : billed.totalAmount;
+
+    const initialKey = payment?.is_paid
+      ? 'paid_tax'
+      : schedule?.isOverdue
+      ? 'overdue'
+      : 'upcoming';
+
+    const tmpl = SMS_TEMPLATES.find((t) => t.key === initialKey) || SMS_TEMPLATES[0];
+    const generatedText = tmpl.build({
+      buildingName: item.buildings?.name || '',
+      unitNo: item.unit_no,
+      companyName: item.tenant?.company_name || '임차인',
+      monthLabel: currentMonthLabel,
+      totalAmount,
+      payDay: schedule?.payDay || null,
+      overdueDays: schedule?.overdueDays || 0,
+    });
+
+    setSmsModalItem({
+      ...item,
+      computedTotalAmount: totalAmount,
+      scheduleInfo: schedule,
+    });
+    setSmsTemplateKey(initialKey);
+    setSmsBody(generatedText);
+    setSmsCopied(false);
+  }
+
+  function handleSelectSmsTemplate(nextKey) {
+    if (!smsModalItem) return;
+    const tmpl = SMS_TEMPLATES.find((t) => t.key === nextKey);
+    if (!tmpl) return;
+    setSmsTemplateKey(nextKey);
+    setSmsBody(
+      tmpl.build({
+        buildingName: smsModalItem.buildings?.name || '',
+        unitNo: smsModalItem.unit_no,
+        companyName: smsModalItem.tenant?.company_name || '임차인',
+        monthLabel: currentMonthLabel,
+        totalAmount: smsModalItem.computedTotalAmount || 0,
+        payDay: smsModalItem.scheduleInfo?.payDay || null,
+        overdueDays: smsModalItem.scheduleInfo?.overdueDays || 0,
+      })
+    );
+    setSmsCopied(false);
+  }
+
+  function handleCopySmsBody() {
+    if (!smsBody) return;
+    navigator.clipboard.writeText(smsBody);
+    setSmsCopied(true);
+    setTimeout(() => setSmsCopied(false), 1600);
+  }
+
   function openAddUnitModal() {
     if (buildings.length === 0) {
       setShowBuildingModal(true);
@@ -808,12 +1032,15 @@ export default function App() {
       unit_memo: '',
       company_name: '',
       tenant_name: '',
+      tenant_phone: '',
       business_reg_no: '',
       tax_email: '',
       contact_note: '',
       contract_date: todayStr,
       end_date: addYearsToDateStr(todayStr, 1) || '',
       move_in_date: '',
+      payment_day: '',
+      deposit: '',
       monthly_rent: '',
       maintenance_fee: '',
       vat_mode: 'separate',
@@ -871,6 +1098,8 @@ export default function App() {
 
       const rentAmount = Number(newUnitForm.monthly_rent || 0);
       const maintFee = Number(newUnitForm.maintenance_fee || 0);
+      const depositAmount = Number(newUnitForm.deposit || 0);
+      const payDayNum = newUnitForm.payment_day ? Number(newUnitForm.payment_day) : null;
       const vatMode = newUnitForm.vat_mode || 'separate';
       const contractStart = newUnitForm.contract_date || todayStr;
       const computedEndDate =
@@ -886,6 +1115,9 @@ export default function App() {
           contract_date: contractStart,
           end_date: computedEndDate,
           move_in_date: newUnitForm.move_in_date || null,
+          payment_day: payDayNum,
+          deposit: depositAmount,
+          tenant_phone: newUnitForm.tenant_phone.trim() || null,
           monthly_rent: rentAmount,
           maintenance_fee: maintFee,
           vat_mode: vatMode,
@@ -935,10 +1167,15 @@ export default function App() {
   const summary = useMemo(() => {
     let leasedCount = 0;
     let vacantCount = 0;
+    let totalDeposit = 0;
     let currentTotalRent = 0;
     let currentTotalMaint = 0;
-    let nextYearTotalRent = 0;
+    let paidAmountSum = 0;
+    let overdueAmountSum = 0;
+    let scheduledAmountSum = 0;
+    let paidCount = 0;
     let unpaidCount = 0;
+    let overdueCount = 0;
     let unissuedTaxCount = 0;
     let expiring90Count = 0;
     let autoRenewedCount = 0;
@@ -956,12 +1193,27 @@ export default function App() {
           isScheduledRentActive ? lease.next_rent_amount || lease.monthly_rent : lease.monthly_rent || 0
         );
         const maint = Number(lease.maintenance_fee || 0);
+        const deposit = Number(lease.deposit || 0);
+        const billed = calcBillingAmounts({
+          rent,
+          maintenanceFee: maint,
+          vatMode: lease.vat_mode || 'separate',
+        });
+        const totalBilled = item.currentPayment
+          ? Number(item.currentPayment.total_amount || 0)
+          : billed.totalAmount;
 
+        totalDeposit += deposit;
         currentTotalRent += rent;
         currentTotalMaint += maint;
-        nextYearTotalRent += lease.next_rent_agreed
-          ? Number(lease.next_rent_amount || rent)
-          : rent;
+
+        const scheduleInfo = getPaymentScheduleInfo(
+          lease,
+          item.currentPayment,
+          selectedYear,
+          selectedMonth,
+          todayStr
+        );
 
         const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
         if (renewalInfo?.isAutoRenewed) {
@@ -971,43 +1223,77 @@ export default function App() {
           expiring90Count += 1;
         }
 
+        const isPaid = item.currentPayment ? Boolean(item.currentPayment.is_paid) : Boolean(lease.is_prepaid);
         if (!item.currentPayment) {
           missingScheduleCount += 1;
-          if (!lease.is_prepaid) unpaidCount += 1;
+        }
+
+        if (isPaid) {
+          paidCount += 1;
+          paidAmountSum += totalBilled;
         } else {
-          if (!item.currentPayment.is_paid) {
-            unpaidCount += 1;
+          unpaidCount += 1;
+          if (scheduleInfo?.isOverdue) {
+            overdueCount += 1;
+            overdueAmountSum += totalBilled;
+          } else {
+            scheduledAmountSum += totalBilled;
           }
-          if (
-            item.currentPayment.is_paid &&
-            item.currentPayment.tax_invoice_status === 'unissued'
-          ) {
-            unissuedTaxCount += 1;
-          }
+        }
+
+        if (
+          item.currentPayment?.is_paid &&
+          item.currentPayment?.tax_invoice_status === 'unissued'
+        ) {
+          unissuedTaxCount += 1;
         }
       } else {
         vacantCount += 1;
       }
     });
 
+    const grandBilled = paidAmountSum + overdueAmountSum + scheduledAmountSum;
+    const paidPct = grandBilled > 0 ? Math.round((paidAmountSum / grandBilled) * 100) : 0;
+    const overduePct = grandBilled > 0 ? Math.round((overdueAmountSum / grandBilled) * 100) : 0;
+    const scheduledPct = Math.max(0, 100 - paidPct - overduePct);
+
     return {
       leasedCount,
       vacantCount,
+      totalDeposit,
       currentTotalRent,
       currentTotalMaint,
-      nextYearTotalRent,
+      paidAmountSum,
+      overdueAmountSum,
+      scheduledAmountSum,
+      grandBilled,
+      paidPct,
+      overduePct,
+      scheduledPct,
+      paidCount,
       unpaidCount,
+      overdueCount,
       unissuedTaxCount,
       expiring90Count,
       autoRenewedCount,
       missingScheduleCount,
     };
-  }, [buildingScopedUnits, currentYearMonth, todayStr]);
+  }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr]);
 
-  const filteredUnits = useMemo(() => {
-    return buildingScopedUnits.filter((item) => {
+  const filteredAndSortedUnits = useMemo(() => {
+    const filtered = buildingScopedUnits.filter((item) => {
       if (filter === 'unpaid') {
         return item.activeLease && (!item.currentPayment || !item.currentPayment.is_paid);
+      }
+      if (filter === 'overdue') {
+        const sc = getPaymentScheduleInfo(
+          item.activeLease,
+          item.currentPayment,
+          selectedYear,
+          selectedMonth,
+          todayStr
+        );
+        return Boolean(item.activeLease && sc?.isOverdue);
       }
       if (filter === 'tax_needed') {
         return (
@@ -1029,7 +1315,37 @@ export default function App() {
       }
       return true;
     });
-  }, [buildingScopedUnits, filter, todayStr]);
+
+    if (sortBy === 'payment_day') {
+      return [...filtered].sort((a, b) => {
+        const scA = getPaymentScheduleInfo(
+          a.activeLease,
+          a.currentPayment,
+          selectedYear,
+          selectedMonth,
+          todayStr
+        );
+        const scB = getPaymentScheduleInfo(
+          b.activeLease,
+          b.currentPayment,
+          selectedYear,
+          selectedMonth,
+          todayStr
+        );
+        // 1순위: 연체 경과일 큰 순 -> 2순위: 미납 납부일 빠른 순 -> 3순위: 완납 -> 4순위: 공실
+        const rankA = !a.activeLease ? 4 : scA?.isOverdue ? 0 : !scA?.isPaid ? 1 : 2;
+        const rankB = !b.activeLease ? 4 : scB?.isOverdue ? 0 : !scB?.isPaid ? 1 : 2;
+        if (rankA !== rankB) return rankA - rankB;
+        if (rankA === 0 && scA && scB) return scB.overdueDays - scA.overdueDays;
+        const dayA = scA?.payDay || 99;
+        const dayB = scB?.payDay || 99;
+        if (dayA !== dayB) return dayA - dayB;
+        return String(a.unit_no).localeCompare(String(b.unit_no), 'ko');
+      });
+    }
+
+    return filtered;
+  }, [buildingScopedUnits, filter, sortBy, selectedYear, selectedMonth, todayStr]);
 
   async function ensurePaymentRecord(item) {
     if (item.currentPayment) return item.currentPayment;
@@ -1319,9 +1635,12 @@ export default function App() {
     setEditForm({
       company_name: item.tenant?.company_name || '',
       tenant_name: item.tenant?.tenant_name || '',
+      tenant_phone: item.resolvedPhone || item.activeLease?.tenant_phone || '',
       business_reg_no: item.tenant?.business_reg_no || '',
       tax_email: item.tenant?.tax_email || '',
       contact_note: item.tenant?.contact_note || '',
+      payment_day: item.activeLease?.payment_day ? String(item.activeLease.payment_day) : '',
+      deposit: item.activeLease?.deposit || 0,
       monthly_rent: item.activeLease?.monthly_rent || 0,
       maintenance_fee: item.activeLease?.maintenance_fee || 0,
       vat_mode: item.activeLease?.vat_mode || 'separate',
@@ -1379,11 +1698,16 @@ export default function App() {
     if (detailUnit.activeLease?.id) {
       const newRent = Number(editForm.monthly_rent || 0);
       const newMaint = Number(editForm.maintenance_fee || 0);
+      const newDeposit = Number(editForm.deposit || 0);
+      const newPayDay = editForm.payment_day ? Number(editForm.payment_day) : null;
       const newVatMode = editForm.vat_mode || 'separate';
 
       await supabase
         .from('leases')
         .update({
+          payment_day: newPayDay,
+          deposit: newDeposit,
+          tenant_phone: editForm.tenant_phone.trim() || null,
           monthly_rent: newRent,
           maintenance_fee: newMaint,
           vat_mode: newVatMode,
@@ -2017,43 +2341,114 @@ export default function App() {
           </div>
         )}
 
-        {/* KPI 요약 바 */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-medium text-slate-500">임대 현황</div>
-              <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1">
-                {summary.leasedCount}개 호실
+        {/* KPI 요약 바 + 수납 비율 게이지 */}
+        <div className="space-y-2.5 sm:space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-medium text-slate-500">임대 현황 · 보증금</div>
+                <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1">
+                  {summary.leasedCount}개 호실
+                  {summary.totalDeposit > 0 && (
+                    <span className="text-xs sm:text-sm font-bold text-slate-600 ml-1.5">
+                      · 보증금 {(summary.totalDeposit / 10000).toLocaleString()}만
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="text-xs text-emerald-600 font-semibold sm:mt-1 text-right sm:text-left">
+                공실 {summary.vacantCount}개 · 묵시적갱신 {summary.autoRenewedCount}개
               </div>
             </div>
-            <div className="text-xs text-emerald-600 font-semibold sm:mt-1 text-right sm:text-left">
-              공실 {summary.vacantCount}개 · 묵시적갱신 {summary.autoRenewedCount}개
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-medium text-slate-500">{currentMonthLabel} 월세</div>
+                <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-blue-700">
+                  {(summary.currentTotalRent / 10000).toLocaleString()}만 원
+                </div>
+              </div>
+              <div className="text-xs text-slate-500 font-medium sm:mt-1 text-right sm:text-left">
+                관리비 {(summary.currentTotalMaint / 10000).toLocaleString()}만 원 별도
+              </div>
+            </div>
+
+            <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-medium text-slate-500">{shortMonthLabel} 할 일</div>
+                <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-amber-600">
+                  미납 {summary.unpaidCount} · 발행 {summary.unissuedTaxCount}
+                </div>
+              </div>
+              <div className="text-xs text-slate-400 sm:mt-1 text-right sm:text-left">
+                {summary.overdueCount > 0 ? (
+                  <span className="text-rose-600 font-bold">
+                    납부일 경과 {summary.overdueCount}건
+                  </span>
+                ) : (
+                  `만기 90일내 ${summary.expiring90Count}개`
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-medium text-slate-500">{currentMonthLabel} 월세</div>
-              <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-blue-700">
-                {(summary.currentTotalRent / 10000).toLocaleString()}만 원
+          {summary.leasedCount > 0 && (
+            <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-slate-700">
+                  {currentMonthLabel} 수납 현황 (VAT 포함 청구 기준)
+                </span>
+                <span className="font-bold text-emerald-700">
+                  수납률 {summary.paidPct}% ({summary.paidCount}/{summary.leasedCount}호실)
+                </span>
               </div>
-            </div>
-            <div className="text-xs text-slate-500 font-medium sm:mt-1 text-right sm:text-left">
-              관리비 {(summary.currentTotalMaint / 10000).toLocaleString()}만 원 별도
-            </div>
-          </div>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-medium text-slate-500">{shortMonthLabel} 할 일</div>
-              <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-amber-600">
-                미납 {summary.unpaidCount} · 발행 {summary.unissuedTaxCount}
+              <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
+                {summary.paidPct > 0 && (
+                  <div
+                    style={{ width: `${summary.paidPct}%` }}
+                    className="bg-emerald-500 h-full transition-all"
+                  />
+                )}
+                {summary.scheduledPct > 0 && (
+                  <div
+                    style={{ width: `${summary.scheduledPct}%` }}
+                    className="bg-amber-400 h-full transition-all"
+                  />
+                )}
+                {summary.overduePct > 0 && (
+                  <div
+                    style={{ width: `${summary.overduePct}%` }}
+                    className="bg-rose-500 h-full transition-all"
+                  />
+                )}
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-[11px] pt-0.5">
+                <div className="flex items-center gap-1.5 text-slate-700">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                  <span>완납</span>
+                  <strong className="text-slate-900">
+                    {(summary.paidAmountSum / 10000).toLocaleString()}만
+                  </strong>
+                </div>
+                <div className="flex items-center gap-1.5 text-slate-700">
+                  <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
+                  <span>예정·대기</span>
+                  <strong className="text-slate-900">
+                    {(summary.scheduledAmountSum / 10000).toLocaleString()}만
+                  </strong>
+                </div>
+                <div className="flex items-center gap-1.5 text-slate-700">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                  <span>납부일 경과</span>
+                  <strong className="text-rose-700">
+                    {(summary.overdueAmountSum / 10000).toLocaleString()}만
+                  </strong>
+                </div>
               </div>
             </div>
-            <div className="text-xs text-slate-400 sm:mt-1 text-right sm:text-left">
-              만기 90일내 {summary.expiring90Count}개
-            </div>
-          </div>
+          )}
         </div>
 
         {/* 일괄 처리 액션 바 */}
@@ -2091,28 +2486,47 @@ export default function App() {
           </div>
         )}
 
-        {/* 필터 탭 */}
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {[
-            { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
-            { key: 'unpaid', label: `입금대기 (${summary.unpaidCount})` },
-            { key: 'tax_needed', label: `계산서 발행필요 (${summary.unissuedTaxCount})` },
-            { key: 'expiring_90', label: `만기 90일내 (${summary.expiring90Count})` },
-            { key: 'auto_renewed', label: `묵시적 갱신 (${summary.autoRenewedCount})` },
-            { key: 'special', label: '인상예정·선입금' },
-          ].map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setFilter(tab.key)}
-              className={`min-h-[36px] px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-                filter === tab.key
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* 필터 탭 & 정렬 전환 */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {[
+              { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
+              { key: 'overdue', label: `납부일 경과 (${summary.overdueCount})` },
+              { key: 'unpaid', label: `입금대기 (${summary.unpaidCount})` },
+              { key: 'tax_needed', label: `계산서 발행필요 (${summary.unissuedTaxCount})` },
+              { key: 'expiring_90', label: `만기 90일내 (${summary.expiring90Count})` },
+              { key: 'auto_renewed', label: `묵시적 갱신 (${summary.autoRenewedCount})` },
+              { key: 'special', label: '인상예정·선입금' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setFilter(tab.key)}
+                className={`min-h-[36px] px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                  filter === tab.key
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              setSortBy((prev) => (prev === 'unit_no' ? 'payment_day' : 'unit_no'))
+            }
+            className={`min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border transition shrink-0 ${
+              sortBy === 'payment_day'
+                ? 'bg-blue-50 text-blue-700 border-blue-200'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+            }`}
+            title="호실 번호순 / 납부일·연체순 전환"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5" />
+            <span>{sortBy === 'payment_day' ? '납부일·연체순' : '호실순'}</span>
+          </button>
         </div>
 
         {/* 호실 카드 그리드 */}
@@ -2120,7 +2534,7 @@ export default function App() {
           <div className="text-center py-12 text-sm text-slate-400">
             {currentMonthLabel} 데이터 불러오는 중...
           </div>
-        ) : filteredUnits.length === 0 ? (
+        ) : filteredAndSortedUnits.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
             <div className="text-sm font-semibold text-slate-700">표시할 호실이 없습니다</div>
             <p className="text-xs text-slate-400">
@@ -2141,12 +2555,19 @@ export default function App() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
-            {filteredUnits.map((item) => {
+            {filteredAndSortedUnits.map((item) => {
               const lease = item.activeLease;
               const tenant = item.tenant;
               const payment = item.currentPayment;
               const isItemDelegated = item.user_id && item.user_id !== currentUserId;
               const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
+              const scheduleInfo = getPaymentScheduleInfo(
+                lease,
+                payment,
+                selectedYear,
+                selectedMonth,
+                todayStr
+              );
 
               const isScheduledRentActive =
                 lease?.next_rent_agreed &&
@@ -2176,6 +2597,10 @@ export default function App() {
                   : renewalInfo?.tier === 'd60'
                   ? 'bg-amber-50 text-amber-800 border border-amber-200'
                   : 'bg-orange-50 text-orange-700 border border-orange-200';
+
+              const cleanTelHref = item.resolvedPhone
+                ? `tel:${item.resolvedPhone.replace(/[^0-9+]/g, '')}`
+                : '';
 
               return (
                 <div
@@ -2222,6 +2647,16 @@ export default function App() {
                         </div>
 
                         <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                          {scheduleInfo?.isOverdue && (
+                            <span className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                              미납 {scheduleInfo.overdueDays}일 경과
+                            </span>
+                          )}
+                          {scheduleInfo?.hasPayDay && !scheduleInfo.isOverdue && (
+                            <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 text-slate-700">
+                              매월 {scheduleInfo.payDay}일
+                            </span>
+                          )}
                           {renewalInfo?.isAutoRenewed && (
                             <span className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-teal-50 text-teal-700 border border-teal-200">
                               묵시적 갱신 ({renewalInfo.renewalCount}차)
@@ -2251,9 +2686,47 @@ export default function App() {
                           )}
                         </div>
 
+                        {/* 임차인 연락 액션 버튼(전화·안내문자) & 일반 메모 */}
+                        {lease && (
+                          <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                            {cleanTelHref ? (
+                              <a
+                                href={cleanTelHref}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                                title={formatPhoneDisplay(item.resolvedPhone)}
+                              >
+                                <Phone className="w-3 h-3 text-slate-600" />
+                                <span>전화</span>
+                              </a>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => openDetailModal(item, 'info')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-50 hover:bg-slate-100 text-slate-400 border border-dashed border-slate-200 transition"
+                              >
+                                <Phone className="w-3 h-3" />
+                                <span>연락처 등록</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => openSmsModal(item)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                                scheduleInfo?.isOverdue
+                                  ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                                  : 'bg-blue-50 hover:bg-blue-100 text-blue-700'
+                              }`}
+                            >
+                              <MessageSquare className="w-3 h-3" />
+                              <span>안내 문자</span>
+                            </button>
+                          </div>
+                        )}
+
                         {tenant?.contact_note && (
                           <div className="text-[11px] text-amber-700 mt-1.5 line-clamp-1">
-                            - {tenant.contact_note}
+                            * {tenant.contact_note}
                           </div>
                         )}
                         {item.memo && (
@@ -2295,6 +2768,15 @@ export default function App() {
                             </span>
                           </div>
                         </div>
+
+                        {Number(lease.deposit || 0) > 0 && (
+                          <div className="flex items-center justify-between text-slate-500">
+                            <span>보증금</span>
+                            <span className="font-semibold text-slate-700">
+                              {(Number(lease.deposit) / 10000).toLocaleString()}만 원
+                            </span>
+                          </div>
+                        )}
 
                         <div className="flex items-center justify-between text-slate-500 flex-wrap gap-1 pt-0.5">
                           <span className="flex items-center gap-1">
@@ -2402,6 +2884,103 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* 안내 문자 템플릿 모달 */}
+      {smsModalItem && (
+        <div
+          translate="no"
+          className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-semibold text-blue-600">
+                  {APP_NAME} · 안내 문자 템플릿
+                </span>
+                <h2 className="text-lg font-bold text-slate-900">
+                  {smsModalItem.unit_no} · {smsModalItem.tenant?.company_name || '임차인'}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSmsModalItem(null)}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl text-xs">
+              <span className="text-slate-500">수신 연락처</span>
+              <span className="font-bold text-slate-900">
+                {smsModalItem.resolvedPhone
+                  ? formatPhoneDisplay(smsModalItem.resolvedPhone)
+                  : '연락처 미등록 (상세에서 입력 가능)'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1.5 text-xs">
+              {SMS_TEMPLATES.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => handleSelectSmsTemplate(t.key)}
+                  className={`py-2 px-2.5 rounded-xl font-semibold border transition text-left ${
+                    smsTemplateKey === t.key
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                발송 문구 (필요시 계좌번호 등을 직접 수정하세요)
+              </label>
+              <textarea
+                rows={6}
+                value={smsBody}
+                onChange={(e) => setSmsBody(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-xs leading-relaxed border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={handleCopySmsBody}
+                className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+              >
+                {smsCopied ? (
+                  <>
+                    <Check className="w-4 h-4 text-emerald-600" />
+                    <span>문구 복사됨!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-4 h-4" />
+                    <span>문구 복사 (카톡용)</span>
+                  </>
+                )}
+              </button>
+
+              <a
+                href={`sms:${(smsModalItem.resolvedPhone || '').replace(
+                  /[^0-9+]/g,
+                  ''
+                )}?body=${encodeURIComponent(smsBody)}`}
+                className="min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+              >
+                <Send className="w-4 h-4" />
+                <span>문자 앱으로 보내기</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 마이페이지 모달 */}
       {showMyPageModal && (
@@ -2896,6 +3475,42 @@ export default function App() {
 
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        임차인 휴대폰 연락처
+                      </label>
+                      <input
+                        type="tel"
+                        placeholder="010-0000-0000"
+                        value={newUnitForm.tenant_phone}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, tenant_phone: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-semibold text-slate-700 mb-1">
+                        매월 약정 납부일
+                      </label>
+                      <select
+                        value={newUnitForm.payment_day}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, payment_day: e.target.value })
+                        }
+                        className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                      >
+                        <option value="">미지정</option>
+                        {DAY_OPTIONS.map((d) => (
+                          <option key={d} value={d}>
+                            매월 {d}일
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
                       <label className="block text-slate-600 mb-1">사업자등록번호</label>
                       <input
                         type="text"
@@ -2923,7 +3538,19 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-3 gap-2">
+                    <div>
+                      <label className="block text-slate-600 mb-1">보증금 (원)</label>
+                      <input
+                        type="number"
+                        placeholder="예: 3000000"
+                        value={newUnitForm.deposit}
+                        onChange={(e) =>
+                          setNewUnitForm({ ...newUnitForm, deposit: e.target.value })
+                        }
+                        className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                      />
+                    </div>
                     <div>
                       <label className="block font-semibold text-slate-700 mb-1">
                         월 임대료 (원) *
@@ -2936,11 +3563,11 @@ export default function App() {
                           setNewUnitForm({ ...newUnitForm, monthly_rent: e.target.value })
                         }
                         required
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                        className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-600 mb-1">월 관리비 (원, 선택)</label>
+                      <label className="block text-slate-600 mb-1">월 관리비 (원)</label>
                       <input
                         type="number"
                         placeholder="예: 50000"
@@ -2948,7 +3575,7 @@ export default function App() {
                         onChange={(e) =>
                           setNewUnitForm({ ...newUnitForm, maintenance_fee: e.target.value })
                         }
-                        className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                        className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
                       />
                     </div>
                   </div>
@@ -3105,6 +3732,11 @@ export default function App() {
                 {Number(paymentModalItem.currentPayment?.supply_amount || 0).toLocaleString()}원 +
                 VAT {Number(paymentModalItem.currentPayment?.vat_amount || 0).toLocaleString()}원)
               </div>
+              {paymentModalItem.activeLease?.payment_day && (
+                <div className="text-slate-600">
+                  약정 납부일: 매월 {paymentModalItem.activeLease.payment_day}일
+                </div>
+              )}
               {paymentModalItem.activeLease?.move_in_date && (
                 <div className="text-purple-700">
                   입주일 참고: {paymentModalItem.activeLease.move_in_date}
@@ -3388,6 +4020,40 @@ export default function App() {
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
+                    <label className="block text-slate-500 mb-1">임차인 휴대폰 연락처</label>
+                    <input
+                      type="tel"
+                      placeholder="010-0000-0000"
+                      value={editForm.tenant_phone}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, tenant_phone: e.target.value })
+                      }
+                      disabled={!canEditData}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-500 mb-1">매월 약정 납부일</label>
+                    <select
+                      value={editForm.payment_day}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, payment_day: e.target.value })
+                      }
+                      disabled={!canEditData}
+                      className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white disabled:bg-slate-100"
+                    >
+                      <option value="">미지정</option>
+                      {DAY_OPTIONS.map((d) => (
+                        <option key={d} value={d}>
+                          매월 {d}일
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
                     <label className="block text-slate-500 mb-1">사업자등록번호</label>
                     <input
                       type="text"
@@ -3413,7 +4079,19 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-slate-500 mb-1">보증금 (원)</label>
+                    <input
+                      type="number"
+                      value={editForm.deposit}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, deposit: e.target.value })
+                      }
+                      disabled={!canEditData}
+                      className="w-full px-2.5 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                    />
+                  </div>
                   <div>
                     <label className="block text-slate-500 mb-1">월 임대료 (원)</label>
                     <input
@@ -3423,7 +4101,7 @@ export default function App() {
                         setEditForm({ ...editForm, monthly_rent: e.target.value })
                       }
                       disabled={!canEditData}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                      className="w-full px-2.5 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                     />
                   </div>
                   <div>
@@ -3435,7 +4113,7 @@ export default function App() {
                         setEditForm({ ...editForm, maintenance_fee: e.target.value })
                       }
                       disabled={!canEditData}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                      className="w-full px-2.5 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                     />
                   </div>
                 </div>
@@ -3477,7 +4155,7 @@ export default function App() {
                 </div>
 
                 <div>
-                  <label className="block text-slate-500 mb-1">임차인 연락처·확인 메모</label>
+                  <label className="block text-slate-500 mb-1">임차인 일반 확인 메모</label>
                   <input
                     type="text"
                     value={editForm.contact_note}
@@ -3485,7 +4163,7 @@ export default function App() {
                       setEditForm({ ...editForm, contact_note: e.target.value })
                     }
                     disabled={!canEditData}
-                    placeholder="예: 담당자 연락처 또는 확인 메모"
+                    placeholder="예: 세금계산서 발행 전 문자 요청"
                     className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                   />
                 </div>
