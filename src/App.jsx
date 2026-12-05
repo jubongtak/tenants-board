@@ -175,6 +175,9 @@ export default function App() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
 
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [accountMessage, setAccountMessage] = useState({ type: '', text: '' });
+
   // 조회 기준 연·월 상태
   const [selectedYear, setSelectedYear] = useState(todayYear);
   const [selectedMonth, setSelectedMonth] = useState(todayMonth);
@@ -501,6 +504,7 @@ export default function App() {
     if (!session?.user?.id) return;
     setProfileMessage({ type: '', text: '' });
     setPasswordMessage({ type: '', text: '' });
+    setAccountMessage({ type: '', text: '' });
     setNewPassword('');
     setNewPasswordConfirm('');
     await fetchProfile(session.user.id);
@@ -554,6 +558,51 @@ export default function App() {
     setNewPassword('');
     setNewPasswordConfirm('');
     setPasswordMessage({ type: 'success', text: '비밀번호가 성공적으로 변경되었습니다.' });
+  }
+
+  async function handleDeleteAccount() {
+    if (!session?.user?.id) return;
+    setAccountMessage({ type: '', text: '' });
+
+    const roleSummary =
+      ownedBuildings.length > 0
+        ? `현재 보유 중인 건물(${ownedBuildings.length}개)과 연결된 호실·계약·수납·사진·중개 기록이 함께 삭제되며 복구할 수 없습니다.`
+        : '연결된 업무 대행 권한이 해제되며, 임대인의 건물·호실·수납 데이터는 그대로 유지됩니다.';
+
+    const firstConfirm = window.confirm(
+      `정말 회원탈퇴를 진행하시겠습니까?\n\n${roleSummary}`
+    );
+    if (!firstConfirm) return;
+
+    const typed = window.prompt(
+      '탈퇴를 확정하려면 아래에 "회원탈퇴"를 정확히 입력해 주세요.'
+    );
+    if (typed !== '회원탈퇴') {
+      if (typed !== null) {
+        setAccountMessage({
+          type: 'error',
+          text: '"회원탈퇴" 문구가 일치하지 않아 탈퇴가 취소되었습니다.',
+        });
+      }
+      return;
+    }
+
+    setDeletingAccount(true);
+    const { error } = await supabase.rpc('delete_my_account');
+
+    if (error) {
+      setDeletingAccount(false);
+      setAccountMessage({
+        type: 'error',
+        text: `회원탈퇴 처리 중 오류가 발생했습니다: ${error.message}`,
+      });
+      return;
+    }
+
+    await supabase.auth.signOut();
+    setDeletingAccount(false);
+    setShowMyPageModal(false);
+    setSession(null);
   }
 
   function handleShiftMonth(delta) {
@@ -2204,7 +2253,7 @@ export default function App() {
 
                         {tenant?.contact_note && (
                           <div className="text-[11px] text-amber-700 mt-1.5 line-clamp-1">
-                            * {tenant.contact_note}
+                            - {tenant.contact_note}
                           </div>
                         )}
                         {item.memo && (
@@ -2497,6 +2546,36 @@ export default function App() {
                 {savingPassword ? '변경 중...' : '비밀번호 변경하기'}
               </button>
             </form>
+
+            <div className="border border-rose-200 bg-rose-50/40 rounded-2xl p-4 space-y-2.5 text-xs">
+              <div className="font-bold text-rose-700 text-sm">회원탈퇴</div>
+              <p className="text-slate-600 leading-relaxed">
+                {ownedBuildings.length > 0
+                  ? `보유 건물 ${ownedBuildings.length}개의 데이터가 함께 삭제됩니다. 퇴사 직원 권한 해제는 상단 '대리인' 메뉴에서 먼저 진행할 수 있습니다.`
+                  : '계정 삭제 시 로그인이 즉시 종료되며, 임대인이 관리 중인 건물·호실 데이터는 유지됩니다.'}
+              </p>
+
+              {accountMessage.text && (
+                <div
+                  className={`p-2.5 rounded-xl font-medium ${
+                    accountMessage.type === 'success'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : 'bg-red-50 text-red-600'
+                  }`}
+                >
+                  {accountMessage.text}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleDeleteAccount}
+                disabled={deletingAccount}
+                className="w-full min-h-[40px] py-2 bg-white hover:bg-rose-50 disabled:opacity-50 text-rose-600 border border-rose-300 font-bold rounded-xl transition cursor-pointer"
+              >
+                {deletingAccount ? '탈퇴 처리 중...' : '회원탈퇴'}
+              </button>
+            </div>
           </div>
         </div>
       )}
