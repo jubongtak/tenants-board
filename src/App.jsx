@@ -35,6 +35,8 @@ import {
   CheckCheck,
   DoorOpen,
   ArrowUpDown,
+  Eye,
+  Megaphone,
 } from 'lucide-react';
 
 const supabase = createClient(
@@ -118,9 +120,13 @@ function formatPhoneDisplay(phone) {
   return phone || '';
 }
 
-/**
- * 해당 조회 연·월 기준 약정 납부일 및 연체 경과일 계산
- */
+function getInspectionStageLabel(stage) {
+  if (stage === 'move_in') return '입실 시';
+  if (stage === 'move_out') return '퇴실 점검';
+  if (stage === 'contract') return '계약서·특약';
+  return '수리·복구';
+}
+
 function getPaymentScheduleInfo(lease, payment, selectedYear, selectedMonth, todayStr) {
   if (!lease) return null;
   const payDay = Number(lease.payment_day || 0);
@@ -183,9 +189,6 @@ function getPaymentScheduleInfo(lease, payment, selectedYear, selectedMonth, tod
   };
 }
 
-/**
- * 1년 단위 계약 + 만기 전 별도 의사 표시가 없을 시 묵시적 갱신 계산
- */
 function getLeaseRenewalInfo(lease, todayStr) {
   if (!lease) return null;
 
@@ -323,8 +326,9 @@ export default function App() {
   const [unitsData, setUnitsData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('unit_no'); // 'unit_no' | 'payment_day'
+  const [sortBy, setSortBy] = useState('unit_no');
   const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [copiedBroadcast, setCopiedBroadcast] = useState(false);
 
   // 건물 추가 모달 상태
   const [showBuildingModal, setShowBuildingModal] = useState(false);
@@ -371,14 +375,16 @@ export default function App() {
     is_prepaid: false,
   });
 
-  // 입금일 지정 모달 상태
+  // 입금일·실제 입금액 지정 모달 상태
   const [paymentModalItem, setPaymentModalItem] = useState(null);
   const [paidDateInput, setPaidDateInput] = useState('');
+  const [paidAmountInput, setPaidAmountInput] = useState('');
   const [savingPayment, setSavingPayment] = useState(false);
 
   // 세금계산서 발행 모달 상태
   const [selectedInvoiceItem, setSelectedInvoiceItem] = useState(null);
   const [editableTaxEmail, setEditableTaxEmail] = useState('');
+  const [issuedDateInput, setIssuedDateInput] = useState(todayStr);
   const [copiedField, setCopiedField] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -388,7 +394,7 @@ export default function App() {
   const [savingDetail, setSavingDetail] = useState(false);
   const [endingLease, setEndingLease] = useState(false);
 
-  // 상세 모달 - 정보 수정 폼
+  // 상세 모달 - 정보 수정 폼 (계약일자 contract_date 포함)
   const [editForm, setEditForm] = useState({
     company_name: '',
     tenant_name: '',
@@ -401,12 +407,13 @@ export default function App() {
     monthly_rent: 0,
     maintenance_fee: 0,
     vat_mode: 'separate',
+    contract_date: '',
     end_date: '',
     special_terms: '',
     unit_memo: '',
   });
 
-  // 상세 모달 - 입·퇴실 사진첩
+  // 상세 모달 - 계약·입·퇴실 사진첩
   const [inspections, setInspections] = useState([]);
   const [photoStage, setPhotoStage] = useState('move_in');
   const [photoTitle, setPhotoTitle] = useState('');
@@ -489,6 +496,11 @@ export default function App() {
   }, [activeBuilding, currentUserId, memberships, ownedBuildings.length]);
 
   const canEditData = currentRole === 'owner' || currentRole === 'staff';
+  const isViewerOnly =
+    currentRole === 'viewer' &&
+    buildings.length > 0 &&
+    ownedBuildings.length === 0 &&
+    memberships.some((m) => m.member_user_id === currentUserId && m.role === 'viewer');
 
   useEffect(() => {
     document.title = activeBuilding
@@ -585,6 +597,7 @@ export default function App() {
               year_month,
               is_paid,
               paid_date,
+              paid_amount,
               supply_amount,
               vat_amount,
               maintenance_fee,
@@ -1009,6 +1022,27 @@ export default function App() {
     setTimeout(() => setSmsCopied(false), 1600);
   }
 
+  function handleCopyAllNoticeList() {
+    const targets = buildingScopedUnits.filter((u) => u.activeLease && u.tenant);
+    if (targets.length === 0) {
+      alert('공지 문구를 만들 임대 호실이 없습니다.');
+      return;
+    }
+    const bName = activeBuilding?.name ? `[${activeBuilding.name}] ` : '';
+    const text = [
+      `${bName}${currentMonthLabel} 입주사 안내 공지`,
+      `• 일시: `,
+      `• 내용: `,
+      ``,
+      `대상 호실: ${targets
+        .map((u) => `${u.unit_no}(${u.tenant?.company_name || ''})`)
+        .join(', ')}`,
+    ].join('\n');
+    navigator.clipboard.writeText(text);
+    setCopiedBroadcast(true);
+    setTimeout(() => setCopiedBroadcast(false), 1800);
+  }
+
   function openAddUnitModal() {
     if (buildings.length === 0) {
       setShowBuildingModal(true);
@@ -1223,14 +1257,19 @@ export default function App() {
           expiring90Count += 1;
         }
 
-        const isPaid = item.currentPayment ? Boolean(item.currentPayment.is_paid) : Boolean(lease.is_prepaid);
+        const isPaid = item.currentPayment
+          ? Boolean(item.currentPayment.is_paid)
+          : Boolean(lease.is_prepaid);
         if (!item.currentPayment) {
           missingScheduleCount += 1;
         }
 
         if (isPaid) {
           paidCount += 1;
-          paidAmountSum += totalBilled;
+          paidAmountSum +=
+            item.currentPayment?.paid_amount != null
+              ? Number(item.currentPayment.paid_amount)
+              : totalBilled;
         } else {
           unpaidCount += 1;
           if (scheduleInfo?.isOverdue) {
@@ -1266,7 +1305,6 @@ export default function App() {
       paidAmountSum,
       overdueAmountSum,
       scheduledAmountSum,
-      grandBilled,
       paidPct,
       overduePct,
       scheduledPct,
@@ -1332,7 +1370,6 @@ export default function App() {
           selectedMonth,
           todayStr
         );
-        // 1순위: 연체 경과일 큰 순 -> 2순위: 미납 납부일 빠른 순 -> 3순위: 완납 -> 4순위: 공실
         const rankA = !a.activeLease ? 4 : scA?.isOverdue ? 0 : !scA?.isPaid ? 1 : 2;
         const rankB = !b.activeLease ? 4 : scB?.isOverdue ? 0 : !scB?.isPaid ? 1 : 2;
         if (rankA !== rankB) return rankA - rankB;
@@ -1514,6 +1551,9 @@ export default function App() {
     if (!payment) return;
     setPaymentModalItem({ ...item, currentPayment: payment });
     setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
+    setPaidAmountInput(
+      payment.paid_amount != null ? String(payment.paid_amount) : String(payment.total_amount || 0)
+    );
   }
 
   async function handleConfirmPayment(e) {
@@ -1521,12 +1561,17 @@ export default function App() {
     if (!paymentModalItem?.currentPayment || !paidDateInput) return;
     setSavingPayment(true);
 
+    const finalPaidAmount =
+      paidAmountInput !== '' && !Number.isNaN(Number(paidAmountInput))
+        ? Number(paidAmountInput)
+        : Number(paymentModalItem.currentPayment.total_amount || 0);
+
     const { error } = await supabase
       .from('rent_invoices_payments')
       .update({
         is_paid: true,
         paid_date: paidDateInput,
-        paid_amount: paymentModalItem.currentPayment.total_amount,
+        paid_amount: finalPaidAmount,
       })
       .eq('id', paymentModalItem.currentPayment.id);
 
@@ -1538,6 +1583,7 @@ export default function App() {
           ...paymentModalItem.currentPayment,
           is_paid: true,
           paid_date: paidDateInput,
+          paid_amount: finalPaidAmount,
         },
       };
       setPaymentModalItem(null);
@@ -1572,6 +1618,7 @@ export default function App() {
     const payment = await ensurePaymentRecord(item);
     setSelectedInvoiceItem({ ...item, currentPayment: payment });
     setEditableTaxEmail(item.tenant?.tax_email || '');
+    setIssuedDateInput(payment?.tax_invoice_issued_date || todayStr);
     setCopiedField('');
   }
 
@@ -1618,7 +1665,7 @@ export default function App() {
       .from('rent_invoices_payments')
       .update({
         tax_invoice_status: 'issued',
-        tax_invoice_issued_date: todayStr,
+        tax_invoice_issued_date: issuedDateInput || todayStr,
       })
       .eq('id', selectedInvoiceItem.currentPayment.id);
 
@@ -1644,6 +1691,7 @@ export default function App() {
       monthly_rent: item.activeLease?.monthly_rent || 0,
       maintenance_fee: item.activeLease?.maintenance_fee || 0,
       vat_mode: item.activeLease?.vat_mode || 'separate',
+      contract_date: item.activeLease?.contract_date || '',
       end_date: item.activeLease?.end_date || '',
       special_terms: item.activeLease?.special_terms || '',
       unit_memo: item.memo || '',
@@ -1711,6 +1759,7 @@ export default function App() {
           monthly_rent: newRent,
           maintenance_fee: newMaint,
           vat_mode: newVatMode,
+          contract_date: editForm.contract_date || detailUnit.activeLease.contract_date,
           end_date: editForm.end_date || null,
           special_terms: editForm.special_terms.trim() || null,
         })
@@ -1746,7 +1795,7 @@ export default function App() {
 
     const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
     const ext = photoFile.name.split('.').pop() || 'jpg';
-    const filePath = `${ownerUserId}/${detailUnit.id}/${Date.now()}.${ext}`;
+    const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from('unit-inspections')
@@ -1767,7 +1816,9 @@ export default function App() {
       unit_id: detailUnit.id,
       lease_id: detailUnit.activeLease?.id || null,
       stage: photoStage,
-      title: photoTitle.trim() || '현장 점검 사진',
+      title:
+        photoTitle.trim() ||
+        (photoStage === 'contract' ? '임대차 계약서·특약' : '현장 점검 사진'),
       memo: photoMemo.trim() || null,
       photo_url: publicData.publicUrl,
     });
@@ -2093,6 +2144,15 @@ export default function App() {
 
       {/* 본문 영역 */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-4 sm:space-y-5">
+        {isViewerOnly && (
+          <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-2.5 text-xs flex items-center gap-2">
+            <Eye className="w-4 h-4 text-amber-700 shrink-0" />
+            <span>
+              현재 <strong>조회 전용</strong> 대리인 권한으로 접속 중입니다. 데이터 수정·수납·사진 등록은 건물 소유자 또는 실무 작성 권한 계정에서 가능합니다.
+            </span>
+          </div>
+        )}
+
         {/* 건물 선택 & 빠른 관리 바 */}
         {buildings.length === 0 ? (
           <div className="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 flex-wrap">
@@ -2451,16 +2511,36 @@ export default function App() {
           )}
         </div>
 
-        {/* 일괄 처리 액션 바 */}
-        {canEditData && buildingScopedUnits.length > 0 && (
+        {/* 일괄 처리 & 공지 복사 액션 바 */}
+        {buildingScopedUnits.length > 0 && (
           <div className="flex items-center justify-between gap-2.5 flex-wrap bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs">
             <div className="text-slate-600 font-medium">
-              {summary.missingScheduleCount > 0
-                ? `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
-                : `${currentMonthLabel} 청구 스케줄 준비 완료`}
+              {canEditData
+                ? summary.missingScheduleCount > 0
+                  ? `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
+                  : `${currentMonthLabel} 청구 스케줄 준비 완료`
+                : `${currentMonthLabel} 운영 현황`}
             </div>
             <div className="flex items-center gap-2 flex-wrap">
-              {summary.missingScheduleCount > 0 && (
+              <button
+                type="button"
+                onClick={handleCopyAllNoticeList}
+                className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+              >
+                {copiedBroadcast ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>공지 문구 복사됨</span>
+                  </>
+                ) : (
+                  <>
+                    <Megaphone className="w-3.5 h-3.5 text-slate-600" />
+                    <span>입주사 공지 문구 복사</span>
+                  </>
+                )}
+              </button>
+
+              {canEditData && summary.missingScheduleCount > 0 && (
                 <button
                   type="button"
                   onClick={handleBulkGenerateSchedule}
@@ -2471,7 +2551,7 @@ export default function App() {
                   <span>{shortMonthLabel} 일괄 생성</span>
                 </button>
               )}
-              {summary.unpaidCount > 0 && (
+              {canEditData && summary.unpaidCount > 0 && (
                 <button
                   type="button"
                   onClick={handleBulkMarkPaid}
@@ -2686,7 +2766,6 @@ export default function App() {
                           )}
                         </div>
 
-                        {/* 임차인 연락 액션 버튼(전화·안내문자) & 일반 메모 */}
                         {lease && (
                           <div className="flex items-center gap-1.5 flex-wrap mt-2">
                             {cleanTelHref ? (
@@ -3694,7 +3773,7 @@ export default function App() {
         </div>
       )}
 
-      {/* 입금일 직접 지정 / 수정 모달 */}
+      {/* 입금일·실제 입금액 지정 / 수정 모달 */}
       {paymentModalItem && (
         <div
           translate="no"
@@ -3724,7 +3803,7 @@ export default function App() {
 
             <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded-xl space-y-1">
               <div>
-                합계 수납액:{' '}
+                청구 기준 합계:{' '}
                 <strong className="text-slate-900">
                   {Number(paymentModalItem.currentPayment?.total_amount || 0).toLocaleString()}원
                 </strong>{' '}
@@ -3744,17 +3823,32 @@ export default function App() {
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-slate-700">
-                실제 입금일 선택 (입주일·과거 날짜 지정 가능)
-              </label>
-              <input
-                type="date"
-                value={paidDateInput}
-                onChange={(e) => setPaidDateInput(e.target.value)}
-                required
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
-              />
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  실제 입금일 선택 (입주일·과거 날짜 지정 가능)
+                </label>
+                <input
+                  type="date"
+                  value={paidDateInput}
+                  onChange={(e) => setPaidDateInput(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  실제 입금액 (원)
+                </label>
+                <input
+                  type="number"
+                  value={paidAmountInput}
+                  onChange={(e) => setPaidAmountInput(e.target.value)}
+                  required
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
             </div>
 
             <div className="space-y-2 pt-1">
@@ -3763,7 +3857,7 @@ export default function App() {
                 disabled={savingPayment}
                 className="w-full min-h-[44px] py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
               >
-                {savingPayment ? '저장 중...' : '이 날짜로 입금완료 저장'}
+                {savingPayment ? '저장 중...' : '입금완료 저장하기'}
               </button>
 
               {paymentModalItem.currentPayment?.is_paid && (
@@ -3847,6 +3941,17 @@ export default function App() {
                   onChange={(e) => setEditableTaxEmail(e.target.value)}
                   disabled={!canEditData}
                   placeholder="예: tax@company.com"
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-slate-500">계산서 발행 완료일</label>
+                <input
+                  type="date"
+                  value={issuedDateInput}
+                  onChange={(e) => setIssuedDateInput(e.target.value)}
+                  disabled={!canEditData}
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
                 />
               </div>
@@ -3976,7 +4081,7 @@ export default function App() {
                 }`}
               >
                 <Camera className="w-3.5 h-3.5" />
-                <span>입·퇴실 사진 ({inspections.length})</span>
+                <span>계약·현장 사진 ({inspections.length})</span>
               </button>
               <button
                 onClick={() => setDetailTab('brokers')}
@@ -4054,19 +4159,19 @@ export default function App() {
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-slate-500 mb-1">사업자등록번호</label>
+                    <label className="block text-slate-500 mb-1">계약 시작일</label>
                     <input
-                      type="text"
-                      value={editForm.business_reg_no}
+                      type="date"
+                      value={editForm.contract_date}
                       onChange={(e) =>
-                        setEditForm({ ...editForm, business_reg_no: e.target.value })
+                        setEditForm({ ...editForm, contract_date: e.target.value })
                       }
                       disabled={!canEditData}
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                     />
                   </div>
                   <div>
-                    <label className="block text-slate-500 mb-1">계약 만기일 (1년 기준)</label>
+                    <label className="block text-slate-500 mb-1">1년 만기일</label>
                     <input
                       type="date"
                       value={editForm.end_date}
@@ -4077,6 +4182,19 @@ export default function App() {
                       className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-500 mb-1">사업자등록번호</label>
+                  <input
+                    type="text"
+                    value={editForm.business_reg_no}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, business_reg_no: e.target.value })
+                    }
+                    disabled={!canEditData}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                  />
                 </div>
 
                 <div className="grid grid-cols-3 gap-2">
@@ -4231,9 +4349,10 @@ export default function App() {
                     onSubmit={handleUploadInspection}
                     className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
                   >
-                    <div className="font-bold text-slate-800">새 현장 사진 등록</div>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="font-bold text-slate-800">계약서·현장 사진 등록</div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                       {[
+                        { value: 'contract', label: '계약서·특약' },
                         { value: 'move_in', label: '입실 시' },
                         { value: 'move_out', label: '퇴실 점검' },
                         { value: 'repair', label: '수리·복구' },
@@ -4255,7 +4374,11 @@ export default function App() {
 
                     <input
                       type="text"
-                      placeholder="위치/제목 (예: 출입문 훼손 여부, 바닥 상태)"
+                      placeholder={
+                        photoStage === 'contract'
+                          ? '제목 (예: 임대차 계약서 1~2면, 특약서)'
+                          : '위치/제목 (예: 출입문 훼손 여부, 바닥 상태)'
+                      }
                       value={photoTitle}
                       onChange={(e) => setPhotoTitle(e.target.value)}
                       className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
@@ -4287,7 +4410,7 @@ export default function App() {
                 <div className="space-y-2.5">
                   {inspections.length === 0 ? (
                     <div className="text-center py-6 text-slate-400">
-                      등록된 입·퇴실 사진이 없습니다.
+                      등록된 계약서·현장 사진이 없습니다.
                     </div>
                   ) : (
                     inspections.map((insp) => (
@@ -4297,12 +4420,14 @@ export default function App() {
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5">
-                            <span className="px-2 py-0.5 rounded-md font-semibold bg-slate-100 text-slate-700">
-                              {insp.stage === 'move_in'
-                                ? '입실 시'
-                                : insp.stage === 'move_out'
-                                ? '퇴실 점검'
-                                : '수리·복구'}
+                            <span
+                              className={`px-2 py-0.5 rounded-md font-semibold ${
+                                insp.stage === 'contract'
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {getInspectionStageLabel(insp.stage)}
                             </span>
                             <span className="font-bold text-slate-900">{insp.title}</span>
                           </div>
@@ -4318,11 +4443,13 @@ export default function App() {
                         </div>
                         {insp.memo && <p className="text-slate-600">{insp.memo}</p>}
                         {insp.photo_url && (
-                          <img
-                            src={insp.photo_url}
-                            alt={insp.title}
-                            className="w-full max-h-56 object-cover rounded-xl border border-slate-100"
-                          />
+                          <a href={insp.photo_url} target="_blank" rel="noreferrer">
+                            <img
+                              src={insp.photo_url}
+                              alt={insp.title}
+                              className="w-full max-h-56 object-cover rounded-xl border border-slate-100"
+                            />
+                          </a>
                         )}
                         <div className="text-[11px] text-slate-400">
                           {new Date(insp.created_at).toLocaleDateString('ko-KR')}
