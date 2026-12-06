@@ -16,6 +16,7 @@ import {
   Camera,
   Store,
   Trash2,
+  Pencil,
   Save,
   Plus,
   MapPin,
@@ -4617,23 +4618,24 @@ export default function App() {
                                 </span>
                               </div>
                               {canEditData && (
-                                <div className="flex items-center gap-1 shrink-0">
-                                  <button
-                                    type="button"
-                                    onClick={() => startEditInspection(insp)}
-                                    className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md"
-                                  >
-                                    수정
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteInspection(insp.id)}
-                                    className="text-slate-400 hover:text-red-500 p-1"
-                                    title="삭제"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                </div>
+  <div className="flex items-center gap-1 shrink-0">
+    <button
+      type="button"
+      onClick={() => startEditInspection(insp)}
+      className="text-slate-400 hover:text-blue-600 p-1 rounded-md transition"
+      title="수정"
+    >
+      <Pencil className="w-3.5 h-3.5" />
+    </button>
+    <button
+      type="button"
+      onClick={() => handleDeleteInspection(insp.id)}
+      className="text-slate-400 hover:text-red-500 p-1 rounded-md transition"
+      title="삭제"
+    >
+      <Trash2 className="w-3.5 h-3.5" />
+    </button>
+  </div>
                               )}
                             </div>
                             {insp.memo && <p className="text-slate-600">{insp.memo}</p>}
