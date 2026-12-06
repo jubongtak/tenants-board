@@ -413,13 +413,23 @@ export default function App() {
     unit_memo: '',
   });
 
-  // 상세 모달 - 계약·입·퇴실 사진첩
+  // 상세 모달 - 계약·입·퇴실 사진첩 (다중 업로드)
   const [inspections, setInspections] = useState([]);
   const [photoStage, setPhotoStage] = useState('move_in');
   const [photoTitle, setPhotoTitle] = useState('');
   const [photoMemo, setPhotoMemo] = useState('');
-  const [photoFile, setPhotoFile] = useState(null);
+  const [photoFiles, setPhotoFiles] = useState([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+
+  // 상세 모달 - 기존 사진 항목 수정 상태
+  const [editingInspection, setEditingInspection] = useState(null);
+  const [editInspForm, setEditInspForm] = useState({
+    stage: 'move_in',
+    title: '',
+    memo: '',
+    newFile: null,
+  });
+  const [savingInspectionEdit, setSavingInspectionEdit] = useState(false);
 
   // 상세 모달 - 중개사 매물 메모
   const [listings, setListings] = useState([]);
@@ -801,6 +811,7 @@ export default function App() {
     setIsMonthPickerOpen(false);
     setIsBuildingMenuOpen(false);
     setDetailUnit(null);
+    setEditingInspection(null);
     setSelectedInvoiceItem(null);
     setPaymentModalItem(null);
     setSmsModalItem(null);
@@ -1679,6 +1690,7 @@ export default function App() {
   async function openDetailModal(item, initialTab = 'info') {
     setDetailUnit(item);
     setDetailTab(initialTab);
+    setEditingInspection(null);
     setEditForm({
       company_name: item.tenant?.company_name || '',
       tenant_name: item.tenant?.tenant_name || '',
@@ -1698,7 +1710,7 @@ export default function App() {
     });
     setPhotoTitle('');
     setPhotoMemo('');
-    setPhotoFile(null);
+    setPhotoFiles([]);
     await Promise.all([fetchInspections(item.id), fetchBrokerListings(item.id)]);
   }
 
@@ -1788,51 +1800,130 @@ export default function App() {
     setDetailUnit(null);
   }
 
+  // 계약·입·퇴실 사진 다중 업로드
   async function handleUploadInspection(e) {
     e.preventDefault();
-    if (!detailUnit || !photoFile || !session?.user?.id || !canEditData) return;
+    if (!detailUnit || photoFiles.length === 0 || !session?.user?.id || !canEditData) return;
     setUploadingPhoto(true);
 
     const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
-    const ext = photoFile.name.split('.').pop() || 'jpg';
-    const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}.${ext}`;
+    const baseTitle =
+      photoTitle.trim() ||
+      (photoStage === 'contract' ? '임대차 계약서·특약' : '현장 점검 사진');
+    const rowsToInsert = [];
 
-    const { error: uploadError } = await supabase.storage
-      .from('unit-inspections')
-      .upload(filePath, photoFile);
+    for (let i = 0; i < photoFiles.length; i += 1) {
+      const file = photoFiles[i];
+      const ext = file.name.split('.').pop() || 'jpg';
+      const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}_${i}.${ext}`;
 
-    if (uploadError) {
-      alert('사진 업로드 실패: Supabase Storage 버킷(unit-inspections) 설정을 확인해 주세요.');
-      setUploadingPhoto(false);
-      return;
+      const { error: uploadError } = await supabase.storage
+        .from('unit-inspections')
+        .upload(filePath, file);
+
+      if (uploadError) {
+        alert(`사진 업로드 실패 (${file.name}): ${uploadError.message}`);
+        continue;
+      }
+
+      const { data: publicData } = supabase.storage
+        .from('unit-inspections')
+        .getPublicUrl(filePath);
+
+      rowsToInsert.push({
+        user_id: ownerUserId,
+        unit_id: detailUnit.id,
+        lease_id: detailUnit.activeLease?.id || null,
+        stage: photoStage,
+        title: photoFiles.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle,
+        memo: photoMemo.trim() || null,
+        photo_url: publicData.publicUrl,
+      });
     }
 
-    const { data: publicData } = supabase.storage
-      .from('unit-inspections')
-      .getPublicUrl(filePath);
+    if (rowsToInsert.length > 0) {
+      const { error: insertError } = await supabase
+        .from('unit_inspections')
+        .insert(rowsToInsert);
 
-    await supabase.from('unit_inspections').insert({
-      user_id: ownerUserId,
-      unit_id: detailUnit.id,
-      lease_id: detailUnit.activeLease?.id || null,
-      stage: photoStage,
-      title:
-        photoTitle.trim() ||
-        (photoStage === 'contract' ? '임대차 계약서·특약' : '현장 점검 사진'),
-      memo: photoMemo.trim() || null,
-      photo_url: publicData.publicUrl,
-    });
+      if (insertError) {
+        alert(`DB 저장 실패: ${insertError.message}`);
+      }
+    }
 
     setPhotoTitle('');
     setPhotoMemo('');
-    setPhotoFile(null);
+    setPhotoFiles([]);
     setUploadingPhoto(false);
+    await fetchInspections(detailUnit.id);
+  }
+
+  // 기존 사진 항목 수정 시작
+  function startEditInspection(insp) {
+    setEditingInspection(insp);
+    setEditInspForm({
+      stage: insp.stage || 'move_in',
+      title: insp.title || '',
+      memo: insp.memo || '',
+      newFile: null,
+    });
+  }
+
+  // 기존 사진 항목 수정 저장 (구분·제목·메모·사진 교체)
+  async function handleUpdateInspection(e) {
+    e.preventDefault();
+    if (!detailUnit || !editingInspection || !session?.user?.id || !canEditData) return;
+    setSavingInspectionEdit(true);
+
+    let nextPhotoUrl = editingInspection.photo_url;
+
+    if (editInspForm.newFile) {
+      const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
+      const ext = editInspForm.newFile.name.split('.').pop() || 'jpg';
+      const filePath = `${ownerUserId}/${detailUnit.id}/${editInspForm.stage}_${Date.now()}_edit.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('unit-inspections')
+        .upload(filePath, editInspForm.newFile);
+
+      if (uploadError) {
+        alert(`사진 교체 실패: ${uploadError.message}`);
+        setSavingInspectionEdit(false);
+        return;
+      }
+
+      const { data: publicData } = supabase.storage
+        .from('unit-inspections')
+        .getPublicUrl(filePath);
+      nextPhotoUrl = publicData.publicUrl;
+    }
+
+    const { error: updateError } = await supabase
+      .from('unit_inspections')
+      .update({
+        stage: editInspForm.stage,
+        title: editInspForm.title.trim() || '현장 점검 사진',
+        memo: editInspForm.memo.trim() || null,
+        photo_url: nextPhotoUrl,
+      })
+      .eq('id', editingInspection.id);
+
+    setSavingInspectionEdit(false);
+    if (updateError) {
+      alert(`수정 저장 실패: ${updateError.message}`);
+      return;
+    }
+
+    setEditingInspection(null);
     await fetchInspections(detailUnit.id);
   }
 
   async function handleDeleteInspection(inspId) {
     if (!detailUnit || !canEditData) return;
     await supabase.from('unit_inspections').delete().eq('id', inspId);
+    if (editingInspection?.id === inspId) {
+      setEditingInspection(null);
+    }
     await fetchInspections(detailUnit.id);
   }
 
@@ -4393,16 +4484,25 @@ export default function App() {
                     <input
                       type="file"
                       accept="image/*"
-                      onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
+                      multiple
+                      onChange={(e) => setPhotoFiles(Array.from(e.target.files || []))}
                       required
                       className="w-full text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold"
                     />
+                    {photoFiles.length > 0 && (
+                      <div className="text-[11px] text-blue-600 font-medium break-all">
+                        선택된 파일 {photoFiles.length}장 (
+                        {photoFiles.map((f) => f.name).join(', ')})
+                      </div>
+                    )}
                     <button
                       type="submit"
-                      disabled={uploadingPhoto || !photoFile}
+                      disabled={uploadingPhoto || photoFiles.length === 0}
                       className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl"
                     >
-                      {uploadingPhoto ? '사진 업로드 중...' : '사진첩에 저장하기'}
+                      {uploadingPhoto
+                        ? `${photoFiles.length}장 업로드 중...`
+                        : `사진첩에 저장하기${photoFiles.length > 1 ? ` (${photoFiles.length}장)` : ''}`}
                     </button>
                   </form>
                 )}
@@ -4418,42 +4518,139 @@ export default function App() {
                         key={insp.id}
                         className="border border-slate-200 rounded-2xl p-3 space-y-2"
                       >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`px-2 py-0.5 rounded-md font-semibold ${
-                                insp.stage === 'contract'
-                                  ? 'bg-blue-50 text-blue-700'
-                                  : 'bg-slate-100 text-slate-700'
-                              }`}
-                            >
-                              {getInspectionStageLabel(insp.stage)}
-                            </span>
-                            <span className="font-bold text-slate-900">{insp.title}</span>
-                          </div>
-                          {canEditData && (
-                            <button
-                              onClick={() => handleDeleteInspection(insp.id)}
-                              className="text-slate-400 hover:text-red-500 p-1"
-                              title="삭제"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                        {insp.memo && <p className="text-slate-600">{insp.memo}</p>}
-                        {insp.photo_url && (
-                          <a href={insp.photo_url} target="_blank" rel="noreferrer">
-                            <img
-                              src={insp.photo_url}
-                              alt={insp.title}
-                              className="w-full max-h-56 object-cover rounded-xl border border-slate-100"
+                        {editingInspection?.id === insp.id ? (
+                          <form
+                            onSubmit={handleUpdateInspection}
+                            className="space-y-2 bg-slate-50 p-2.5 rounded-xl"
+                          >
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {[
+                                { value: 'contract', label: '계약서·특약' },
+                                { value: 'move_in', label: '입실 시' },
+                                { value: 'move_out', label: '퇴실 점검' },
+                                { value: 'repair', label: '수리·복구' },
+                              ].map((st) => (
+                                <button
+                                  type="button"
+                                  key={st.value}
+                                  onClick={() =>
+                                    setEditInspForm({ ...editInspForm, stage: st.value })
+                                  }
+                                  className={`py-1 rounded-md text-[11px] font-semibold border ${
+                                    editInspForm.stage === st.value
+                                      ? 'bg-slate-900 text-white border-slate-900'
+                                      : 'bg-white text-slate-600 border-slate-200'
+                                  }`}
+                                >
+                                  {st.label}
+                                </button>
+                              ))}
+                            </div>
+
+                            <input
+                              type="text"
+                              value={editInspForm.title}
+                              onChange={(e) =>
+                                setEditInspForm({ ...editInspForm, title: e.target.value })
+                              }
+                              placeholder="위치/제목"
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                             />
-                          </a>
+                            <input
+                              type="text"
+                              value={editInspForm.memo}
+                              onChange={(e) =>
+                                setEditInspForm({ ...editInspForm, memo: e.target.value })
+                              }
+                              placeholder="상세 메모 (선택)"
+                              className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                            />
+                            <div>
+                              <div className="text-[11px] text-slate-500 mb-1">
+                                사진 교체 (선택 시 새 사진으로 변경)
+                              </div>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) =>
+                                  setEditInspForm({
+                                    ...editInspForm,
+                                    newFile: e.target.files?.[0] || null,
+                                  })
+                                }
+                                className="w-full text-[11px] text-slate-600"
+                              />
+                            </div>
+
+                            <div className="flex gap-1.5 pt-1">
+                              <button
+                                type="submit"
+                                disabled={savingInspectionEdit}
+                                className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg"
+                              >
+                                {savingInspectionEdit ? '저장 중...' : '수정 저장'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingInspection(null)}
+                                className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg"
+                              >
+                                취소
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`px-2 py-0.5 rounded-md font-semibold shrink-0 ${
+                                    insp.stage === 'contract'
+                                      ? 'bg-blue-50 text-blue-700'
+                                      : 'bg-slate-100 text-slate-700'
+                                  }`}
+                                >
+                                  {getInspectionStageLabel(insp.stage)}
+                                </span>
+                                <span className="font-bold text-slate-900 truncate">
+                                  {insp.title}
+                                </span>
+                              </div>
+                              {canEditData && (
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditInspection(insp)}
+                                    className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-md"
+                                  >
+                                    수정
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteInspection(insp.id)}
+                                    className="text-slate-400 hover:text-red-500 p-1"
+                                    title="삭제"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                            {insp.memo && <p className="text-slate-600">{insp.memo}</p>}
+                            {insp.photo_url && (
+                              <a href={insp.photo_url} target="_blank" rel="noreferrer">
+                                <img
+                                  src={insp.photo_url}
+                                  alt={insp.title}
+                                  className="w-full max-h-56 object-cover rounded-xl border border-slate-100"
+                                />
+                              </a>
+                            )}
+                            <div className="text-[11px] text-slate-400">
+                              {new Date(insp.created_at).toLocaleDateString('ko-KR')}
+                            </div>
+                          </>
                         )}
-                        <div className="text-[11px] text-slate-400">
-                          {new Date(insp.created_at).toLocaleDateString('ko-KR')}
-                        </div>
                       </div>
                     ))
                   )}
