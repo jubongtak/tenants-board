@@ -1,0 +1,155 @@
+import React from 'react';
+import { X, Copy, Check, AlertCircle } from 'lucide-react';
+
+export default function TaxInvoiceModal({
+  selectedInvoiceItem,
+  currentMonthLabel,
+  editableTaxEmail,
+  setEditableTaxEmail,
+  issuedDateInput,
+  setIssuedDateInput,
+  copiedField,
+  canEditData,
+  submitting,
+  onClose,
+  onCopyField,
+  onCopyAllPayload,
+  onConfirmTaxIssued,
+}) {
+  if (!selectedInvoiceItem) return null;
+
+  return (
+    <div
+      translate="no"
+      className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    >
+      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold text-blue-600">
+              {currentMonthLabel} 전자세금계산서 발행 준비
+            </span>
+            <h2 className="text-lg font-bold text-slate-900">
+              {selectedInvoiceItem.unit_no} · {selectedInvoiceItem.tenant?.company_name}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="bg-slate-50 rounded-2xl p-3.5 space-y-2.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500">사업자등록번호</span>
+            <button
+              type="button"
+              onClick={() => onCopyField('reg', selectedInvoiceItem.tenant?.business_reg_no)}
+              className="flex items-center gap-1 font-bold text-slate-900 hover:text-blue-600"
+            >
+              <span>{selectedInvoiceItem.tenant?.business_reg_no || '-'}</span>
+              {copiedField === 'reg' ? (
+                <Check className="w-3.5 h-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-slate-400" />
+              )}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between">
+            <span className="text-slate-500">상호 / 대표자(담당)</span>
+            <span className="font-semibold text-slate-900">
+              {selectedInvoiceItem.tenant?.company_name} /{' '}
+              {selectedInvoiceItem.tenant?.ceo_name || selectedInvoiceItem.tenant?.tenant_name}
+            </span>
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="text-slate-500">수신 이메일</span>
+              {!editableTaxEmail && (
+                <span className="flex items-center gap-1 text-[11px] text-amber-600 font-medium">
+                  <AlertCircle className="w-3 h-3" /> 이메일 미등록 (입력 시 자동 저장)
+                </span>
+              )}
+            </div>
+            <input
+              type="email"
+              value={editableTaxEmail}
+              onChange={(e) => setEditableTaxEmail(e.target.value)}
+              disabled={!canEditData}
+              placeholder="예: tax@company.com"
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="block text-slate-500">계산서 발행 완료일</label>
+            <input
+              type="date"
+              value={issuedDateInput}
+              onChange={(e) => setIssuedDateInput(e.target.value)}
+              disabled={!canEditData}
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
+            />
+          </div>
+
+          <div className="border-t border-slate-200 pt-2 space-y-1">
+            <div className="flex justify-between">
+              <span className="text-slate-500">공급가액</span>
+              <span className="font-semibold">
+                {Number(selectedInvoiceItem.currentPayment?.supply_amount || 0).toLocaleString()}원
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">부가세 (10%)</span>
+              <span className="font-semibold">
+                {Number(selectedInvoiceItem.currentPayment?.vat_amount || 0).toLocaleString()}원
+              </span>
+            </div>
+            <div className="flex justify-between text-sm font-bold text-blue-700 pt-1">
+              <span>합계금액</span>
+              <span>
+                {Number(selectedInvoiceItem.currentPayment?.total_amount || 0).toLocaleString()}원
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => onCopyAllPayload(selectedInvoiceItem)}
+            className="w-full min-h-[42px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition"
+          >
+            {copiedField === 'all' ? (
+              <>
+                <Check className="w-4 h-4 text-emerald-600" />
+                <span>발행 정보 전체 복사됨!</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-4 h-4" />
+                <span>홈택스/발행용 정보 한 번에 복사</span>
+              </>
+            )}
+          </button>
+
+          {canEditData && (
+            <button
+              type="button"
+              onClick={onConfirmTaxIssued}
+              disabled={submitting}
+              className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+            >
+              {submitting ? '저장 중...' : '세금계산서 발행 완료로 기록하기'}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

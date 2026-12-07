@@ -1,0 +1,727 @@
+﻿import React from 'react';
+import {
+  X,
+  Camera,
+  Store,
+  Save,
+  DoorOpen,
+  Pencil,
+  Trash2,
+  Plus,
+} from 'lucide-react';
+import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
+import { getInspectionStageLabel } from '../../utils/leaseHelpers';
+
+export default function UnitDetailModal({
+  detailUnit,
+  currentUserId,
+  canEditData,
+  detailTab,
+  setDetailTab,
+  detailRenewalInfo,
+  editForm,
+  setEditForm,
+  savingDetail,
+  endingLease,
+  inspections,
+  photoStage,
+  setPhotoStage,
+  photoTitle,
+  setPhotoTitle,
+  photoMemo,
+  setPhotoMemo,
+  photoFiles,
+  setPhotoFiles,
+  uploadingPhoto,
+  editingInspection,
+  setEditingInspection,
+  editInspForm,
+  setEditInspForm,
+  savingInspectionEdit,
+  listings,
+  brokerForm,
+  setBrokerForm,
+  onClose,
+  onSaveDetail,
+  onEndLeaseToVacant,
+  onUploadInspection,
+  onStartEditInspection,
+  onUpdateInspection,
+  onDeleteInspection,
+  onAddBrokerListing,
+  onToggleListingStatus,
+}) {
+  if (!detailUnit) return null;
+
+  return (
+    <div
+      translate="no"
+      className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    >
+      <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-blue-600">
+                {APP_NAME} · 호실 통합 관리
+              </span>
+              {detailUnit.user_id && detailUnit.user_id !== currentUserId && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">
+                  업무 대행 중
+                </span>
+              )}
+            </div>
+            <h2 className="text-lg font-bold text-slate-900">
+              {detailUnit.unit_no} · {detailUnit.tenant?.company_name || '공실'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {detailRenewalInfo && (
+          <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-xs text-teal-900 space-y-1">
+            <div className="font-bold">
+              1년 단위 계약 ·{' '}
+              {detailRenewalInfo.isAutoRenewed
+                ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중`
+                : '기본 1년 계약 기간 중'}
+            </div>
+            <div className="text-[11px] text-teal-800">
+              최초 만기일 {detailRenewalInfo.baseEndStr} → 현재 유효 만기일{' '}
+              <strong>{detailRenewalInfo.effectiveEndStr}</strong> ({detailRenewalInfo.ddayLabel})
+            </div>
+          </div>
+        )}
+
+        <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setDetailTab('info')}
+            className={`py-2 rounded-lg transition ${
+              detailTab === 'info' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            }`}
+          >
+            정보·메모 수정
+          </button>
+          <button
+            type="button"
+            onClick={() => setDetailTab('photos')}
+            className={`py-2 rounded-lg flex items-center justify-center gap-1 transition ${
+              detailTab === 'photos' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            }`}
+          >
+            <Camera className="w-3.5 h-3.5" />
+            <span>계약·현장 사진 ({inspections.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setDetailTab('brokers')}
+            className={`py-2 rounded-lg flex items-center justify-center gap-1 transition ${
+              detailTab === 'brokers' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
+            }`}
+          >
+            <Store className="w-3.5 h-3.5" />
+            <span>중개 매물 ({listings.length})</span>
+          </button>
+        </div>
+
+        {detailTab === 'info' && (
+          <form onSubmit={onSaveDetail} className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-slate-500 mb-1">상호명</label>
+                <input
+                  type="text"
+                  value={editForm.company_name}
+                  onChange={(e) => setEditForm({ ...editForm, company_name: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">임차인/담당자 성명</label>
+                <input
+                  type="text"
+                  value={editForm.tenant_name}
+                  onChange={(e) => setEditForm({ ...editForm, tenant_name: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-slate-500 mb-1">임차인 휴대폰 연락처</label>
+                <input
+                  type="tel"
+                  placeholder="010-0000-0000"
+                  value={editForm.tenant_phone}
+                  onChange={(e) => setEditForm({ ...editForm, tenant_phone: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">매월 약정 납부일</label>
+                <select
+                  value={editForm.payment_day}
+                  onChange={(e) => setEditForm({ ...editForm, payment_day: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white disabled:bg-slate-100"
+                >
+                  <option value="">미지정</option>
+                  {DAY_OPTIONS.map((d) => (
+                    <option key={d} value={d}>
+                      매월 {d}일
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-slate-500 mb-1">계약 시작일</label>
+                <input
+                  type="date"
+                  value={editForm.contract_date}
+                  onChange={(e) => setEditForm({ ...editForm, contract_date: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">1년 만기일</label>
+                <input
+                  type="date"
+                  value={editForm.end_date}
+                  onChange={(e) => setEditForm({ ...editForm, end_date: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-slate-500 mb-1">사업자등록번호</label>
+              <input
+                type="text"
+                value={editForm.business_reg_no}
+                onChange={(e) => setEditForm({ ...editForm, business_reg_no: e.target.value })}
+                disabled={!canEditData}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-slate-500 mb-1">보증금 (원)</label>
+                <input
+                  type="number"
+                  value={editForm.deposit}
+                  onChange={(e) => setEditForm({ ...editForm, deposit: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-2.5 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">월 임대료 (원)</label>
+                <input
+                  type="number"
+                  value={editForm.monthly_rent}
+                  onChange={(e) => setEditForm({ ...editForm, monthly_rent: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-2.5 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-500 mb-1">월 관리비 (원)</label>
+                <input
+                  type="number"
+                  value={editForm.maintenance_fee}
+                  onChange={(e) => setEditForm({ ...editForm, maintenance_fee: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-2.5 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-slate-500 mb-1">부가세(VAT) 계산 기준</label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { value: 'separate', label: 'VAT 별도 (+10%)' },
+                  { value: 'inclusive', label: 'VAT 포함 (역산)' },
+                ].map((vm) => (
+                  <button
+                    type="button"
+                    key={vm.value}
+                    disabled={!canEditData}
+                    onClick={() => setEditForm({ ...editForm, vat_mode: vm.value })}
+                    className={`py-2 rounded-xl font-semibold border transition ${
+                      editForm.vat_mode === vm.value
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'bg-white text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    {vm.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-slate-500 mb-1">세금계산서 수신 이메일</label>
+              <input
+                type="email"
+                value={editForm.tax_email}
+                onChange={(e) => setEditForm({ ...editForm, tax_email: e.target.value })}
+                disabled={!canEditData}
+                placeholder="미등록 시 여기에 입력 후 저장"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-500 mb-1">임차인 일반 확인 메모</label>
+              <input
+                type="text"
+                value={editForm.contact_note}
+                onChange={(e) => setEditForm({ ...editForm, contact_note: e.target.value })}
+                disabled={!canEditData}
+                placeholder="예: 세금계산서 발행 전 문자 요청"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-500 mb-1">계약 특약·갱신 협의 메모</label>
+              <textarea
+                rows={2}
+                value={editForm.special_terms}
+                onChange={(e) => setEditForm({ ...editForm, special_terms: e.target.value })}
+                disabled={!canEditData}
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-500 mb-1">호실 시설·관리 메모</label>
+              <textarea
+                rows={2}
+                value={editForm.unit_memo}
+                onChange={(e) => setEditForm({ ...editForm, unit_memo: e.target.value })}
+                disabled={!canEditData}
+                placeholder="예: 시스템에어컨 리모컨 2개, 출입카드 3장 지급"
+                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+              />
+            </div>
+
+            {canEditData && (
+              <div className="space-y-2 pt-1">
+                <button
+                  type="submit"
+                  disabled={savingDetail}
+                  className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5"
+                >
+                  <Save className="w-4 h-4" />
+                  <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
+                </button>
+
+                {detailUnit.activeLease && (
+                  <button
+                    type="button"
+                    onClick={onEndLeaseToVacant}
+                    disabled={endingLease}
+                    className="w-full min-h-[40px] py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+                  >
+                    <DoorOpen className="w-4 h-4" />
+                    <span>
+                      {endingLease ? '퇴실 처리 중...' : '임차인 퇴실 · 공실 전환 (이력 보존)'}
+                    </span>
+                  </button>
+                )}
+              </div>
+            )}
+          </form>
+        )}
+
+        {detailTab === 'photos' && (
+          <div className="space-y-4 text-xs">
+            {canEditData && (
+              <form
+                onSubmit={onUploadInspection}
+                className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
+              >
+                <div className="font-bold text-slate-800">계약서·현장 사진 등록</div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {[
+                    { value: 'contract', label: '계약서·특약' },
+                    { value: 'move_in', label: '입실 시' },
+                    { value: 'move_out', label: '퇴실 점검' },
+                    { value: 'repair', label: '수리·복구' },
+                  ].map((st) => (
+                    <button
+                      type="button"
+                      key={st.value}
+                      onClick={() => setPhotoStage(st.value)}
+                      className={`py-1.5 rounded-lg font-semibold border ${
+                        photoStage === st.value
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  ))}
+                </div>
+
+                <input
+                  type="text"
+                  placeholder={
+                    photoStage === 'contract'
+                      ? '제목 (예: 임대차 계약서 1~2면, 특약서)'
+                      : '위치/제목 (예: 출입문 훼손 여부, 바닥 상태)'
+                  }
+                  value={photoTitle}
+                  onChange={(e) => setPhotoTitle(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                />
+                <input
+                  type="text"
+                  placeholder="상세 메모 (선택)"
+                  value={photoMemo}
+                  onChange={(e) => setPhotoMemo(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                />
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(e) => setPhotoFiles(Array.from(e.target.files || []))}
+                  required
+                  className="w-full text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold"
+                />
+                {photoFiles.length > 0 && (
+                  <div className="text-[11px] text-blue-600 font-medium break-all">
+                    선택된 파일 {photoFiles.length}장 (
+                    {photoFiles.map((f) => f.name).join(', ')})
+                  </div>
+                )}
+                <button
+                  type="submit"
+                  disabled={uploadingPhoto || photoFiles.length === 0}
+                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl"
+                >
+                  {uploadingPhoto
+                    ? `${photoFiles.length}장 업로드 중...`
+                    : `사진첩에 저장하기${photoFiles.length > 1 ? ` (${photoFiles.length}장)` : ''}`}
+                </button>
+              </form>
+            )}
+
+            <div className="space-y-2.5">
+              {inspections.length === 0 ? (
+                <div className="text-center py-6 text-slate-400">
+                  등록된 계약서·현장 사진이 없습니다.
+                </div>
+              ) : (
+                inspections.map((insp) => (
+                  <div
+                    key={insp.id}
+                    className="border border-slate-200 rounded-2xl p-3 space-y-2"
+                  >
+                    {editingInspection?.id === insp.id ? (
+                      <form
+                        onSubmit={onUpdateInspection}
+                        className="space-y-2 bg-slate-50 p-2.5 rounded-xl"
+                      >
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {[
+                            { value: 'contract', label: '계약서·특약' },
+                            { value: 'move_in', label: '입실 시' },
+                            { value: 'move_out', label: '퇴실 점검' },
+                            { value: 'repair', label: '수리·복구' },
+                          ].map((st) => (
+                            <button
+                              type="button"
+                              key={st.value}
+                              onClick={() => setEditInspForm({ ...editInspForm, stage: st.value })}
+                              className={`py-1 rounded-md text-[11px] font-semibold border ${
+                                editInspForm.stage === st.value
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {st.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <input
+                          type="text"
+                          value={editInspForm.title}
+                          onChange={(e) =>
+                            setEditInspForm({ ...editInspForm, title: e.target.value })
+                          }
+                          placeholder="위치/제목"
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                        />
+                        <input
+                          type="text"
+                          value={editInspForm.memo}
+                          onChange={(e) =>
+                            setEditInspForm({ ...editInspForm, memo: e.target.value })
+                          }
+                          placeholder="상세 메모 (선택)"
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                        />
+                        <div>
+                          <div className="text-[11px] text-slate-500 mb-1">
+                            사진 교체 (선택 시 새 사진으로 변경)
+                          </div>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) =>
+                              setEditInspForm({
+                                ...editInspForm,
+                                newFile: e.target.files?.[0] || null,
+                              })
+                            }
+                            className="w-full text-[11px] text-slate-600"
+                          />
+                        </div>
+
+                        <div className="flex gap-1.5 pt-1">
+                          <button
+                            type="submit"
+                            disabled={savingInspectionEdit}
+                            className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg"
+                          >
+                            {savingInspectionEdit ? '저장 중...' : '수정 저장'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingInspection(null)}
+                            className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg"
+                          >
+                            취소
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span
+                              className={`px-2 py-0.5 rounded-md font-semibold shrink-0 ${
+                                insp.stage === 'contract'
+                                  ? 'bg-blue-50 text-blue-700'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {getInspectionStageLabel(insp.stage)}
+                            </span>
+                            <span className="font-bold text-slate-900 truncate">{insp.title}</span>
+                          </div>
+                          {canEditData && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => onStartEditInspection(insp)}
+                                className="text-slate-400 hover:text-blue-600 p-1 rounded-md transition"
+                                title="수정"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteInspection(insp.id)}
+                                className="text-slate-400 hover:text-red-500 p-1 rounded-md transition"
+                                title="삭제"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        {insp.memo && <p className="text-slate-600">{insp.memo}</p>}
+                        {insp.photo_url && (
+                          <a href={insp.photo_url} target="_blank" rel="noreferrer">
+                            <img
+                              src={insp.photo_url}
+                              alt={insp.title}
+                              className="w-full max-h-56 object-cover rounded-xl border border-slate-100"
+                            />
+                          </a>
+                        )}
+                        <div className="text-[11px] text-slate-400">
+                          {new Date(insp.created_at).toLocaleDateString('ko-KR')}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {detailTab === 'brokers' && (
+          <div className="space-y-4 text-xs">
+            {canEditData && (
+              <form
+                onSubmit={onAddBrokerListing}
+                className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
+              >
+                <div className="font-bold text-slate-800">중개사 매물 등록 기록 추가</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { value: 'lease', label: '임대 내놓기' },
+                    { value: 'sale', label: '매매 내놓기' },
+                  ].map((tp) => (
+                    <button
+                      type="button"
+                      key={tp.value}
+                      onClick={() => setBrokerForm({ ...brokerForm, listing_type: tp.value })}
+                      className={`py-1.5 rounded-lg font-semibold border ${
+                        brokerForm.listing_type === tp.value
+                          ? 'bg-slate-900 text-white border-slate-900'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {tp.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="부동산 상호명 *"
+                    value={brokerForm.broker_name}
+                    onChange={(e) => setBrokerForm({ ...brokerForm, broker_name: e.target.value })}
+                    required
+                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                  />
+                  <input
+                    type="text"
+                    placeholder="연락처 (선택)"
+                    value={brokerForm.broker_contact}
+                    onChange={(e) =>
+                      setBrokerForm({ ...brokerForm, broker_contact: e.target.value })
+                    }
+                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                  />
+                </div>
+
+                {brokerForm.listing_type === 'lease' ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      placeholder="제시 보증금 (원)"
+                      value={brokerForm.asking_deposit}
+                      onChange={(e) =>
+                        setBrokerForm({ ...brokerForm, asking_deposit: e.target.value })
+                      }
+                      className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                    />
+                    <input
+                      type="number"
+                      placeholder="제시 월세 (원)"
+                      value={brokerForm.asking_rent}
+                      onChange={(e) =>
+                        setBrokerForm({ ...brokerForm, asking_rent: e.target.value })
+                      }
+                      className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                    />
+                  </div>
+                ) : (
+                  <input
+                    type="number"
+                    placeholder="제시 매매가 (원)"
+                    value={brokerForm.asking_price}
+                    onChange={(e) =>
+                      setBrokerForm({ ...brokerForm, asking_price: e.target.value })
+                    }
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                  />
+                )}
+
+                <input
+                  type="text"
+                  placeholder="조건 메모 / 반응 피드백"
+                  value={brokerForm.memo}
+                  onChange={(e) => setBrokerForm({ ...brokerForm, memo: e.target.value })}
+                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                />
+
+                <button
+                  type="submit"
+                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>중개 기록 추가</span>
+                </button>
+              </form>
+            )}
+
+            <div className="space-y-2">
+              {listings.length === 0 ? (
+                <div className="text-center py-6 text-slate-400">
+                  등록된 중개사 매물 기록이 없습니다.
+                </div>
+              ) : (
+                listings.map((item) => (
+                  <div
+                    key={item.id}
+                    className="border border-slate-200 rounded-2xl p-3 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700">
+                          {item.listing_type === 'lease' ? '임대' : '매매'}
+                        </span>
+                        <span className="font-bold text-slate-900">{item.broker_name}</span>
+                        {item.broker_contact && (
+                          <span className="text-slate-500">({item.broker_contact})</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onToggleListingStatus(item)}
+                        disabled={!canEditData}
+                        className={`px-2 py-0.5 rounded-md font-semibold ${
+                          item.status === 'active'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-slate-100 text-slate-500'
+                        }`}
+                      >
+                        {item.status === 'active' ? '진행중' : '종료됨'}
+                      </button>
+                    </div>
+
+                    <div className="text-slate-700 font-medium">
+                      {item.listing_type === 'lease'
+                        ? `보증금 ${(Number(item.asking_deposit || 0) / 10000).toLocaleString()}만 / 월 ${(Number(item.asking_rent || 0) / 10000).toLocaleString()}만`
+                        : `매매가 ${(Number(item.asking_price || 0) / 10000).toLocaleString()}만 원`}
+                    </div>
+                    {item.memo && <p className="text-slate-500">{item.memo}</p>}
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,124 @@
+import React from 'react';
+import { Check, Megaphone, Sparkles, CheckCheck, ArrowUpDown } from 'lucide-react';
+
+export default function FilterBar({
+  buildingScopedUnits,
+  summary,
+  canEditData,
+  currentMonthLabel,
+  shortMonthLabel,
+  bulkProcessing,
+  copiedBroadcast,
+  filter,
+  setFilter,
+  sortBy,
+  setSortBy,
+  onCopyAllNoticeList,
+  onBulkGenerateSchedule,
+  onBulkMarkPaid,
+}) {
+  const filterTabs = [
+    { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
+    { key: 'overdue', label: `납부일 경과 (${summary.overdueCount})` },
+    { key: 'unpaid', label: `입금대기 (${summary.unpaidCount})` },
+    { key: 'tax_needed', label: `계산서 발행필요 (${summary.unissuedTaxCount})` },
+    { key: 'expiring_90', label: `만기 90일내 (${summary.expiring90Count})` },
+    { key: 'auto_renewed', label: `묵시적 갱신 (${summary.autoRenewedCount})` },
+    { key: 'special', label: '인상예정·선입금' },
+  ];
+
+  return (
+    <div className="space-y-3">
+      {/* 일괄 처리 & 공지 복사 액션 바 */}
+      {buildingScopedUnits.length > 0 && (
+        <div className="flex items-center justify-between gap-2.5 flex-wrap bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs">
+          <div className="text-slate-600 font-medium">
+            {canEditData
+              ? summary.missingScheduleCount > 0
+                ? `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
+                : `${currentMonthLabel} 청구 스케줄 준비 완료`
+              : `${currentMonthLabel} 운영 현황`}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={onCopyAllNoticeList}
+              className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+            >
+              {copiedBroadcast ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>공지 문구 복사됨</span>
+                </>
+              ) : (
+                <>
+                  <Megaphone className="w-3.5 h-3.5 text-slate-600" />
+                  <span>입주사 공지 문구 복사</span>
+                </>
+              )}
+            </button>
+
+            {canEditData && summary.missingScheduleCount > 0 && (
+              <button
+                type="button"
+                onClick={onBulkGenerateSchedule}
+                disabled={bulkProcessing}
+                className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{shortMonthLabel} 일괄 생성</span>
+              </button>
+            )}
+            {canEditData && summary.unpaidCount > 0 && (
+              <button
+                type="button"
+                onClick={onBulkMarkPaid}
+                disabled={bulkProcessing}
+                className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
+              >
+                <CheckCheck className="w-3.5 h-3.5" />
+                <span>미납 일괄 입금</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 필터 탭 & 정렬 전환 */}
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {filterTabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setFilter(tab.key)}
+              className={`min-h-[36px] px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                filter === tab.key
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() =>
+            setSortBy((prev) => (prev === 'unit_no' ? 'payment_day' : 'unit_no'))
+          }
+          className={`min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border transition shrink-0 ${
+            sortBy === 'payment_day'
+              ? 'bg-blue-50 text-blue-700 border-blue-200'
+              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+          }`}
+          title="호실 번호순 / 납부일·연체순 전환"
+        >
+          <ArrowUpDown className="w-3.5 h-3.5" />
+          <span>{sortBy === 'payment_day' ? '납부일·연체순' : '호실순'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}

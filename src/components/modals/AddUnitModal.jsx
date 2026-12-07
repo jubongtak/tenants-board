@@ -1,0 +1,342 @@
+﻿import React from 'react';
+import { X } from 'lucide-react';
+import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
+import { addYearsToDateStr } from '../../utils/leaseHelpers';
+
+export default function AddUnitModal({
+  showAddUnitModal,
+  buildings,
+  newUnitForm,
+  setNewUnitForm,
+  currentMonthLabel,
+  savingNewUnit,
+  onClose,
+  onSubmit,
+}) {
+  if (!showAddUnitModal) return null;
+
+  return (
+    <div
+      translate="no"
+      className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    >
+      <form
+        onSubmit={onSubmit}
+        className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto"
+      >
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
+            <h2 className="text-lg font-bold text-slate-900">신규 호실 · 계약 추가</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">건물 선택 *</label>
+              <select
+                value={newUnitForm.building_id}
+                onChange={(e) => setNewUnitForm({ ...newUnitForm, building_id: e.target.value })}
+                required
+                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white"
+              >
+                {buildings.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">호실 번호 *</label>
+              <input
+                type="text"
+                placeholder="예: 901호"
+                value={newUnitForm.unit_no}
+                onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_no: e.target.value })}
+                required
+                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">현재 상태</label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { value: 'leased', label: '임대 중 (계약 등록)' },
+                { value: 'vacant', label: '공실로 등록' },
+              ].map((opt) => (
+                <button
+                  type="button"
+                  key={opt.value}
+                  onClick={() => setNewUnitForm({ ...newUnitForm, unit_status: opt.value })}
+                  className={`py-2 rounded-xl font-semibold border transition ${
+                    newUnitForm.unit_status === opt.value
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {newUnitForm.unit_status === 'leased' && (
+            <>
+              <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    임차인 상호명 *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="예: (주)동탄테크"
+                    value={newUnitForm.company_name}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, company_name: e.target.value })
+                    }
+                    required
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    대표자/담당자 성명 *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="예: 홍길동"
+                    value={newUnitForm.tenant_name}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, tenant_name: e.target.value })
+                    }
+                    required
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    임차인 휴대폰 연락처
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder="010-0000-0000"
+                    value={newUnitForm.tenant_phone}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, tenant_phone: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    매월 약정 납부일
+                  </label>
+                  <select
+                    value={newUnitForm.payment_day}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, payment_day: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                  >
+                    <option value="">미지정</option>
+                    {DAY_OPTIONS.map((d) => (
+                      <option key={d} value={d}>
+                        매월 {d}일
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-slate-600 mb-1">사업자등록번호</label>
+                  <input
+                    type="text"
+                    placeholder="000-00-00000"
+                    value={newUnitForm.business_reg_no}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, business_reg_no: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    세금계산서 수신 이메일
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="tax@company.com"
+                    value={newUnitForm.tax_email}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, tax_email: e.target.value })
+                    }
+                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-slate-600 mb-1">보증금 (원)</label>
+                  <input
+                    type="number"
+                    placeholder="예: 3000000"
+                    value={newUnitForm.deposit}
+                    onChange={(e) => setNewUnitForm({ ...newUnitForm, deposit: e.target.value })}
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    월 임대료 (원) *
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="예: 350000"
+                    value={newUnitForm.monthly_rent}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, monthly_rent: e.target.value })
+                    }
+                    required
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 mb-1">월 관리비 (원)</label>
+                  <input
+                    type="number"
+                    placeholder="예: 50000"
+                    value={newUnitForm.maintenance_fee}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, maintenance_fee: e.target.value })
+                    }
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">부가세(VAT) 기준</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { value: 'separate', label: 'VAT 별도 (+10%)' },
+                    { value: 'inclusive', label: 'VAT 포함 (역산)' },
+                  ].map((vm) => (
+                    <button
+                      type="button"
+                      key={vm.value}
+                      onClick={() => setNewUnitForm({ ...newUnitForm, vat_mode: vm.value })}
+                      className={`py-2 rounded-xl font-semibold border transition ${
+                        newUnitForm.vat_mode === vm.value
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {vm.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-slate-600 mb-1">계약 시작일</label>
+                  <input
+                    type="date"
+                    value={newUnitForm.contract_date}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      const suggestedEnd = nextStart
+                        ? addYearsToDateStr(nextStart, 1) || ''
+                        : '';
+                      setNewUnitForm({
+                        ...newUnitForm,
+                        contract_date: nextStart,
+                        end_date: suggestedEnd,
+                      });
+                    }}
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 mb-1">1년 만기일</label>
+                  <input
+                    type="date"
+                    value={newUnitForm.end_date}
+                    onChange={(e) => setNewUnitForm({ ...newUnitForm, end_date: e.target.value })}
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 mb-1">입주일 (선택)</label>
+                  <input
+                    type="date"
+                    value={newUnitForm.move_in_date}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, move_in_date: e.target.value })
+                    }
+                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="text-[11px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
+                1년 단위 계약 기준 · 만기 전 별도 언급이 없으면 1년 단위로 묵시적 갱신 처리됩니다.
+              </div>
+
+              <label className="flex items-center gap-2 bg-purple-50/70 p-2.5 rounded-xl cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newUnitForm.is_prepaid}
+                  onChange={(e) =>
+                    setNewUnitForm({ ...newUnitForm, is_prepaid: e.target.checked })
+                  }
+                  className="rounded text-purple-600"
+                />
+                <span className="text-purple-900 font-medium">
+                  선입금 계약 ({currentMonthLabel} 수납 완료로 처리)
+                </span>
+              </label>
+            </>
+          )}
+
+          <div>
+            <label className="block text-slate-600 mb-1">호실 메모 (선택)</label>
+            <input
+              type="text"
+              placeholder="예: 출입카드 2장 지급, 보증금 300만"
+              value={newUnitForm.unit_memo}
+              onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_memo: e.target.value })}
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={savingNewUnit}
+          className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+        >
+          {savingNewUnit ? '저장 중...' : '호실·계약 등록하기'}
+        </button>
+      </form>
+    </div>
+  );
+}

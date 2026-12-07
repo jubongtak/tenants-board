@@ -1,0 +1,151 @@
+import React from 'react';
+import { X, Trash2 } from 'lucide-react';
+import { APP_NAME } from '../../lib/supabase';
+
+export default function MembersModal({
+  showMembersModal,
+  ownedBuildings,
+  memberBuildingId,
+  setMemberBuildingId,
+  memberEmailInput,
+  setMemberEmailInput,
+  memberRoleInput,
+  setMemberRoleInput,
+  savingMember,
+  memberError,
+  currentBuildingMembers,
+  onClose,
+  onAddMember,
+  onRemoveMember,
+}) {
+  if (!showMembersModal) return null;
+
+  return (
+    <div
+      translate="no"
+      className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    >
+      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-xs font-semibold text-indigo-600">
+              {APP_NAME} · 공동 운영 권한
+            </span>
+            <h2 className="text-lg font-bold text-slate-900">경리·실무 대리인 관리</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-500 leading-relaxed">
+          경리 담당자나 가족·대리인이 먼저 <strong>임대체크</strong>에 회원가입한 뒤, 가입
+          이메일을 아래에 등록하면 해당 건물의 업무 대행 권한이 부여됩니다.
+        </p>
+
+        <form onSubmit={onAddMember} className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5 text-xs">
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">대상 건물</label>
+            <select
+              value={memberBuildingId}
+              onChange={(e) => setMemberBuildingId(e.target.value)}
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+            >
+              {ownedBuildings.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">대리인 가입 이메일 *</label>
+            <input
+              type="email"
+              placeholder="staff@example.com"
+              value={memberEmailInput}
+              onChange={(e) => setMemberEmailInput(e.target.value)}
+              required
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-slate-700 mb-1">권한 범위</label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {[
+                { value: 'staff', label: '실무 작성·수정 (추천)' },
+                { value: 'viewer', label: '조회 전용' },
+              ].map((r) => (
+                <button
+                  type="button"
+                  key={r.value}
+                  onClick={() => setMemberRoleInput(r.value)}
+                  className={`py-2 rounded-lg font-semibold border ${
+                    memberRoleInput === r.value
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white text-slate-600 border-slate-200'
+                  }`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {memberError && (
+            <div className="text-red-600 bg-red-50 p-2 rounded-lg">{memberError}</div>
+          )}
+
+          <button
+            type="submit"
+            disabled={savingMember}
+            className="w-full min-h-[42px] py-2.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold rounded-xl transition"
+          >
+            {savingMember ? '연결 중...' : '업무 대행 권한 부여하기'}
+          </button>
+        </form>
+
+        <div className="space-y-2 text-xs">
+          <div className="font-bold text-slate-700">
+            현재 연결된 대리인 ({currentBuildingMembers.length}명)
+          </div>
+          {currentBuildingMembers.length === 0 ? (
+            <div className="text-center py-4 text-slate-400 bg-slate-50 rounded-xl">
+              아직 연결된 실무 대리인이 없습니다.
+            </div>
+          ) : (
+            currentBuildingMembers.map((m) => (
+              <div
+                key={m.id}
+                className="flex items-center justify-between p-3 border border-slate-200 rounded-xl"
+              >
+                <div>
+                  <div className="font-bold text-slate-900">
+                    {m.member_email || m.member_user_id}
+                  </div>
+                  <div className="text-[11px] text-indigo-600 font-medium mt-0.5">
+                    {m.role === 'staff' ? '업무 대행 (수납·사진·메모 작성 가능)' : '조회 전용'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onRemoveMember(m.id)}
+                  className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg"
+                  title="권한 해제"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
