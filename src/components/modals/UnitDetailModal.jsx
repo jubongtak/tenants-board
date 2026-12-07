@@ -1,4 +1,4 @@
-﻿import React from 'react';
+﻿import React, { useState } from 'react';
 import {
   X,
   Camera,
@@ -49,9 +49,40 @@ export default function UnitDetailModal({
   onUpdateInspection,
   onDeleteInspection,
   onAddBrokerListing,
+  onUpdateBrokerListing,
+  onDeleteBrokerListing,
   onToggleListingStatus,
 }) {
+  const [editingListingId, setEditingListingId] = useState(null);
+  const [editBrokerForm, setEditBrokerForm] = useState(null);
+  const [savingBrokerEdit, setSavingBrokerEdit] = useState(false);
+
   if (!detailUnit) return null;
+
+  function startEditListing(item) {
+    setEditingListingId(item.id);
+    setEditBrokerForm({
+      listing_type: item.listing_type || 'lease',
+      broker_name: item.broker_name || '',
+      broker_contact: item.broker_contact || '',
+      asking_deposit: item.asking_deposit != null ? String(item.asking_deposit) : '',
+      asking_rent: item.asking_rent != null ? String(item.asking_rent) : '',
+      asking_price: item.asking_price != null ? String(item.asking_price) : '',
+      memo: item.memo || '',
+    });
+  }
+
+  async function handleSaveListingEdit(e, listingId) {
+    e.preventDefault();
+    if (!editBrokerForm?.broker_name?.trim()) return;
+    setSavingBrokerEdit(true);
+    const ok = await onUpdateBrokerListing?.(listingId, editBrokerForm);
+    setSavingBrokerEdit(false);
+    if (ok) {
+      setEditingListingId(null);
+      setEditBrokerForm(null);
+    }
+  }
 
   return (
     <div
@@ -78,7 +109,7 @@ export default function UnitDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -103,7 +134,7 @@ export default function UnitDetailModal({
           <button
             type="button"
             onClick={() => setDetailTab('info')}
-            className={`py-2 rounded-lg transition ${
+            className={`py-2 rounded-lg transition cursor-pointer ${
               detailTab === 'info' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
             }`}
           >
@@ -112,7 +143,7 @@ export default function UnitDetailModal({
           <button
             type="button"
             onClick={() => setDetailTab('photos')}
-            className={`py-2 rounded-lg flex items-center justify-center gap-1 transition ${
+            className={`py-2 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
               detailTab === 'photos' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
             }`}
           >
@@ -122,7 +153,7 @@ export default function UnitDetailModal({
           <button
             type="button"
             onClick={() => setDetailTab('brokers')}
-            className={`py-2 rounded-lg flex items-center justify-center gap-1 transition ${
+            className={`py-2 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
               detailTab === 'brokers' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
             }`}
           >
@@ -265,7 +296,7 @@ export default function UnitDetailModal({
                     key={vm.value}
                     disabled={!canEditData}
                     onClick={() => setEditForm({ ...editForm, vat_mode: vm.value })}
-                    className={`py-2 rounded-xl font-semibold border transition ${
+                    className={`py-2 rounded-xl font-semibold border transition cursor-pointer ${
                       editForm.vat_mode === vm.value
                         ? 'bg-blue-600 text-white border-blue-600'
                         : 'bg-white text-slate-600 border-slate-200'
@@ -329,7 +360,7 @@ export default function UnitDetailModal({
                 <button
                   type="submit"
                   disabled={savingDetail}
-                  className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5"
+                  className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-4 h-4" />
                   <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
@@ -340,7 +371,7 @@ export default function UnitDetailModal({
                     type="button"
                     onClick={onEndLeaseToVacant}
                     disabled={endingLease}
-                    className="w-full min-h-[40px] py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+                    className="w-full min-h-[40px] py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
                   >
                     <DoorOpen className="w-4 h-4" />
                     <span>
@@ -372,7 +403,7 @@ export default function UnitDetailModal({
                       type="button"
                       key={st.value}
                       onClick={() => setPhotoStage(st.value)}
-                      className={`py-1.5 rounded-lg font-semibold border ${
+                      className={`py-1.5 rounded-lg font-semibold border cursor-pointer ${
                         photoStage === st.value
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white text-slate-600 border-slate-200'
@@ -418,7 +449,7 @@ export default function UnitDetailModal({
                 <button
                   type="submit"
                   disabled={uploadingPhoto || photoFiles.length === 0}
-                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl"
+                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl cursor-pointer"
                 >
                   {uploadingPhoto
                     ? `${photoFiles.length}장 업로드 중...`
@@ -454,7 +485,7 @@ export default function UnitDetailModal({
                               type="button"
                               key={st.value}
                               onClick={() => setEditInspForm({ ...editInspForm, stage: st.value })}
-                              className={`py-1 rounded-md text-[11px] font-semibold border ${
+                              className={`py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
                                 editInspForm.stage === st.value
                                   ? 'bg-slate-900 text-white border-slate-900'
                                   : 'bg-white text-slate-600 border-slate-200'
@@ -504,14 +535,14 @@ export default function UnitDetailModal({
                           <button
                             type="submit"
                             disabled={savingInspectionEdit}
-                            className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg"
+                            className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg cursor-pointer"
                           >
                             {savingInspectionEdit ? '저장 중...' : '수정 저장'}
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingInspection(null)}
-                            className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg"
+                            className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg cursor-pointer"
                           >
                             취소
                           </button>
@@ -537,7 +568,7 @@ export default function UnitDetailModal({
                               <button
                                 type="button"
                                 onClick={() => onStartEditInspection(insp)}
-                                className="text-slate-400 hover:text-blue-600 p-1 rounded-md transition"
+                                className="text-slate-400 hover:text-blue-600 p-1 rounded-md transition cursor-pointer"
                                 title="수정"
                               >
                                 <Pencil className="w-3.5 h-3.5" />
@@ -545,7 +576,7 @@ export default function UnitDetailModal({
                               <button
                                 type="button"
                                 onClick={() => onDeleteInspection(insp.id)}
-                                className="text-slate-400 hover:text-red-500 p-1 rounded-md transition"
+                                className="text-slate-400 hover:text-red-500 p-1 rounded-md transition cursor-pointer"
                                 title="삭제"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -592,10 +623,10 @@ export default function UnitDetailModal({
                       type="button"
                       key={tp.value}
                       onClick={() => setBrokerForm({ ...brokerForm, listing_type: tp.value })}
-                      className={`py-1.5 rounded-lg font-semibold border ${
+                      className={`py-1.5 rounded-lg font-semibold border cursor-pointer ${
                         brokerForm.listing_type === tp.value
                           ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-600 border-slate-200'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
                       {tp.label}
@@ -666,7 +697,7 @@ export default function UnitDetailModal({
 
                 <button
                   type="submit"
-                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1"
+                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>중개 기록 추가</span>
@@ -685,36 +716,197 @@ export default function UnitDetailModal({
                     key={item.id}
                     className="border border-slate-200 rounded-2xl p-3 space-y-1.5"
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700">
-                          {item.listing_type === 'lease' ? '임대' : '매매'}
-                        </span>
-                        <span className="font-bold text-slate-900">{item.broker_name}</span>
-                        {item.broker_contact && (
-                          <span className="text-slate-500">({item.broker_contact})</span>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onToggleListingStatus(item)}
-                        disabled={!canEditData}
-                        className={`px-2 py-0.5 rounded-md font-semibold ${
-                          item.status === 'active'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-slate-100 text-slate-500'
-                        }`}
+                    {editingListingId === item.id && editBrokerForm ? (
+                      <form
+                        onSubmit={(e) => handleSaveListingEdit(e, item.id)}
+                        className="space-y-2 bg-slate-50 p-2.5 rounded-xl"
                       >
-                        {item.status === 'active' ? '진행중' : '종료됨'}
-                      </button>
-                    </div>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {[
+                            { value: 'lease', label: '임대 내놓기' },
+                            { value: 'sale', label: '매매 내놓기' },
+                          ].map((tp) => (
+                            <button
+                              type="button"
+                              key={tp.value}
+                              onClick={() =>
+                                setEditBrokerForm({ ...editBrokerForm, listing_type: tp.value })
+                              }
+                              className={`py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
+                                editBrokerForm.listing_type === tp.value
+                                  ? 'bg-slate-900 text-white border-slate-900'
+                                  : 'bg-white text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              {tp.label}
+                            </button>
+                          ))}
+                        </div>
 
-                    <div className="text-slate-700 font-medium">
-                      {item.listing_type === 'lease'
-                        ? `보증금 ${(Number(item.asking_deposit || 0) / 10000).toLocaleString()}만 / 월 ${(Number(item.asking_rent || 0) / 10000).toLocaleString()}만`
-                        : `매매가 ${(Number(item.asking_price || 0) / 10000).toLocaleString()}만 원`}
-                    </div>
-                    {item.memo && <p className="text-slate-500">{item.memo}</p>}
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <input
+                            type="text"
+                            value={editBrokerForm.broker_name}
+                            onChange={(e) =>
+                              setEditBrokerForm({
+                                ...editBrokerForm,
+                                broker_name: e.target.value,
+                              })
+                            }
+                            placeholder="부동산 상호명 *"
+                            required
+                            className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                          />
+                          <input
+                            type="text"
+                            value={editBrokerForm.broker_contact}
+                            onChange={(e) =>
+                              setEditBrokerForm({
+                                ...editBrokerForm,
+                                broker_contact: e.target.value,
+                              })
+                            }
+                            placeholder="연락처 (선택)"
+                            className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                          />
+                        </div>
+
+                        {editBrokerForm.listing_type === 'lease' ? (
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="number"
+                              value={editBrokerForm.asking_deposit}
+                              onChange={(e) =>
+                                setEditBrokerForm({
+                                  ...editBrokerForm,
+                                  asking_deposit: e.target.value,
+                                })
+                              }
+                              placeholder="제시 보증금 (원)"
+                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                            />
+                            <input
+                              type="number"
+                              value={editBrokerForm.asking_rent}
+                              onChange={(e) =>
+                                setEditBrokerForm({
+                                  ...editBrokerForm,
+                                  asking_rent: e.target.value,
+                                })
+                              }
+                              placeholder="제시 월세 (원)"
+                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                            />
+                          </div>
+                        ) : (
+                          <input
+                            type="number"
+                            value={editBrokerForm.asking_price}
+                            onChange={(e) =>
+                              setEditBrokerForm({
+                                ...editBrokerForm,
+                                asking_price: e.target.value,
+                              })
+                            }
+                            placeholder="제시 매매가 (원)"
+                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                          />
+                        )}
+
+                        <input
+                          type="text"
+                          value={editBrokerForm.memo}
+                          onChange={(e) =>
+                            setEditBrokerForm({ ...editBrokerForm, memo: e.target.value })
+                          }
+                          placeholder="조건 메모 / 반응 피드백"
+                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                        />
+
+                        <div className="flex gap-1.5 pt-1">
+                          <button
+                            type="submit"
+                            disabled={savingBrokerEdit}
+                            className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg cursor-pointer"
+                          >
+                            {savingBrokerEdit ? '저장 중...' : '수정 저장'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingListingId(null);
+                              setEditBrokerForm(null);
+                            }}
+                            className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg cursor-pointer"
+                          >
+                            취소
+                          </button>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+                            <span className="px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700">
+                              {item.listing_type === 'lease' ? '임대' : '매매'}
+                            </span>
+                            <span className="font-bold text-slate-900 truncate">
+                              {item.broker_name}
+                            </span>
+                            {item.broker_contact && (
+                              <span className="text-slate-500">({item.broker_contact})</span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => onToggleListingStatus(item)}
+                              disabled={!canEditData}
+                              title={canEditData ? '클릭하여 진행중/종료됨 전환' : '조회 전용'}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold border transition cursor-pointer disabled:cursor-default ${
+                                item.status === 'active'
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
+                              }`}
+                            >
+                              <span>{item.status === 'active' ? '진행중' : '종료됨'}</span>
+                              {canEditData && (
+                                <span className="text-[10px] opacity-75">· 전환</span>
+                              )}
+                            </button>
+
+                            {canEditData && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => startEditListing(item)}
+                                  className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 p-1 rounded-md transition cursor-pointer"
+                                  title="수정"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => onDeleteBrokerListing?.(item.id)}
+                                  className="text-slate-400 hover:text-red-500 hover:bg-red-50 p-1 rounded-md transition cursor-pointer"
+                                  title="삭제"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="text-slate-700 font-medium">
+                          {item.listing_type === 'lease'
+                            ? `보증금 ${(Number(item.asking_deposit || 0) / 10000).toLocaleString()}만 / 월 ${(Number(item.asking_rent || 0) / 10000).toLocaleString()}만`
+                            : `매매가 ${(Number(item.asking_price || 0) / 10000).toLocaleString()}만 원`}
+                        </div>
+                        {item.memo && <p className="text-slate-500">{item.memo}</p>}
+                      </>
+                    )}
                   </div>
                 ))
               )}

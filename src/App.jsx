@@ -1508,30 +1508,101 @@ export default function App() {
     if (!detailUnit || !brokerForm.broker_name.trim() || !session?.user?.id || !canEditData) return;
     const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
 
-    await supabase.from('broker_listings').insert({
+    const { error } = await supabase.from('broker_listings').insert({
       user_id: ownerUserId,
       unit_id: detailUnit.id,
       listing_type: brokerForm.listing_type,
       broker_name: brokerForm.broker_name.trim(),
       broker_contact: brokerForm.broker_contact.trim() || null,
-      asking_deposit: brokerForm.asking_deposit ? Number(brokerForm.asking_deposit) : null,
-      asking_rent: brokerForm.asking_rent ? Number(brokerForm.asking_rent) : null,
-      asking_price: brokerForm.asking_price ? Number(brokerForm.asking_price) : null,
+      asking_deposit:
+        brokerForm.listing_type === 'lease' && brokerForm.asking_deposit !== ''
+          ? Number(brokerForm.asking_deposit)
+          : null,
+      asking_rent:
+        brokerForm.listing_type === 'lease' && brokerForm.asking_rent !== ''
+          ? Number(brokerForm.asking_rent)
+          : null,
+      asking_price:
+        brokerForm.listing_type === 'sale' && brokerForm.asking_price !== ''
+          ? Number(brokerForm.asking_price)
+          : null,
       status: 'active',
       memo: brokerForm.memo.trim() || null,
     });
 
+    if (error) {
+      alert(`중개 매물 등록 실패: ${error.message}`);
+      return;
+    }
+
     setBrokerForm(INITIAL_BROKER_FORM);
+    await fetchBrokerListings(detailUnit.id);
+  }
+
+  async function handleUpdateBrokerListing(listingId, payload) {
+    if (!detailUnit || !canEditData || !payload.broker_name?.trim()) return false;
+
+    const { error } = await supabase
+      .from('broker_listings')
+      .update({
+        listing_type: payload.listing_type,
+        broker_name: payload.broker_name.trim(),
+        broker_contact: payload.broker_contact?.trim() || null,
+        asking_deposit:
+          payload.listing_type === 'lease' && payload.asking_deposit !== ''
+            ? Number(payload.asking_deposit)
+            : null,
+        asking_rent:
+          payload.listing_type === 'lease' && payload.asking_rent !== ''
+            ? Number(payload.asking_rent)
+            : null,
+        asking_price:
+          payload.listing_type === 'sale' && payload.asking_price !== ''
+            ? Number(payload.asking_price)
+            : null,
+        memo: payload.memo?.trim() || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', listingId);
+
+    if (error) {
+      alert(`중개 매물 수정 실패: ${error.message}`);
+      return false;
+    }
+
+    await fetchBrokerListings(detailUnit.id);
+    return true;
+  }
+
+  async function handleDeleteBrokerListing(listingId) {
+    if (!detailUnit || !canEditData) return;
+    if (!window.confirm('이 중개 매물 기록을 삭제하시겠습니까?')) return;
+
+    const { error } = await supabase
+      .from('broker_listings')
+      .delete()
+      .eq('id', listingId);
+
+    if (error) {
+      alert(`중개 매물 삭제 실패: ${error.message}`);
+      return;
+    }
+
     await fetchBrokerListings(detailUnit.id);
   }
 
   async function handleToggleListingStatus(listing) {
     if (!canEditData) return;
     const nextStatus = listing.status === 'active' ? 'closed' : 'active';
-    await supabase
+    const { error } = await supabase
       .from('broker_listings')
       .update({ status: nextStatus, updated_at: new Date().toISOString() })
       .eq('id', listing.id);
+
+    if (error) {
+      alert(`상태 변경 실패: ${error.message}`);
+      return;
+    }
     if (detailUnit) await fetchBrokerListings(detailUnit.id);
   }
 
@@ -1827,6 +1898,8 @@ export default function App() {
         onUpdateInspection={handleUpdateInspection}
         onDeleteInspection={handleDeleteInspection}
         onAddBrokerListing={handleAddBrokerListing}
+        onUpdateBrokerListing={handleUpdateBrokerListing}
+        onDeleteBrokerListing={handleDeleteBrokerListing}
         onToggleListingStatus={handleToggleListingStatus}
       />
     </div>
