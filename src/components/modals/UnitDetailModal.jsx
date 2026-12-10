@@ -8,8 +8,10 @@ import {
   Pencil,
   Trash2,
   Plus,
-  LayoutList,
-  LayoutGrid,
+  ZoomIn,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import { getInspectionStageLabel } from '../../utils/leaseHelpers';
@@ -71,14 +73,14 @@ export default function UnitDetailModal({
   onToggleListingStatus,
 }) {
   const [photoFilterStage, setPhotoFilterStage] = useState('all');
-  const [photoViewMode, setPhotoViewMode] = useState('list'); // 'list' | 'grid'
+  const [previewInspectionId, setPreviewInspectionId] = useState(null);
   const [editingListingId, setEditingListingId] = useState(null);
   const [editBrokerForm, setEditBrokerForm] = useState(null);
   const [savingBrokerEdit, setSavingBrokerEdit] = useState(false);
 
   useEffect(() => {
     setPhotoFilterStage('all');
-    setPhotoViewMode('list');
+    setPreviewInspectionId(null);
     setEditingListingId(null);
     setEditBrokerForm(null);
   }, [detailUnit?.id]);
@@ -89,6 +91,36 @@ export default function UnitDetailModal({
       (insp) => (insp.stage || 'move_in') === photoFilterStage
     );
   }, [inspections, photoFilterStage]);
+
+  const previewableInspections = useMemo(
+    () => filteredInspections.filter((insp) => Boolean(insp.photo_url)),
+    [filteredInspections]
+  );
+
+  const previewIndex = useMemo(() => {
+    if (!previewInspectionId) return -1;
+    return previewableInspections.findIndex((insp) => insp.id === previewInspectionId);
+  }, [previewableInspections, previewInspectionId]);
+
+  const previewInspection = previewIndex >= 0 ? previewableInspections[previewIndex] : null;
+
+  useEffect(() => {
+    if (!previewInspection) return undefined;
+    function handleKeyDown(e) {
+      if (e.key === 'Escape') {
+        setPreviewInspectionId(null);
+      } else if (e.key === 'ArrowLeft' && previewableInspections.length > 1) {
+        const prevIdx =
+          (previewIndex - 1 + previewableInspections.length) % previewableInspections.length;
+        setPreviewInspectionId(previewableInspections[prevIdx].id);
+      } else if (e.key === 'ArrowRight' && previewableInspections.length > 1) {
+        const nextIdx = (previewIndex + 1) % previewableInspections.length;
+        setPreviewInspectionId(previewableInspections[nextIdx].id);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [previewInspection, previewIndex, previewableInspections]);
 
   if (!detailUnit) return null;
 
@@ -492,10 +524,7 @@ export default function UnitDetailModal({
                     <button
                       type="button"
                       key={st.value}
-                      onClick={() => {
-                        setPhotoStage(st.value);
-                        setPhotoFilterStage(st.value);
-                      }}
+                      onClick={() => setPhotoStage(st.value)}
                       className={`py-1.5 rounded-lg font-semibold border cursor-pointer ${
                         photoStage === st.value
                           ? 'bg-slate-900 text-white border-slate-900'
@@ -542,9 +571,6 @@ export default function UnitDetailModal({
                 <button
                   type="submit"
                   disabled={uploadingPhoto || photoFiles.length === 0}
-                  onClick={() => {
-                    if (photoStage) setPhotoFilterStage(photoStage);
-                  }}
                   className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl cursor-pointer"
                 >
                   {uploadingPhoto
@@ -554,60 +580,31 @@ export default function UnitDetailModal({
               </form>
             )}
 
-            {/* 단계별 사진첩 필터 탭 + 썸네일/리스트 보기 전환 */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 min-w-0">
-                {PHOTO_STAGE_TABS.map((tab) => {
-                  const count =
-                    tab.value === 'all'
-                      ? (inspections || []).length
-                      : (inspections || []).filter(
-                          (i) => (i.stage || 'move_in') === tab.value
-                        ).length;
+            {/* 단계별 사진첩 필터 탭 */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              {PHOTO_STAGE_TABS.map((tab) => {
+                const count =
+                  tab.value === 'all'
+                    ? (inspections || []).length
+                    : (inspections || []).filter(
+                        (i) => (i.stage || 'move_in') === tab.value
+                      ).length;
 
-                  return (
-                    <button
-                      key={tab.value}
-                      type="button"
-                      onClick={() => setPhotoFilterStage(tab.value)}
-                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition cursor-pointer ${
-                        photoFilterStage === tab.value
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-                      }`}
-                    >
-                      {tab.label} ({count})
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center bg-slate-100 p-0.5 rounded-lg shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setPhotoViewMode('list')}
-                  title="상세 목록 보기"
-                  className={`p-1.5 rounded-md transition cursor-pointer ${
-                    photoViewMode === 'list'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  <LayoutList className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPhotoViewMode('grid')}
-                  title="2열 썸네일 그리드 보기"
-                  className={`p-1.5 rounded-md transition cursor-pointer ${
-                    photoViewMode === 'grid'
-                      ? 'bg-white text-slate-900 shadow-2xs'
-                      : 'text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                </button>
-              </div>
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    onClick={() => setPhotoFilterStage(tab.value)}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition cursor-pointer ${
+                      photoFilterStage === tab.value
+                        ? 'bg-slate-900 text-white border-slate-900'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    {tab.label} ({count})
+                  </button>
+                );
+              })}
             </div>
 
             {filteredInspections.length === 0 ? (
@@ -617,13 +614,7 @@ export default function UnitDetailModal({
                   : '해당 구분에 등록된 사진이 없습니다.'}
               </div>
             ) : (
-              <div
-                className={
-                  photoViewMode === 'grid'
-                    ? 'grid grid-cols-2 gap-2.5'
-                    : 'space-y-2.5'
-                }
-              >
+              <div className="grid grid-cols-2 gap-2.5">
                 {filteredInspections.map((insp) => {
                   const isEditingThis = editingInspection?.id === insp.id;
 
@@ -631,10 +622,10 @@ export default function UnitDetailModal({
                     <div
                       key={insp.id}
                       className={`border border-slate-200 rounded-2xl ${
-                        photoViewMode === 'grid' && !isEditingThis
-                          ? 'p-2.5 space-y-1.5 flex flex-col justify-between'
-                          : 'p-3 space-y-2'
-                      } ${photoViewMode === 'grid' && isEditingThis ? 'col-span-2' : ''}`}
+                        isEditingThis
+                          ? 'col-span-2 p-3 space-y-2'
+                          : 'p-2.5 space-y-1.5 flex flex-col justify-between bg-white'
+                      }`}
                     >
                       {isEditingThis ? (
                         <form
@@ -710,23 +701,28 @@ export default function UnitDetailModal({
                             </button>
                           </div>
                         </form>
-                      ) : photoViewMode === 'grid' ? (
+                      ) : (
                         <>
                           <div className="space-y-1.5">
                             {insp.photo_url && (
-                              <a
-                                href={insp.photo_url}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="block"
+                              <button
+                                type="button"
+                                onClick={() => setPreviewInspectionId(insp.id)}
+                                className="group relative block w-full overflow-hidden rounded-xl border border-slate-100 bg-slate-100 cursor-zoom-in"
+                                title="클릭하여 크게 보기"
                               >
                                 <img
                                   src={insp.photo_url}
                                   alt={insp.title}
-                                  className="w-full h-28 object-cover rounded-xl border border-slate-100"
+                                  className="w-full h-32 object-cover transition duration-200 group-hover:scale-105"
                                 />
-                              </a>
+                                <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-medium">
+                                  <ZoomIn className="w-3 h-3" />
+                                  <span>확대</span>
+                                </span>
+                              </button>
                             )}
+
                             <div className="flex items-center justify-between gap-1">
                               <span
                                 className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
@@ -758,68 +754,18 @@ export default function UnitDetailModal({
                                 </div>
                               )}
                             </div>
+
                             <div className="font-bold text-slate-900 text-[11px] truncate">
                               {insp.title}
                             </div>
                             {insp.memo && (
-                              <p className="text-slate-500 text-[10px] line-clamp-1">
+                              <p className="text-slate-500 text-[10px] line-clamp-2">
                                 {insp.memo}
                               </p>
                             )}
                           </div>
+
                           <div className="text-[10px] text-slate-400 pt-0.5">
-                            {new Date(insp.created_at).toLocaleDateString('ko-KR')}
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span
-                                className={`px-2 py-0.5 rounded-md font-semibold shrink-0 ${
-                                  insp.stage === 'contract'
-                                    ? 'bg-blue-50 text-blue-700'
-                                    : 'bg-slate-100 text-slate-700'
-                                }`}
-                              >
-                                {getInspectionStageLabel(insp.stage)}
-                              </span>
-                              <span className="font-bold text-slate-900 truncate">
-                                {insp.title}
-                              </span>
-                            </div>
-                            {canEditData && (
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => onStartEditInspection(insp)}
-                                  className="text-slate-400 hover:text-blue-600 p-1 rounded-md transition cursor-pointer"
-                                  title="수정"
-                                >
-                                  <Pencil className="w-3.5 h-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => onDeleteInspection(insp.id)}
-                                  className="text-slate-400 hover:text-red-500 p-1 rounded-md transition cursor-pointer"
-                                  title="삭제"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                          {insp.memo && <p className="text-slate-600">{insp.memo}</p>}
-                          {insp.photo_url && (
-                            <a href={insp.photo_url} target="_blank" rel="noreferrer">
-                              <img
-                                src={insp.photo_url}
-                                alt={insp.title}
-                                className="w-full max-h-56 object-cover rounded-xl border border-slate-100"
-                              />
-                            </a>
-                          )}
-                          <div className="text-[11px] text-slate-400">
                             {new Date(insp.created_at).toLocaleDateString('ko-KR')}
                           </div>
                         </>
@@ -1140,6 +1086,99 @@ export default function UnitDetailModal({
           </div>
         )}
       </div>
+
+      {/* 사진 확대 보기 라이트박스 */}
+      {previewInspection && (
+        <div
+          onClick={() => setPreviewInspectionId(null)}
+          className="fixed inset-0 z-[60] bg-black/85 flex flex-col items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl flex flex-col gap-3"
+          >
+            <div className="flex items-center justify-between gap-2 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-white/15 shrink-0">
+                  {getInspectionStageLabel(previewInspection.stage)}
+                </span>
+                <span className="font-bold text-sm truncate">{previewInspection.title}</span>
+                {previewableInspections.length > 1 && (
+                  <span className="text-xs text-slate-300 shrink-0">
+                    ({previewIndex + 1} / {previewableInspections.length})
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <a
+                  href={previewInspection.photo_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition"
+                  title="새 탭에서 원본 열기"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>원본</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setPreviewInspectionId(null)}
+                  className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
+                  title="닫기 (ESC)"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="relative flex items-center justify-center bg-black/40 rounded-2xl overflow-hidden">
+              {previewableInspections.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prevIdx =
+                      (previewIndex - 1 + previewableInspections.length) %
+                      previewableInspections.length;
+                    setPreviewInspectionId(previewableInspections[prevIdx].id);
+                  }}
+                  className="absolute left-2.5 z-10 p-2 rounded-full bg-black/60 hover:bg-black/80 text-white transition cursor-pointer"
+                  title="이전 사진"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
+              <img
+                src={previewInspection.photo_url}
+                alt={previewInspection.title}
+                className="max-h-[75vh] w-auto max-w-full object-contain rounded-xl"
+              />
+
+              {previewableInspections.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextIdx = (previewIndex + 1) % previewableInspections.length;
+                    setPreviewInspectionId(previewableInspections[nextIdx].id);
+                  }}
+                  className="absolute right-2.5 z-10 p-2 rounded-full bg-black/60 hover:bg-black/80 text-white transition cursor-pointer"
+                  title="다음 사진"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 text-xs text-slate-300 px-1">
+              <p className="truncate">{previewInspection.memo || ''}</p>
+              <span className="shrink-0">
+                {new Date(previewInspection.created_at).toLocaleDateString('ko-KR')}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
