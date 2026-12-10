@@ -31,6 +31,8 @@ const UPLOAD_STAGE_OPTIONS = [
   { value: 'repair', label: '수리·복구' },
 ];
 
+const ZOOM_LEVELS = [1, 1.5, 2, 3];
+
 export default function UnitDetailModal({
   detailUnit,
   currentUserId,
@@ -74,6 +76,9 @@ export default function UnitDetailModal({
 }) {
   const [photoFilterStage, setPhotoFilterStage] = useState('all');
   const [previewInspectionId, setPreviewInspectionId] = useState(null);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [dragStart, setDragStart] = useState(null);
   const [editingListingId, setEditingListingId] = useState(null);
   const [editBrokerForm, setEditBrokerForm] = useState(null);
   const [savingBrokerEdit, setSavingBrokerEdit] = useState(false);
@@ -81,9 +86,18 @@ export default function UnitDetailModal({
   useEffect(() => {
     setPhotoFilterStage('all');
     setPreviewInspectionId(null);
+    setZoomLevel(1);
+    setPanOffset({ x: 0, y: 0 });
+    setDragStart(null);
     setEditingListingId(null);
     setEditBrokerForm(null);
   }, [detailUnit?.id]);
+
+  useEffect(() => {
+    setZoomLevel(1);
+    setPanOffset({ x: 0, y: 0 });
+    setDragStart(null);
+  }, [previewInspectionId]);
 
   const filteredInspections = useMemo(() => {
     if (photoFilterStage === 'all') return inspections || [];
@@ -123,6 +137,53 @@ export default function UnitDetailModal({
   }, [previewInspection, previewIndex, previewableInspections]);
 
   if (!detailUnit) return null;
+
+  function handleSelectZoom(nextZoom) {
+    const clamped = Math.min(
+      ZOOM_LEVELS[ZOOM_LEVELS.length - 1],
+      Math.max(ZOOM_LEVELS[0], nextZoom)
+    );
+    setZoomLevel(clamped);
+    if (clamped <= 1) {
+      setPanOffset({ x: 0, y: 0 });
+      setDragStart(null);
+    }
+  }
+
+  function handleWheelZoom(e) {
+    e.stopPropagation();
+    const currentIdx = ZOOM_LEVELS.indexOf(zoomLevel);
+    const baseIdx = currentIdx >= 0 ? currentIdx : 0;
+
+    if (e.deltaY < 0) {
+      const nextIdx = Math.min(ZOOM_LEVELS.length - 1, baseIdx + 1);
+      handleSelectZoom(ZOOM_LEVELS[nextIdx]);
+    } else if (e.deltaY > 0) {
+      const nextIdx = Math.max(0, baseIdx - 1);
+      handleSelectZoom(ZOOM_LEVELS[nextIdx]);
+    }
+  }
+
+  function handleImagePointerDown(e) {
+    if (zoomLevel <= 1) return;
+    e.stopPropagation();
+    setDragStart({
+      x: e.clientX - panOffset.x,
+      y: e.clientY - panOffset.y,
+    });
+  }
+
+  function handleImagePointerMove(e) {
+    if (!dragStart || zoomLevel <= 1) return;
+    setPanOffset({
+      x: e.clientX - dragStart.x,
+      y: e.clientY - dragStart.y,
+    });
+  }
+
+  function handleImagePointerUp() {
+    setDragStart(null);
+  }
 
   function startEditListing(item) {
     setEditingListingId(item.id);
@@ -1087,7 +1148,7 @@ export default function UnitDetailModal({
         )}
       </div>
 
-      {/* 사진 확대 보기 라이트박스 */}
+      {/* 사진 확대 보기 라이트박스 (배율 선택 + 마우스 휠 줌 + 드래그 이동) */}
       {previewInspection && (
         <div
           onClick={() => setPreviewInspectionId(null)}
@@ -1132,8 +1193,45 @@ export default function UnitDetailModal({
               </div>
             </div>
 
-            <div className="relative flex items-center justify-center bg-black/40 rounded-2xl overflow-hidden">
-              {previewableInspections.length > 1 && (
+            {/* 배율 선택 바 */}
+            <div className="flex items-center justify-center gap-1.5 flex-wrap">
+              {ZOOM_LEVELS.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => handleSelectZoom(level)}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                    zoomLevel === level
+                      ? 'bg-blue-600 text-white border-blue-600'
+                      : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
+                  }`}
+                >
+                  {level}x
+                </button>
+              ))}
+              {zoomLevel > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectZoom(1)}
+                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
+                >
+                  초기화
+                </button>
+              )}
+              <span className="text-[11px] text-slate-400 ml-1 hidden sm:inline">
+                휠 위/아래: 확대·축소 · 드래그: 이동
+              </span>
+            </div>
+
+            {/* 확대·휠·드래그 캔버스 */}
+            <div
+              onWheel={handleWheelZoom}
+              onPointerMove={handleImagePointerMove}
+              onPointerUp={handleImagePointerUp}
+              onPointerLeave={handleImagePointerUp}
+              className="relative flex items-center justify-center bg-black/50 rounded-2xl overflow-hidden min-h-[55vh] max-h-[75vh] select-none"
+            >
+              {previewableInspections.length > 1 && zoomLevel === 1 && (
                 <button
                   type="button"
                   onClick={() => {
@@ -1152,10 +1250,23 @@ export default function UnitDetailModal({
               <img
                 src={previewInspection.photo_url}
                 alt={previewInspection.title}
-                className="max-h-[75vh] w-auto max-w-full object-contain rounded-xl"
+                onPointerDown={handleImagePointerDown}
+                onDoubleClick={() => handleSelectZoom(zoomLevel > 1 ? 1 : 2)}
+                draggable={false}
+                style={{
+                  transform: `translate3d(${panOffset.x}px, ${panOffset.y}px, 0) scale(${zoomLevel})`,
+                  transformOrigin: 'center center',
+                }}
+                className={`max-h-[72vh] w-auto max-w-full object-contain rounded-xl transition-transform duration-150 ${
+                  zoomLevel > 1
+                    ? dragStart
+                      ? 'cursor-grabbing'
+                      : 'cursor-grab'
+                    : 'cursor-zoom-in'
+                }`}
               />
 
-              {previewableInspections.length > 1 && (
+              {previewableInspections.length > 1 && zoomLevel === 1 && (
                 <button
                   type="button"
                   onClick={() => {
