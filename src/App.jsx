@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { Eye, Plus } from 'lucide-react';
+import { Eye, Plus, FileClock, AlertTriangle } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import {
   formatYearMonth,
@@ -49,6 +49,8 @@ const INITIAL_NEW_UNIT_FORM = (todayStr) => ({
   maintenance_fee: '',
   vat_mode: 'separate',
   is_prepaid: false,
+  invoice_timing: 'after_payment',
+  invoice_issue_day: '10',
 });
 
 const INITIAL_BROKER_FORM = {
@@ -60,6 +62,45 @@ const INITIAL_BROKER_FORM = {
   asking_price: '',
   memo: '',
 };
+
+/**
+ * 선청구(매월 N일 세금계산서 먼저 청구 발행 → 월말 입금) 상태 계산
+ */
+function getPreBillingInfo(lease, payment, year, month, todayStr) {
+  if (!lease || lease.invoice_timing !== 'pre_billing') return null;
+
+  const issueDay = Number(lease.invoice_issue_day || 10);
+  const lastDayOfMonth = new Date(year, month, 0).getDate();
+  const clampedDay = Math.min(Math.max(issueDay, 1), lastDayOfMonth);
+  const scheduledIssueDate = formatDateYmd(new Date(year, month - 1, clampedDay));
+
+  const isBilled = payment?.tax_invoice_status === 'issued';
+  const billedDate = payment?.tax_invoice_billed_date || payment?.tax_invoice_issued_date || null;
+  const isPaid = Boolean(payment?.is_paid);
+
+  const isDueOrToday = !isBilled && todayStr >= scheduledIssueDate;
+  const isOverdueIssue = !isBilled && todayStr > scheduledIssueDate;
+
+  let overdueIssueDays = 0;
+  if (isOverdueIssue) {
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const dueMs = new Date(`${scheduledIssueDate}T00:00:00`).getTime();
+    const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
+    overdueIssueDays = Math.max(1, Math.floor((todayMs - dueMs) / msPerDay));
+  }
+
+  return {
+    issueDay: clampedDay,
+    scheduledIssueDate,
+    isBilled,
+    billedDate,
+    isPaid,
+    isDueOrToday,
+    isOverdueIssue,
+    overdueIssueDays,
+    awaitingMonthEndPayment: isBilled && !isPaid,
+  };
+}
 
 export default function App() {
   const now = useMemo(() => new Date(), []);
@@ -153,6 +194,8 @@ export default function App() {
     monthly_rent: 0,
     maintenance_fee: 0,
     vat_mode: 'separate',
+    invoice_timing: 'after_payment',
+    invoice_issue_day: '10',
     contract_date: '',
     end_date: '',
     special_terms: '',
@@ -299,6 +342,8 @@ export default function App() {
             maintenance_fee,
             vat_mode,
             is_prepaid,
+            invoice_timing,
+            invoice_issue_day,
             next_rent_amount,
             next_rent_effective_date,
             next_rent_agreed,
@@ -325,7 +370,8 @@ export default function App() {
               maintenance_fee,
               total_amount,
               tax_invoice_status,
-              tax_invoice_issued_date
+              tax_invoice_issued_date,
+              tax_invoice_billed_date
             )
           )
         `),
@@ -356,12 +402,20 @@ export default function App() {
             activeLease?.tenant_phone,
             activeLease?.tenants?.contact_note
           );
+          const preBillingInfo = getPreBillingInfo(
+            activeLease,
+            currentPayment,
+            selectedYear,
+            selectedMonth,
+            todayStr
+          );
           return {
             ...unit,
             activeLease,
             tenant: activeLease?.tenants || null,
             currentPayment,
             resolvedPhone,
+            preBillingInfo,
           };
         });
       setUnitsData(formatted);
@@ -369,7 +423,7 @@ export default function App() {
 
     setLoading(false);
     return formatted;
-  }, [session?.user?.id, selectedYear, selectedMonth]);
+  }, [session?.user?.id, selectedYear, selectedMonth, todayStr]);
 
   useEffect(() => {
     if (session?.user?.id) {
@@ -656,8 +710,12 @@ export default function App() {
       item.currentPayment,
       currentYearMonth
     );
+    const isPreBilling = item.activeLease?.invoice_timing === 'pre_billing';
+    const hasPreBillingTemplate = SMS_TEMPLATES.some((t) => t.key === 'pre_billing');
     const initialKey = item.currentPayment?.is_paid
       ? 'paid_tax'
+      : isPreBilling && hasPreBillingTemplate
+      ? 'pre_billing'
       : schedule?.isOverdue
       ? 'overdue'
       : 'upcoming';
@@ -672,6 +730,7 @@ export default function App() {
         companyName: item.tenant?.company_name || '임차인',
         monthLabel: currentMonthLabel,
         totalAmount,
+        issueDay: item.activeLease?.invoice_issue_day || null,
         payDay: schedule?.payDay || null,
         overdueDays: schedule?.overdueDays || 0,
       })
@@ -691,6 +750,7 @@ export default function App() {
         companyName: smsModalItem.tenant?.company_name || '임차인',
         monthLabel: currentMonthLabel,
         totalAmount: smsModalItem.computedTotalAmount || 0,
+        issueDay: smsModalItem.activeLease?.invoice_issue_day || null,
         payDay: smsModalItem.scheduleInfo?.payDay || null,
         overdueDays: smsModalItem.scheduleInfo?.overdueDays || 0,
       })
@@ -779,6 +839,12 @@ export default function App() {
       const contractStart = newUnitForm.contract_date || todayStr;
       const computedEndDate =
         newUnitForm.end_date || addYearsToDateStr(contractStart, 1) || null;
+      const invoiceTiming =
+        newUnitForm.invoice_timing === 'pre_billing' ? 'pre_billing' : 'after_payment';
+      const invoiceIssueDay =
+        invoiceTiming === 'pre_billing' && newUnitForm.invoice_issue_day
+          ? Math.min(Math.max(Number(newUnitForm.invoice_issue_day), 1), 31)
+          : null;
 
       const { data: leaseRow, error: leaseErr } = await supabase
         .from('leases')
@@ -797,6 +863,8 @@ export default function App() {
           maintenance_fee: maintFee,
           vat_mode: vatMode,
           is_prepaid: newUnitForm.is_prepaid,
+          invoice_timing: invoiceTiming,
+          invoice_issue_day: invoiceIssueDay,
           next_rent_agreed: false,
         })
         .select()
@@ -847,6 +915,7 @@ export default function App() {
     let unpaidCount = 0;
     let overdueCount = 0;
     let unissuedTaxCount = 0;
+    let preBillingDueCount = 0;
     let expiring90Count = 0;
     let autoRenewedCount = 0;
     let missingScheduleCount = 0;
@@ -872,6 +941,14 @@ export default function App() {
           selectedMonth,
           todayStr
         );
+        const preBilling =
+          item.preBillingInfo ||
+          getPreBillingInfo(lease, item.currentPayment, selectedYear, selectedMonth, todayStr);
+
+        if (preBilling?.isDueOrToday) {
+          preBillingDueCount += 1;
+        }
+
         const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
         if (renewalInfo?.isAutoRenewed) autoRenewedCount += 1;
         if (renewalInfo && renewalInfo.diffDays <= 90) expiring90Count += 1;
@@ -929,6 +1006,7 @@ export default function App() {
       unpaidCount,
       overdueCount,
       unissuedTaxCount,
+      preBillingDueCount,
       expiring90Count,
       autoRenewedCount,
       missingScheduleCount,
@@ -937,6 +1015,18 @@ export default function App() {
 
   const filteredAndSortedUnits = useMemo(() => {
     const filtered = buildingScopedUnits.filter((item) => {
+      if (filter === 'pre_billing_due') {
+        const pb =
+          item.preBillingInfo ||
+          getPreBillingInfo(
+            item.activeLease,
+            item.currentPayment,
+            selectedYear,
+            selectedMonth,
+            todayStr
+          );
+        return Boolean(item.activeLease && pb?.isDueOrToday);
+      }
       if (filter === 'unpaid') {
         return item.activeLease && (!item.currentPayment || !item.currentPayment.is_paid);
       }
@@ -966,7 +1056,11 @@ export default function App() {
         return Boolean(item.activeLease && renewalInfo?.isAutoRenewed);
       }
       if (filter === 'special') {
-        return item.activeLease?.is_prepaid || item.activeLease?.next_rent_agreed;
+        return (
+          item.activeLease?.is_prepaid ||
+          item.activeLease?.next_rent_agreed ||
+          item.activeLease?.invoice_timing === 'pre_billing'
+        );
       }
       return true;
     });
@@ -1139,7 +1233,14 @@ export default function App() {
     if (!canEditData) return;
     const payment = await ensurePaymentRecord(item);
     if (!payment) return;
-    setPaymentModalItem({ ...item, currentPayment: payment });
+    const preBilling = getPreBillingInfo(
+      item.activeLease,
+      payment,
+      selectedYear,
+      selectedMonth,
+      todayStr
+    );
+    setPaymentModalItem({ ...item, currentPayment: payment, preBillingInfo: preBilling });
     setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
     setPaidAmountInput(
       payment.paid_amount != null ? String(payment.paid_amount) : String(payment.total_amount || 0)
@@ -1156,7 +1257,10 @@ export default function App() {
         ? Number(paidAmountInput)
         : Number(paymentModalItem.currentPayment.total_amount || 0);
 
-    const shouldOpenTax = paymentModalItem.currentPayment.tax_invoice_status === 'unissued';
+    // 이미 '청구'로 선발행된 건은 입금 확인 시 세금계산서 모달을 자동 팝업하지 않아 이중 발행을 방지
+    const alreadyBilled = paymentModalItem.currentPayment.tax_invoice_status === 'issued';
+    const shouldOpenTax =
+      !alreadyBilled && paymentModalItem.currentPayment.tax_invoice_status === 'unissued';
     const targetUnitId = paymentModalItem.id;
 
     const { error } = await supabase
@@ -1200,9 +1304,18 @@ export default function App() {
 
   async function openTaxModal(item) {
     const payment = await ensurePaymentRecord(item);
-    setSelectedInvoiceItem({ ...item, currentPayment: payment });
+    const preBilling = getPreBillingInfo(
+      item.activeLease,
+      payment,
+      selectedYear,
+      selectedMonth,
+      todayStr
+    );
+    setSelectedInvoiceItem({ ...item, currentPayment: payment, preBillingInfo: preBilling });
     setEditableTaxEmail(item.tenant?.tax_email || '');
-    setIssuedDateInput(payment?.tax_invoice_issued_date || todayStr);
+    setIssuedDateInput(
+      payment?.tax_invoice_billed_date || payment?.tax_invoice_issued_date || todayStr
+    );
     setCopiedField('');
   }
 
@@ -1216,9 +1329,11 @@ export default function App() {
   function copyAllTaxPayload(item) {
     const t = item.tenant;
     const p = item.currentPayment;
+    const isPreBilling = item.activeLease?.invoice_timing === 'pre_billing';
     const buildingLabel = item.buildings?.name ? `[${item.buildings.name}] ` : '';
     const summaryText = [
       `[${APP_NAME} 전자세금계산서 발행정보 - ${buildingLabel}${item.unit_no}]`,
+      `발행방식: ${isPreBilling ? '청구 (선발행 후 입금)' : '영수 (입금 후 발행)'}`,
       `상호: ${t?.company_name || ''}`,
       `사업자등록번호: ${t?.business_reg_no || ''}`,
       `성명(대표/담당): ${t?.ceo_name || t?.tenant_name || ''}`,
@@ -1245,11 +1360,17 @@ export default function App() {
         .eq('id', selectedInvoiceItem.tenant.id);
     }
 
+    const finalIssuedDate = issuedDateInput || todayStr;
+    const isPreBilling = selectedInvoiceItem.activeLease?.invoice_timing === 'pre_billing';
+
     const { error } = await supabase
       .from('rent_invoices_payments')
       .update({
         tax_invoice_status: 'issued',
-        tax_invoice_issued_date: issuedDateInput || todayStr,
+        tax_invoice_issued_date: finalIssuedDate,
+        tax_invoice_billed_date: isPreBilling
+          ? selectedInvoiceItem.currentPayment.tax_invoice_billed_date || finalIssuedDate
+          : selectedInvoiceItem.currentPayment.tax_invoice_billed_date || null,
       })
       .eq('id', selectedInvoiceItem.currentPayment.id);
 
@@ -1276,6 +1397,10 @@ export default function App() {
       monthly_rent: item.activeLease?.monthly_rent || 0,
       maintenance_fee: item.activeLease?.maintenance_fee || 0,
       vat_mode: item.activeLease?.vat_mode || 'separate',
+      invoice_timing: item.activeLease?.invoice_timing || 'after_payment',
+      invoice_issue_day: item.activeLease?.invoice_issue_day
+        ? String(item.activeLease.invoice_issue_day)
+        : '10',
       contract_date: item.activeLease?.contract_date || '',
       end_date: item.activeLease?.end_date || '',
       special_terms: item.activeLease?.special_terms || '',
@@ -1332,6 +1457,12 @@ export default function App() {
       const newRent = Number(editForm.monthly_rent || 0);
       const newMaint = Number(editForm.maintenance_fee || 0);
       const newVatMode = editForm.vat_mode || 'separate';
+      const newInvoiceTiming =
+        editForm.invoice_timing === 'pre_billing' ? 'pre_billing' : 'after_payment';
+      const newInvoiceIssueDay =
+        newInvoiceTiming === 'pre_billing' && editForm.invoice_issue_day
+          ? Math.min(Math.max(Number(editForm.invoice_issue_day), 1), 31)
+          : null;
 
       await supabase
         .from('leases')
@@ -1342,6 +1473,8 @@ export default function App() {
           monthly_rent: newRent,
           maintenance_fee: newMaint,
           vat_mode: newVatMode,
+          invoice_timing: newInvoiceTiming,
+          invoice_issue_day: newInvoiceIssueDay,
           contract_date: editForm.contract_date || detailUnit.activeLease.contract_date,
           end_date: editForm.end_date || null,
           special_terms: editForm.special_terms.trim() || null,
@@ -1616,6 +1749,11 @@ export default function App() {
     [detailUnit?.activeLease, todayStr]
   );
 
+  const preBillingDueItems = useMemo(
+    () => buildingScopedUnits.filter((u) => u.activeLease && u.preBillingInfo?.isDueOrToday),
+    [buildingScopedUnits]
+  );
+
   if (!session) {
     return (
       <AuthView
@@ -1666,6 +1804,55 @@ export default function App() {
             <span>
               현재 <strong>조회 전용</strong> 대리인 권한으로 접속 중입니다. 데이터 수정·수납·사진 등록은 건물 소유자 또는 실무 작성 권한 계정에서 가능합니다.
             </span>
+          </div>
+        )}
+
+        {preBillingDueItems.length > 0 && (
+          <div className="bg-indigo-50 border border-indigo-200 text-indigo-950 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 text-xs">
+              <FileClock className="w-4 h-4 text-indigo-700 shrink-0" />
+              <div>
+                <span className="font-bold">
+                  {currentMonthLabel} 선청구 세금계산서 발행 필요 {preBillingDueItems.length}건
+                </span>
+                <span className="text-indigo-700 ml-1.5">
+                  (
+                  {preBillingDueItems
+                    .map(
+                      (u) =>
+                        `${u.unit_no} ${u.tenant?.company_name || ''} · 매월 ${
+                          u.preBillingInfo?.issueDay
+                        }일 청구${
+                          u.preBillingInfo?.isOverdueIssue
+                            ? ` (+${u.preBillingInfo.overdueIssueDays}일 지연)`
+                            : ''
+                        }`
+                    )
+                    .join(', ')}
+                  )
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setFilter((prev) => (prev === 'pre_billing_due' ? 'all' : 'pre_billing_due'))
+                }
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition"
+              >
+                {filter === 'pre_billing_due' ? '전체 보기' : '대상만 보기'}
+              </button>
+              {canEditData && preBillingDueItems.length === 1 && (
+                <button
+                  type="button"
+                  onClick={() => openTaxModal(preBillingDueItems[0])}
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition"
+                >
+                  바로 청구 발행
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -1782,7 +1969,7 @@ export default function App() {
         newPassword={newPassword}
         setNewPassword={setNewPassword}
         newPasswordConfirm={newPasswordConfirm}
-        setNewPasswordConfirm={setNewPasswordConfirm}
+        setNewPasswordConfirm={newPasswordConfirm}
         savingPassword={savingPassword}
         passwordMessage={passwordMessage}
         deletingAccount={deletingAccount}
@@ -1844,6 +2031,16 @@ export default function App() {
         onConfirmPayment={handleConfirmPayment}
         onCancelPayment={handleCancelPayment}
       />
+
+      {paymentModalItem?.preBillingInfo?.isBilled && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-md w-[calc(100%-2rem)] bg-amber-900 text-amber-50 text-xs rounded-2xl px-4 py-3 shadow-lg flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+          <span>
+            이미 {paymentModalItem.preBillingInfo.billedDate || '선발행일'}에{' '}
+            <strong>청구 세금계산서</strong>가 발행된 건입니다. 입금 처리만 진행되며 계산서를 다시 발행하지 않습니다.
+          </span>
+        </div>
+      )}
 
       <TaxInvoiceModal
         selectedInvoiceItem={selectedInvoiceItem}

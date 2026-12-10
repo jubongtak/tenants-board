@@ -213,7 +213,9 @@ export function getLeaseRenewalInfo(lease, todayStr) {
   }
 
   const effectiveEndObj = new Date(`${effectiveEndStr}T00:00:00`);
-  const diffDays = Math.ceil((effectiveEndObj.getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24));
+  const diffDays = Math.ceil(
+    (effectiveEndObj.getTime() - todayDate.getTime()) / (1000 * 60 * 60 * 24)
+  );
 
   let tier = null;
   if (diffDays <= 30) tier = 'd30';
@@ -236,39 +238,72 @@ export function getLeaseRenewalInfo(lease, todayStr) {
 
 export const SMS_TEMPLATES = [
   {
-    key: 'overdue',
-    label: '미납 안내',
-    build: ({ buildingName, unitNo, companyName, monthLabel, totalAmount, payDay, overdueDays }) => {
+    key: 'upcoming',
+    label: '청구·납부 일정 공유',
+    build: ({ buildingName, unitNo, companyName, monthLabel, totalAmount, payDay }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
-      const duePart = payDay
-        ? `약정 납부일(매월 ${payDay}일)${overdueDays > 0 ? `로부터 ${overdueDays}일이 경과하여` : ' 기준'}`
-        : '';
-      return `안녕하세요, ${bPrefix}${unitNo} ${companyName} 담당자님.\n${monthLabel}분 임대료·관리비 합계 ${totalAmount.toLocaleString()}원(VAT포함)이 ${duePart} 아직 입금 확인되지 않아 안내드립니다.\n확인 후 입금 부탁드리며, 이미 입금하셨다면 회신 부탁드립니다. 감사합니다.`;
+      const dayText = payDay ? `매월 ${payDay}일` : '이번 달 약정일';
+      return [
+        `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
+        `${monthLabel}분 임대료·관리비 청구 내역과 일정 공유드립니다.`,
+        `• 합계 금액: ${totalAmount.toLocaleString()}원 (VAT 포함)`,
+        `• 약정 일정: ${dayText}`,
+        `편하신 때 맞춰 입금 부탁드리며, 입금 확인 후 전자세금계산서 발행해 드리겠습니다. 감사합니다.`,
+      ].join('\n');
     },
   },
   {
-    key: 'upcoming',
-    label: '납부일 사전 안내',
+    key: 'pre_billing',
+    label: '선청구 계산서 일정 공유',
+    build: ({ buildingName, unitNo, companyName, monthLabel, totalAmount, issueDay, payDay }) => {
+      const bPrefix = buildingName ? `[${buildingName}] ` : '';
+      const issueText = issueDay ? `매월 ${issueDay}일` : '약정일';
+      const payText = payDay ? `매월 ${payDay}일` : '월말';
+      return [
+        `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
+        `${monthLabel}분 임대료·관리비 ${totalAmount.toLocaleString()}원(VAT 포함) 전자세금계산서를 ${issueText} 기준으로 '청구' 발행해 드렸습니다.`,
+        `내역 확인 부탁드리며, 약정된 ${payText} 일정에 맞춰 편하실 때 입금 부탁드립니다. 감사합니다.`,
+      ].join('\n');
+    },
+  },
+  {
+    key: 'overdue',
+    label: '정산 일정 확인 안내',
     build: ({ buildingName, unitNo, companyName, monthLabel, totalAmount, payDay }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
-      const dayText = payDay ? `매월 ${payDay}일` : '이번 달 납부일';
-      return `안녕하세요, ${bPrefix}${unitNo} ${companyName} 담당자님.\n${monthLabel}분 임대료·관리비 청구 내역 안내드립니다.\n• 청구금액: ${totalAmount.toLocaleString()}원 (VAT포함)\n• 약정 납부일: ${dayText}\n입금 확인 후 전자세금계산서를 발행해 드리겠습니다. 감사합니다.`;
+      const dayPart = payDay ? `(약정일 매월 ${payDay}일) ` : '';
+      return [
+        `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
+        `바쁘신 중에 이번 달 정산 일정 확인차 안내드립니다.`,
+        `${monthLabel}분 임대료·관리비 합계 ${totalAmount.toLocaleString()}원(VAT 포함)${dayPart}내역 공유드리니 확인 후 편하신 때 처리 부탁드립니다.`,
+        `혹시 이미 입금하셨다면 편하실 때 짧은 회신 주시면 바로 확인하겠습니다. 감사합니다.`,
+      ].join('\n');
     },
   },
   {
     key: 'paid_tax',
-    label: '입금확인·계산서 안내',
+    label: '입금 확인·계산서 안내',
     build: ({ buildingName, unitNo, companyName, monthLabel, totalAmount }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
-      return `안녕하세요, ${bPrefix}${unitNo} ${companyName} 담당자님.\n${monthLabel}분 임대료·관리비 ${totalAmount.toLocaleString()}원 입금 확인되었습니다.\n등록된 이메일로 전자세금계산서 발행 진행하겠습니다. 감사합니다.`;
+      return [
+        `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
+        `${monthLabel}분 임대료·관리비 ${totalAmount.toLocaleString()}원 정상 입금 확인되었습니다.`,
+        `등록된 이메일로 전자세금계산서 발행해 드리겠습니다. 이번 달도 고생 많으셨습니다. 감사합니다.`,
+      ].join('\n');
     },
   },
   {
     key: 'notice',
-    label: '건물 점검·공지',
+    label: '건물 점검·일정 공지',
     build: ({ buildingName, unitNo, companyName }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
-      return `안녕하세요, ${bPrefix}${unitNo} ${companyName} 담당자님.\n건물 시설 점검 및 관리 안내드립니다.\n• 일시: \n• 내용: \n협조해 주셔서 감사합니다.`;
+      return [
+        `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
+        `건물 관리 및 점검 일정 공유드립니다.`,
+        `• 일시: `,
+        `• 내용: `,
+        `협조해 주셔서 늘 감사합니다.`,
+      ].join('\n');
     },
   },
 ];

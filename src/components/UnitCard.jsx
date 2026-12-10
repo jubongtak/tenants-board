@@ -16,6 +16,44 @@ import {
   getLeaseRenewalInfo,
 } from '../utils/leaseHelpers';
 
+function getCardPreBillingState(lease, payment, year, month, todayStr) {
+  if (!lease || lease.invoice_timing !== 'pre_billing') return null;
+
+  const rawDay = Number(lease.invoice_issue_day || 10);
+  const lastDay = new Date(year, month, 0).getDate();
+  const issueDay = Math.min(Math.max(rawDay, 1), lastDay);
+  const mm = String(month).padStart(2, '0');
+  const dd = String(issueDay).padStart(2, '0');
+  const dueDateStr = `${year}-${mm}-${dd}`;
+
+  const isBilled = payment?.tax_invoice_status === 'issued';
+  const isPaid = Boolean(payment?.is_paid);
+  const isDueOrToday = !isBilled && todayStr >= dueDateStr;
+  const isOverdueIssue = !isBilled && todayStr > dueDateStr;
+
+  let overdueIssueDays = 0;
+  if (isOverdueIssue) {
+    const msPerDay = 1000 * 60 * 60 * 24;
+    overdueIssueDays = Math.max(
+      1,
+      Math.floor(
+        (new Date(`${todayStr}T00:00:00`).getTime() - new Date(`${dueDateStr}T00:00:00`).getTime()) /
+          msPerDay
+      )
+    );
+  }
+
+  return {
+    issueDay,
+    isBilled,
+    isPaid,
+    isDueOrToday,
+    isOverdueIssue,
+    overdueIssueDays,
+    awaitingMonthEndPayment: isBilled && !isPaid,
+  };
+}
+
 export default function UnitCard({
   item,
   currentUserId,
@@ -44,6 +82,9 @@ export default function UnitCard({
     selectedMonth,
     todayStr
   );
+  const preBilling =
+    item.preBillingInfo ||
+    getCardPreBillingState(lease, payment, selectedYear, selectedMonth, todayStr);
 
   const isScheduledRentActive =
     lease?.next_rent_agreed &&
@@ -123,7 +164,27 @@ export default function UnitCard({
             </div>
 
             <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
-              {scheduleInfo?.isOverdue && (
+              {preBilling?.isDueOrToday && (
+                <span
+                  className={`px-2 py-0.5 text-[11px] font-bold rounded-md border shrink-0 whitespace-nowrap ${
+                    preBilling.isOverdueIssue
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                  }`}
+                >
+                  {preBilling.isOverdueIssue
+                    ? `${preBilling.issueDay}일 청구 +${preBilling.overdueIssueDays}일 지연`
+                    : `${preBilling.issueDay}일 청구 발행 필요`}
+                </span>
+              )}
+              {preBilling && !preBilling.isDueOrToday && (
+                <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-indigo-50/70 text-indigo-700 border border-indigo-200/70 shrink-0 whitespace-nowrap">
+                  {preBilling.awaitingMonthEndPayment
+                    ? `청구완료 · 입금대기`
+                    : `매월 ${preBilling.issueDay}일 선청구`}
+                </span>
+              )}
+              {scheduleInfo?.isOverdue && !preBilling?.awaitingMonthEndPayment && (
                 <span className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-rose-50 text-rose-700 border border-rose-200 shrink-0 whitespace-nowrap">
                   미납 {scheduleInfo.overdueDays}일 경과
                 </span>
@@ -240,14 +301,18 @@ export default function UnitCard({
               ) : (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100/80 text-amber-800 whitespace-nowrap">
                   <Clock className="w-3.5 h-3.5 shrink-0" />
-                  <span>미납</span>
+                  <span>{preBilling?.awaitingMonthEndPayment ? '입금대기' : '미납'}</span>
                 </span>
               )}
               <div className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
                 {taxStatus === 'issued'
-                  ? '계산서 발행완료'
+                  ? preBilling?.isBilled
+                    ? '청구 발행완료'
+                    : '계산서 발행완료'
                   : taxStatus === 'prepaid_skip'
                   ? '선입금 처리'
+                  : preBilling
+                  ? `${preBilling.issueDay}일 청구 예정`
                   : '계산서 미발행'}
               </div>
             </div>
@@ -260,7 +325,7 @@ export default function UnitCard({
 
         {tenant?.contact_note && (
           <div className="text-[11px] text-amber-700 line-clamp-1">
-            • {tenant.contact_note}
+            - {tenant.contact_note}
           </div>
         )}
         {item.memo && (
@@ -291,11 +356,19 @@ export default function UnitCard({
             className={`min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl text-xs font-bold border transition whitespace-nowrap cursor-pointer ${
               taxStatus === 'issued'
                 ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                : preBilling?.isDueOrToday
+                ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'
                 : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
             }`}
           >
             <FileText className="w-3.5 h-3.5 shrink-0" />
-            <span>{taxStatus === 'issued' ? '계산서 확인' : '세금계산서'}</span>
+            <span>
+              {taxStatus === 'issued'
+                ? '계산서 확인'
+                : preBilling
+                ? '선청구 발행'
+                : '세금계산서'}
+            </span>
           </button>
         </div>
       )}

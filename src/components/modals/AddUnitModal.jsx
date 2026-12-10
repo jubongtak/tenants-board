@@ -15,6 +15,8 @@ export default function AddUnitModal({
 }) {
   if (!showAddUnitModal) return null;
 
+  const isPreBilling = newUnitForm.invoice_timing === 'pre_billing';
+
   return (
     <div
       translate="no"
@@ -161,6 +163,64 @@ export default function AddUnitModal({
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div className="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-bold text-indigo-950">세금계산서 발행 시점</span>
+                  <span className="text-[11px] text-indigo-700">
+                    {isPreBilling ? '먼저 청구 발행 후 월말 입금' : '입금 확인 후 발행'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { value: 'after_payment', label: '입금 후 발행 (일반)' },
+                    { value: 'pre_billing', label: '선청구 발행 (먼저 청구)' },
+                  ].map((opt) => (
+                    <button
+                      type="button"
+                      key={opt.value}
+                      onClick={() =>
+                        setNewUnitForm({
+                          ...newUnitForm,
+                          invoice_timing: opt.value,
+                          invoice_issue_day:
+                            opt.value === 'pre_billing'
+                              ? newUnitForm.invoice_issue_day || '10'
+                              : newUnitForm.invoice_issue_day,
+                        })
+                      }
+                      className={`py-2 rounded-xl font-semibold border transition cursor-pointer ${
+                        (newUnitForm.invoice_timing || 'after_payment') === opt.value
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-white text-slate-600 border-slate-200'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {isPreBilling && (
+                  <div>
+                    <label className="block text-indigo-900 font-semibold mb-1">
+                      매월 청구 세금계산서 발행일
+                    </label>
+                    <select
+                      value={newUnitForm.invoice_issue_day || '10'}
+                      onChange={(e) =>
+                        setNewUnitForm({ ...newUnitForm, invoice_issue_day: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border border-indigo-200 rounded-xl bg-white"
+                    >
+                      {DAY_OPTIONS.map((d) => (
+                        <option key={d} value={d}>
+                          매월 {d}일 청구 발행
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">

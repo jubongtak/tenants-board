@@ -84,6 +84,8 @@ export default function UnitDetailModal({
     }
   }
 
+  const isPreBilling = editForm.invoice_timing === 'pre_billing';
+
   return (
     <div
       translate="no"
@@ -217,6 +219,66 @@ export default function UnitDetailModal({
               </div>
             </div>
 
+            <div className="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-indigo-950">세금계산서 발행 시점</span>
+                <span className="text-[11px] text-indigo-700">
+                  {isPreBilling ? '먼저 청구 발행 후 월말 입금' : '입금 확인 후 발행'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { value: 'after_payment', label: '입금 후 발행 (일반)' },
+                  { value: 'pre_billing', label: '선청구 발행 (먼저 청구)' },
+                ].map((opt) => (
+                  <button
+                    type="button"
+                    key={opt.value}
+                    disabled={!canEditData}
+                    onClick={() =>
+                      setEditForm({
+                        ...editForm,
+                        invoice_timing: opt.value,
+                        invoice_issue_day:
+                          opt.value === 'pre_billing'
+                            ? editForm.invoice_issue_day || '10'
+                            : editForm.invoice_issue_day,
+                      })
+                    }
+                    className={`py-2 rounded-xl font-semibold border transition cursor-pointer disabled:opacity-60 ${
+                      editForm.invoice_timing === opt.value
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+
+              {isPreBilling && (
+                <div>
+                  <label className="block text-indigo-900 font-semibold mb-1">
+                    매월 청구 세금계산서 발행일
+                  </label>
+                  <select
+                    value={editForm.invoice_issue_day || '10'}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, invoice_issue_day: e.target.value })
+                    }
+                    disabled={!canEditData}
+                    className="w-full px-3 py-2 border border-indigo-200 rounded-xl bg-white disabled:bg-slate-100"
+                  >
+                    {DAY_OPTIONS.map((d) => (
+                      <option key={d} value={d}>
+                        매월 {d}일 청구 발행
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-slate-500 mb-1">계약 시작일</label>
@@ -327,7 +389,7 @@ export default function UnitDetailModal({
                 value={editForm.contact_note}
                 onChange={(e) => setEditForm({ ...editForm, contact_note: e.target.value })}
                 disabled={!canEditData}
-                placeholder="예: 세금계산서 발행 전 문자 요청"
+                placeholder="예: 매월 10일 청구 발행 후 월말 입금"
                 className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
               />
             </div>
