@@ -15,6 +15,7 @@ export default function AddUnitModal({
 }) {
   if (!showAddUnitModal) return null;
 
+  const isLeased = newUnitForm.unit_status === 'leased';
   const isPreBilling = newUnitForm.invoice_timing === 'pre_billing';
 
   return (
@@ -24,31 +25,39 @@ export default function AddUnitModal({
     >
       <form
         onSubmit={onSubmit}
-        className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto"
+        className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto shadow-xl"
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-start justify-between gap-2">
           <div>
             <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
-            <h2 className="text-lg font-bold text-slate-900">신규 호실 · 계약 추가</h2>
+            <h2 className="text-lg font-bold text-slate-900">
+              {isLeased ? '신규 호실 · 계약 추가' : '신규 호실 (공실) 등록'}
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              {isLeased
+                ? '호실과 임대 계약 정보를 함께 등록합니다.'
+                : '호실 번호만 먼저 등록해 두고 나중에 계약을 연결할 수 있습니다.'}
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+            aria-label="닫기"
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <div className="space-y-3 text-xs">
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">건물 선택 *</label>
               <select
                 value={newUnitForm.building_id}
                 onChange={(e) => setNewUnitForm({ ...newUnitForm, building_id: e.target.value })}
                 required
-                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl bg-white"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 {buildings.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -62,11 +71,12 @@ export default function AddUnitModal({
               <label className="block font-semibold text-slate-700 mb-1">호실 번호 *</label>
               <input
                 type="text"
+                autoFocus
                 placeholder="예: 901호"
                 value={newUnitForm.unit_no}
                 onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_no: e.target.value })}
                 required
-                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl"
+                className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </div>
@@ -82,10 +92,10 @@ export default function AddUnitModal({
                   type="button"
                   key={opt.value}
                   onClick={() => setNewUnitForm({ ...newUnitForm, unit_status: opt.value })}
-                  className={`py-2 rounded-xl font-semibold border transition ${
+                  className={`min-h-[40px] py-2 rounded-xl font-semibold border transition cursor-pointer ${
                     newUnitForm.unit_status === opt.value
                       ? 'bg-slate-900 text-white border-slate-900'
-                      : 'bg-white text-slate-600 border-slate-200'
+                      : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   {opt.label}
@@ -94,9 +104,9 @@ export default function AddUnitModal({
             </div>
           </div>
 
-          {newUnitForm.unit_status === 'leased' && (
+          {isLeased && (
             <>
-              <div className="grid grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-100">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
                     임차인 상호명 *
@@ -108,8 +118,8 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, company_name: e.target.value })
                     }
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    required={isLeased}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
                 <div>
@@ -123,13 +133,13 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, tenant_name: e.target.value })
                     }
-                    required
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    required={isLeased}
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
                     임차인 휴대폰 연락처
@@ -141,7 +151,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, tenant_phone: e.target.value })
                     }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
                 <div>
@@ -153,7 +163,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, payment_day: e.target.value })
                     }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">미지정</option>
                     {DAY_OPTIONS.map((d) => (
@@ -162,6 +172,69 @@ export default function AddUnitModal({
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-slate-600 mb-1">보증금 (원)</label>
+                  <input
+                    type="number"
+                    placeholder="예: 3000000"
+                    value={newUnitForm.deposit}
+                    onChange={(e) => setNewUnitForm({ ...newUnitForm, deposit: e.target.value })}
+                    className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    월 임대료 (원) *
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="예: 350000"
+                    value={newUnitForm.monthly_rent}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, monthly_rent: e.target.value })
+                    }
+                    required={isLeased}
+                    className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 mb-1">월 관리비 (원)</label>
+                  <input
+                    type="number"
+                    placeholder="예: 50000"
+                    value={newUnitForm.maintenance_fee}
+                    onChange={(e) =>
+                      setNewUnitForm({ ...newUnitForm, maintenance_fee: e.target.value })
+                    }
+                    className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">부가세(VAT) 기준</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { value: 'separate', label: 'VAT 별도 (+10%)' },
+                    { value: 'inclusive', label: 'VAT 포함 (역산)' },
+                  ].map((vm) => (
+                    <button
+                      type="button"
+                      key={vm.value}
+                      onClick={() => setNewUnitForm({ ...newUnitForm, vat_mode: vm.value })}
+                      className={`min-h-[38px] py-2 rounded-xl font-semibold border transition cursor-pointer ${
+                        newUnitForm.vat_mode === vm.value
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      {vm.label}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -190,10 +263,10 @@ export default function AddUnitModal({
                               : newUnitForm.invoice_issue_day,
                         })
                       }
-                      className={`py-2 rounded-xl font-semibold border transition cursor-pointer ${
+                      className={`min-h-[38px] py-2 rounded-xl font-semibold border transition cursor-pointer ${
                         (newUnitForm.invoice_timing || 'after_payment') === opt.value
                           ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-white text-slate-600 border-slate-200'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
                       {opt.label}
@@ -211,7 +284,7 @@ export default function AddUnitModal({
                       onChange={(e) =>
                         setNewUnitForm({ ...newUnitForm, invoice_issue_day: e.target.value })
                       }
-                      className="w-full px-3 py-2 border border-indigo-200 rounded-xl bg-white"
+                      className="w-full px-3 py-2 text-sm border border-indigo-200 rounded-xl bg-white"
                     >
                       {DAY_OPTIONS.map((d) => (
                         <option key={d} value={d}>
@@ -223,7 +296,7 @@ export default function AddUnitModal({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-slate-600 mb-1">사업자등록번호</label>
                   <input
@@ -233,7 +306,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, business_reg_no: e.target.value })
                     }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
                   />
                 </div>
                 <div>
@@ -247,75 +320,12 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, tax_email: e.target.value })
                     }
-                    className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-slate-600 mb-1">보증금 (원)</label>
-                  <input
-                    type="number"
-                    placeholder="예: 3000000"
-                    value={newUnitForm.deposit}
-                    onChange={(e) => setNewUnitForm({ ...newUnitForm, deposit: e.target.value })}
-                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    월 임대료 (원) *
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="예: 350000"
-                    value={newUnitForm.monthly_rent}
-                    onChange={(e) =>
-                      setNewUnitForm({ ...newUnitForm, monthly_rent: e.target.value })
-                    }
-                    required
-                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-600 mb-1">월 관리비 (원)</label>
-                  <input
-                    type="number"
-                    placeholder="예: 50000"
-                    value={newUnitForm.maintenance_fee}
-                    onChange={(e) =>
-                      setNewUnitForm({ ...newUnitForm, maintenance_fee: e.target.value })
-                    }
-                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">부가세(VAT) 기준</label>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {[
-                    { value: 'separate', label: 'VAT 별도 (+10%)' },
-                    { value: 'inclusive', label: 'VAT 포함 (역산)' },
-                  ].map((vm) => (
-                    <button
-                      type="button"
-                      key={vm.value}
-                      onClick={() => setNewUnitForm({ ...newUnitForm, vat_mode: vm.value })}
-                      className={`py-2 rounded-xl font-semibold border transition ${
-                        newUnitForm.vat_mode === vm.value
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-white text-slate-600 border-slate-200'
-                      }`}
-                    >
-                      {vm.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="block text-slate-600 mb-1">계약 시작일</label>
                   <input
@@ -332,7 +342,7 @@ export default function AddUnitModal({
                         end_date: suggestedEnd,
                       });
                     }}
-                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                    className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl"
                   />
                 </div>
                 <div>
@@ -341,7 +351,7 @@ export default function AddUnitModal({
                     type="date"
                     value={newUnitForm.end_date}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, end_date: e.target.value })}
-                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                    className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl"
                   />
                 </div>
                 <div>
@@ -352,7 +362,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, move_in_date: e.target.value })
                     }
-                    className="w-full px-2.5 py-2 border border-slate-300 rounded-xl"
+                    className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl"
                   />
                 </div>
               </div>
@@ -384,7 +394,7 @@ export default function AddUnitModal({
               placeholder="예: 출입카드 2장 지급, 보증금 300만"
               value={newUnitForm.unit_memo}
               onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_memo: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl"
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
             />
           </div>
         </div>
@@ -392,9 +402,13 @@ export default function AddUnitModal({
         <button
           type="submit"
           disabled={savingNewUnit}
-          className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+          className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition cursor-pointer"
         >
-          {savingNewUnit ? '저장 중...' : '호실·계약 등록하기'}
+          {savingNewUnit
+            ? '저장 중...'
+            : isLeased
+            ? '호실·계약 등록하기'
+            : '공실로 등록하기'}
         </button>
       </form>
     </div>

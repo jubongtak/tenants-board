@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useState, useMemo, useCallback } from 'react';
-import { Eye, Plus, FileClock, AlertTriangle } from 'lucide-react';
+import { Eye, FileClock, AlertTriangle } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import {
   formatYearMonth,
@@ -19,6 +19,7 @@ import HeaderBar from './components/HeaderBar';
 import BuildingToolbar from './components/BuildingToolbar';
 import SummarySection from './components/SummarySection';
 import FilterBar from './components/FilterBar';
+import EmptyDashboardState from './components/EmptyDashboardState';
 import UnitCard from './components/UnitCard';
 import SmsModal from './components/modals/SmsModal';
 import MyPageModal from './components/modals/MyPageModal';
@@ -611,6 +612,8 @@ export default function App() {
   async function handleCreateBuilding(e) {
     e.preventDefault();
     if (!newBuildingName.trim() || !session?.user?.id) return;
+
+    const wasFirstBuilding = buildings.length === 0;
     setSavingBuilding(true);
 
     const { data, error } = await supabase
@@ -630,6 +633,15 @@ export default function App() {
       setShowBuildingModal(false);
       await fetchDashboardData();
       setSelectedBuildingId(data.id);
+
+      // 신규 가입자의 첫 건물 등록 직후라면 첫 호실·계약 추가 모달로 자연스럽게 연결
+      if (wasFirstBuilding) {
+        setNewUnitForm({
+          ...INITIAL_NEW_UNIT_FORM(todayStr),
+          building_id: data.id,
+        });
+        setShowAddUnitModal(true);
+      }
     } else if (error) {
       alert(`건물 등록 오류: ${error.message}`);
     }
@@ -1819,6 +1831,10 @@ export default function App() {
     );
   }
 
+  const showNoBuildingState = !loading && buildings.length === 0;
+  const showNoUnitInBuildingState =
+    !loading && buildings.length > 0 && buildingScopedUnits.length === 0;
+
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 pb-16">
       <HeaderBar
@@ -1883,7 +1899,7 @@ export default function App() {
                 onClick={() =>
                   setFilter((prev) => (prev === 'pre_billing_due' ? 'all' : 'pre_billing_due'))
                 }
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition"
+                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
               >
                 {filter === 'pre_billing_due' ? '전체 보기' : '대상만 보기'}
               </button>
@@ -1891,7 +1907,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openTaxModal(preBillingDueItems[0])}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition"
+                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer"
                 >
                   바로 청구 발행
                 </button>
@@ -1919,74 +1935,91 @@ export default function App() {
           onOpenMembersModal={openMembersModal}
         />
 
-        <SummarySection
-          summary={summary}
-          currentMonthLabel={currentMonthLabel}
-          shortMonthLabel={shortMonthLabel}
-        />
-
-        <FilterBar
-          buildingScopedUnits={buildingScopedUnits}
-          summary={summary}
-          canEditData={canEditData}
-          currentMonthLabel={currentMonthLabel}
-          shortMonthLabel={shortMonthLabel}
-          bulkProcessing={bulkProcessing}
-          copiedBroadcast={copiedBroadcast}
-          filter={filter}
-          setFilter={setFilter}
-          sortBy={sortBy}
-          setSortBy={setSortBy}
-          onCopyAllNoticeList={handleCopyAllNoticeList}
-          onBulkGenerateSchedule={handleBulkGenerateSchedule}
-          onBulkMarkPaid={handleBulkMarkPaid}
-        />
-
         {loading ? (
           <div className="text-center py-12 text-sm text-slate-400">
             {currentMonthLabel} 데이터 불러오는 중...
           </div>
-        ) : filteredAndSortedUnits.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
-            <div className="text-sm font-semibold text-slate-700">표시할 호실이 없습니다</div>
-            <p className="text-xs text-slate-400">
-              {buildings.length === 0
-                ? '먼저 관리할 건물을 등록하거나 임대인에게 업무 대행 초대를 받아 보세요.'
-                : '새 호실과 임차인 계약을 등록해 관리를 시작하세요.'}
-            </p>
-            {canEditData && (
-              <button
-                type="button"
-                onClick={buildings.length === 0 ? () => setShowBuildingModal(true) : openAddUnitModal}
-                className="min-h-[42px] inline-flex items-center gap-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>{buildings.length === 0 ? '첫 건물 등록하기' : '신규 호실·계약 추가'}</span>
-              </button>
-            )}
-          </div>
+        ) : showNoBuildingState ? (
+          <EmptyDashboardState
+            mode="no_building"
+            activeBuilding={activeBuilding}
+            canEditData={canEditData}
+            onOpenBuildingModal={() => setShowBuildingModal(true)}
+            onOpenAddUnitModal={openAddUnitModal}
+          />
+        ) : showNoUnitInBuildingState ? (
+          <EmptyDashboardState
+            mode="no_unit"
+            activeBuilding={activeBuilding}
+            canEditData={canEditData}
+            onOpenBuildingModal={() => setShowBuildingModal(true)}
+            onOpenAddUnitModal={openAddUnitModal}
+          />
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
-            {filteredAndSortedUnits.map((item) => (
-              <UnitCard
-                key={item.id}
-                item={item}
-                currentUserId={currentUserId}
-                selectedBuildingId={selectedBuildingId}
-                buildingsCount={buildings.length}
-                currentYearMonth={currentYearMonth}
-                selectedYear={selectedYear}
-                selectedMonth={selectedMonth}
-                todayStr={todayStr}
-                shortMonthLabel={shortMonthLabel}
-                canEditData={canEditData}
-                onOpenDetailModal={openDetailModal}
-                onOpenSmsModal={openSmsModal}
-                onOpenPaymentModal={handleOpenPaymentModal}
-                onOpenTaxModal={openTaxModal}
-              />
-            ))}
-          </div>
+          <>
+            <SummarySection
+              summary={summary}
+              currentMonthLabel={currentMonthLabel}
+              shortMonthLabel={shortMonthLabel}
+            />
+
+            <FilterBar
+              buildingScopedUnits={buildingScopedUnits}
+              summary={summary}
+              canEditData={canEditData}
+              currentMonthLabel={currentMonthLabel}
+              shortMonthLabel={shortMonthLabel}
+              bulkProcessing={bulkProcessing}
+              copiedBroadcast={copiedBroadcast}
+              filter={filter}
+              setFilter={setFilter}
+              sortBy={sortBy}
+              setSortBy={setSortBy}
+              onCopyAllNoticeList={handleCopyAllNoticeList}
+              onBulkGenerateSchedule={handleBulkGenerateSchedule}
+              onBulkMarkPaid={handleBulkMarkPaid}
+            />
+
+            {filteredAndSortedUnits.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
+                <div className="text-sm font-semibold text-slate-700">
+                  선택한 조건에 맞는 호실이 없습니다
+                </div>
+                <p className="text-xs text-slate-400">
+                  다른 필터를 선택하거나 전체 보기로 전환해 보세요.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setFilter('all')}
+                  className="min-h-[40px] inline-flex items-center gap-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition cursor-pointer"
+                >
+                  <span>전체 호실 보기</span>
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
+                {filteredAndSortedUnits.map((item) => (
+                  <UnitCard
+                    key={item.id}
+                    item={item}
+                    currentUserId={currentUserId}
+                    selectedBuildingId={selectedBuildingId}
+                    buildingsCount={buildings.length}
+                    currentYearMonth={currentYearMonth}
+                    selectedYear={selectedYear}
+                    selectedMonth={selectedMonth}
+                    todayStr={todayStr}
+                    shortMonthLabel={shortMonthLabel}
+                    canEditData={canEditData}
+                    onOpenDetailModal={openDetailModal}
+                    onOpenSmsModal={openSmsModal}
+                    onOpenPaymentModal={handleOpenPaymentModal}
+                    onOpenTaxModal={openTaxModal}
+                  />
+                ))}
+              </div>
+            )}
+          </>
         )}
       </main>
 
@@ -2013,7 +2046,7 @@ export default function App() {
         newPassword={newPassword}
         setNewPassword={setNewPassword}
         newPasswordConfirm={newPasswordConfirm}
-        setNewPasswordConfirm={newPasswordConfirm}
+        setNewPasswordConfirm={setNewPasswordConfirm}
         savingPassword={savingPassword}
         passwordMessage={passwordMessage}
         deletingAccount={deletingAccount}
@@ -2048,6 +2081,7 @@ export default function App() {
         newBuildingAddress={newBuildingAddress}
         setNewBuildingAddress={setNewBuildingAddress}
         savingBuilding={savingBuilding}
+        isFirstBuilding={buildings.length === 0}
         onClose={() => setShowBuildingModal(false)}
         onSubmit={handleCreateBuilding}
       />
