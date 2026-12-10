@@ -1257,7 +1257,6 @@ export default function App() {
         ? Number(paidAmountInput)
         : Number(paymentModalItem.currentPayment.total_amount || 0);
 
-    // 이미 '청구'로 선발행된 건은 입금 확인 시 세금계산서 모달을 자동 팝업하지 않아 이중 발행을 방지
     const alreadyBilled = paymentModalItem.currentPayment.tax_invoice_status === 'issued';
     const shouldOpenTax =
       !alreadyBilled && paymentModalItem.currentPayment.tax_invoice_status === 'unissued';
@@ -1432,76 +1431,99 @@ export default function App() {
 
   async function handleSaveUnitDetail(e) {
     e.preventDefault();
-    if (!detailUnit || !canEditData) return;
+    if (!detailUnit || !canEditData) return false;
     setSavingDetail(true);
 
-    await supabase
-      .from('units')
-      .update({ memo: editForm.unit_memo.trim() || null })
-      .eq('id', detailUnit.id);
-
-    if (detailUnit.tenant?.id) {
-      await supabase
-        .from('tenants')
-        .update({
-          company_name: editForm.company_name.trim(),
-          tenant_name: editForm.tenant_name.trim(),
-          business_reg_no: editForm.business_reg_no.trim() || null,
-          tax_email: editForm.tax_email.trim() || null,
-          contact_note: editForm.contact_note.trim() || null,
-        })
-        .eq('id', detailUnit.tenant.id);
-    }
-
-    if (detailUnit.activeLease?.id) {
-      const newRent = Number(editForm.monthly_rent || 0);
-      const newMaint = Number(editForm.maintenance_fee || 0);
-      const newVatMode = editForm.vat_mode || 'separate';
-      const newInvoiceTiming =
-        editForm.invoice_timing === 'pre_billing' ? 'pre_billing' : 'after_payment';
-      const newInvoiceIssueDay =
-        newInvoiceTiming === 'pre_billing' && editForm.invoice_issue_day
-          ? Math.min(Math.max(Number(editForm.invoice_issue_day), 1), 31)
-          : null;
-
-      await supabase
-        .from('leases')
-        .update({
-          payment_day: editForm.payment_day ? Number(editForm.payment_day) : null,
-          deposit: Number(editForm.deposit || 0),
-          tenant_phone: editForm.tenant_phone.trim() || null,
-          monthly_rent: newRent,
-          maintenance_fee: newMaint,
-          vat_mode: newVatMode,
-          invoice_timing: newInvoiceTiming,
-          invoice_issue_day: newInvoiceIssueDay,
-          contract_date: editForm.contract_date || detailUnit.activeLease.contract_date,
-          end_date: editForm.end_date || null,
-          special_terms: editForm.special_terms.trim() || null,
-        })
-        .eq('id', detailUnit.activeLease.id);
-
-      if (detailUnit.currentPayment && !detailUnit.currentPayment.is_paid) {
-        const billed = calcBillingAmounts({
-          rent: newRent,
-          maintenanceFee: newMaint,
-          vatMode: newVatMode,
-        });
-        await supabase
-          .from('rent_invoices_payments')
-          .update({
-            supply_amount: billed.supplyAmount,
-            vat_amount: billed.vatAmount,
-            maintenance_fee: newMaint,
-            total_amount: billed.totalAmount,
-          })
-          .eq('id', detailUnit.currentPayment.id);
+    try {
+      const { error: unitErr } = await supabase
+        .from('units')
+        .update({ memo: editForm.unit_memo.trim() || null })
+        .eq('id', detailUnit.id);
+      if (unitErr) {
+        alert(`호실 메모 저장 실패: ${unitErr.message}`);
+        return false;
       }
-    }
 
-    setSavingDetail(false);
-    await fetchDashboardData();
-    setDetailUnit(null);
+      if (detailUnit.tenant?.id) {
+        const { error: tenantErr } = await supabase
+          .from('tenants')
+          .update({
+            company_name: editForm.company_name.trim(),
+            tenant_name: editForm.tenant_name.trim(),
+            business_reg_no: editForm.business_reg_no.trim() || null,
+            tax_email: editForm.tax_email.trim() || null,
+            contact_note: editForm.contact_note.trim() || null,
+          })
+          .eq('id', detailUnit.tenant.id);
+        if (tenantErr) {
+          alert(`임차인 정보 저장 실패: ${tenantErr.message}`);
+          return false;
+        }
+      }
+
+      if (detailUnit.activeLease?.id) {
+        const newRent = Number(editForm.monthly_rent || 0);
+        const newMaint = Number(editForm.maintenance_fee || 0);
+        const newVatMode = editForm.vat_mode || 'separate';
+        const newInvoiceTiming =
+          editForm.invoice_timing === 'pre_billing' ? 'pre_billing' : 'after_payment';
+        const newInvoiceIssueDay =
+          newInvoiceTiming === 'pre_billing' && editForm.invoice_issue_day
+            ? Math.min(Math.max(Number(editForm.invoice_issue_day), 1), 31)
+            : null;
+
+        const { error: leaseErr } = await supabase
+          .from('leases')
+          .update({
+            payment_day: editForm.payment_day ? Number(editForm.payment_day) : null,
+            deposit: Number(editForm.deposit || 0),
+            tenant_phone: editForm.tenant_phone.trim() || null,
+            monthly_rent: newRent,
+            maintenance_fee: newMaint,
+            vat_mode: newVatMode,
+            invoice_timing: newInvoiceTiming,
+            invoice_issue_day: newInvoiceIssueDay,
+            contract_date: editForm.contract_date || detailUnit.activeLease.contract_date,
+            end_date: editForm.end_date || null,
+            special_terms: editForm.special_terms.trim() || null,
+          })
+          .eq('id', detailUnit.activeLease.id);
+        if (leaseErr) {
+          alert(`계약 정보 저장 실패: ${leaseErr.message}`);
+          return false;
+        }
+
+        if (detailUnit.currentPayment && !detailUnit.currentPayment.is_paid) {
+          const billed = calcBillingAmounts({
+            rent: newRent,
+            maintenanceFee: newMaint,
+            vatMode: newVatMode,
+          });
+          const { error: payErr } = await supabase
+            .from('rent_invoices_payments')
+            .update({
+              supply_amount: billed.supplyAmount,
+              vat_amount: billed.vatAmount,
+              maintenance_fee: newMaint,
+              total_amount: billed.totalAmount,
+            })
+            .eq('id', detailUnit.currentPayment.id);
+          if (payErr) {
+            alert(`청구 금액 반영 실패: ${payErr.message}`);
+            return false;
+          }
+        }
+      }
+
+      const refreshedUnits = await fetchDashboardData();
+      const updatedUnit = refreshedUnits.find((u) => u.id === detailUnit.id);
+      if (updatedUnit) {
+        setDetailUnit(updatedUnit);
+      }
+      return true;
+    } finally {
+      setSavingDetail(false);
+    }
   }
 
   async function handleEndLeaseToVacant() {
@@ -1527,52 +1549,63 @@ export default function App() {
 
   async function handleUploadInspection(e) {
     e.preventDefault();
-    if (!detailUnit || photoFiles.length === 0 || !session?.user?.id || !canEditData) return;
+    if (!detailUnit || photoFiles.length === 0 || !session?.user?.id || !canEditData) return false;
     setUploadingPhoto(true);
 
-    const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
-    const baseTitle =
-      photoTitle.trim() || (photoStage === 'contract' ? '임대차 계약서·특약' : '현장 점검 사진');
-    const rowsToInsert = [];
+    try {
+      const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
+      const baseTitle =
+        photoTitle.trim() || (photoStage === 'contract' ? '임대차 계약서·특약' : '현장 점검 사진');
+      const rowsToInsert = [];
+      let hadUploadError = false;
 
-    for (let i = 0; i < photoFiles.length; i += 1) {
-      const file = photoFiles[i];
-      const ext = file.name.split('.').pop() || 'jpg';
-      const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}_${i}.${ext}`;
-      const { error: uploadError } = await supabase.storage
-        .from('unit-inspections')
-        .upload(filePath, file);
+      for (let i = 0; i < photoFiles.length; i += 1) {
+        const file = photoFiles[i];
+        const ext = file.name.split('.').pop() || 'jpg';
+        const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}_${i}.${ext}`;
+        const { error: uploadError } = await supabase.storage
+          .from('unit-inspections')
+          .upload(filePath, file);
 
-      if (uploadError) {
-        alert(`사진 업로드 실패 (${file.name}): ${uploadError.message}`);
-        continue;
+        if (uploadError) {
+          hadUploadError = true;
+          alert(`사진 업로드 실패 (${file.name}): ${uploadError.message}`);
+          continue;
+        }
+
+        const { data: publicData } = supabase.storage
+          .from('unit-inspections')
+          .getPublicUrl(filePath);
+
+        rowsToInsert.push({
+          user_id: ownerUserId,
+          unit_id: detailUnit.id,
+          lease_id: detailUnit.activeLease?.id || null,
+          stage: photoStage,
+          title: photoFiles.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle,
+          memo: photoMemo.trim() || null,
+          photo_url: publicData.publicUrl,
+        });
       }
 
-      const { data: publicData } = supabase.storage
-        .from('unit-inspections')
-        .getPublicUrl(filePath);
+      if (rowsToInsert.length === 0) {
+        return false;
+      }
 
-      rowsToInsert.push({
-        user_id: ownerUserId,
-        unit_id: detailUnit.id,
-        lease_id: detailUnit.activeLease?.id || null,
-        stage: photoStage,
-        title: photoFiles.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle,
-        memo: photoMemo.trim() || null,
-        photo_url: publicData.publicUrl,
-      });
-    }
-
-    if (rowsToInsert.length > 0) {
       const { error: insertError } = await supabase.from('unit_inspections').insert(rowsToInsert);
-      if (insertError) alert(`DB 저장 실패: ${insertError.message}`);
-    }
+      if (insertError) {
+        alert(`DB 저장 실패: ${insertError.message}`);
+        return false;
+      }
 
-    setPhotoTitle('');
-    setPhotoMemo('');
-    setPhotoFiles([]);
-    setUploadingPhoto(false);
-    await fetchInspections(detailUnit.id);
+      setPhotoTitle('');
+      setPhotoMemo('');
+      setPhotoFiles([]);
+      await fetchInspections(detailUnit.id);
+      return !hadUploadError;
+    } finally {
+      setUploadingPhoto(false);
+    }
   }
 
   function startEditInspection(insp) {
@@ -1587,58 +1620,68 @@ export default function App() {
 
   async function handleUpdateInspection(e) {
     e.preventDefault();
-    if (!detailUnit || !editingInspection || !session?.user?.id || !canEditData) return;
+    if (!detailUnit || !editingInspection || !session?.user?.id || !canEditData) return false;
     setSavingInspectionEdit(true);
 
-    let nextPhotoUrl = editingInspection.photo_url;
-    if (editInspForm.newFile) {
-      const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
-      const ext = editInspForm.newFile.name.split('.').pop() || 'jpg';
-      const filePath = `${ownerUserId}/${detailUnit.id}/${editInspForm.stage}_${Date.now()}_edit.${ext}`;
-      const { error: uploadError } = await supabase.storage
-        .from('unit-inspections')
-        .upload(filePath, editInspForm.newFile);
+    try {
+      let nextPhotoUrl = editingInspection.photo_url;
+      if (editInspForm.newFile) {
+        const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
+        const ext = editInspForm.newFile.name.split('.').pop() || 'jpg';
+        const filePath = `${ownerUserId}/${detailUnit.id}/${editInspForm.stage}_${Date.now()}_edit.${ext}`;
+        const { error: uploadError } = await supabase.storage
+          .from('unit-inspections')
+          .upload(filePath, editInspForm.newFile);
 
-      if (uploadError) {
-        alert(`사진 교체 실패: ${uploadError.message}`);
-        setSavingInspectionEdit(false);
-        return;
+        if (uploadError) {
+          alert(`사진 교체 실패: ${uploadError.message}`);
+          return false;
+        }
+        const { data: publicData } = supabase.storage
+          .from('unit-inspections')
+          .getPublicUrl(filePath);
+        nextPhotoUrl = publicData.publicUrl;
       }
-      const { data: publicData } = supabase.storage
-        .from('unit-inspections')
-        .getPublicUrl(filePath);
-      nextPhotoUrl = publicData.publicUrl;
-    }
 
-    const { error: updateError } = await supabase
-      .from('unit_inspections')
-      .update({
-        stage: editInspForm.stage,
-        title: editInspForm.title.trim() || '현장 점검 사진',
-        memo: editInspForm.memo.trim() || null,
-        photo_url: nextPhotoUrl,
-      })
-      .eq('id', editingInspection.id);
+      const { error: updateError } = await supabase
+        .from('unit_inspections')
+        .update({
+          stage: editInspForm.stage,
+          title: editInspForm.title.trim() || '현장 점검 사진',
+          memo: editInspForm.memo.trim() || null,
+          photo_url: nextPhotoUrl,
+        })
+        .eq('id', editingInspection.id);
 
-    setSavingInspectionEdit(false);
-    if (updateError) {
-      alert(`수정 저장 실패: ${updateError.message}`);
-      return;
+      if (updateError) {
+        alert(`수정 저장 실패: ${updateError.message}`);
+        return false;
+      }
+      setEditingInspection(null);
+      await fetchInspections(detailUnit.id);
+      return true;
+    } finally {
+      setSavingInspectionEdit(false);
     }
-    setEditingInspection(null);
-    await fetchInspections(detailUnit.id);
   }
 
   async function handleDeleteInspection(inspId) {
-    if (!detailUnit || !canEditData) return;
-    await supabase.from('unit_inspections').delete().eq('id', inspId);
+    if (!detailUnit || !canEditData) return false;
+    const { error } = await supabase.from('unit_inspections').delete().eq('id', inspId);
+    if (error) {
+      alert(`사진 삭제 실패: ${error.message}`);
+      return false;
+    }
     if (editingInspection?.id === inspId) setEditingInspection(null);
     await fetchInspections(detailUnit.id);
+    return true;
   }
 
   async function handleAddBrokerListing(e) {
     e.preventDefault();
-    if (!detailUnit || !brokerForm.broker_name.trim() || !session?.user?.id || !canEditData) return;
+    if (!detailUnit || !brokerForm.broker_name.trim() || !session?.user?.id || !canEditData) {
+      return false;
+    }
     const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
 
     const { error } = await supabase.from('broker_listings').insert({
@@ -1665,11 +1708,12 @@ export default function App() {
 
     if (error) {
       alert(`중개 매물 등록 실패: ${error.message}`);
-      return;
+      return false;
     }
 
     setBrokerForm(INITIAL_BROKER_FORM);
     await fetchBrokerListings(detailUnit.id);
+    return true;
   }
 
   async function handleUpdateBrokerListing(listingId, payload) {
@@ -1708,8 +1752,7 @@ export default function App() {
   }
 
   async function handleDeleteBrokerListing(listingId) {
-    if (!detailUnit || !canEditData) return;
-    if (!window.confirm('이 중개 매물 기록을 삭제하시겠습니까?')) return;
+    if (!detailUnit || !canEditData) return false;
 
     const { error } = await supabase
       .from('broker_listings')
@@ -1718,10 +1761,11 @@ export default function App() {
 
     if (error) {
       alert(`중개 매물 삭제 실패: ${error.message}`);
-      return;
+      return false;
     }
 
     await fetchBrokerListings(detailUnit.id);
+    return true;
   }
 
   async function handleToggleListingStatus(listing) {

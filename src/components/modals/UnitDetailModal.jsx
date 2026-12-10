@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  CheckCircle2,
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import { getInspectionStageLabel } from '../../utils/leaseHelpers';
@@ -79,9 +80,17 @@ export default function UnitDetailModal({
   const [zoomLevel, setZoomLevel] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [dragStart, setDragStart] = useState(null);
+
   const [editingListingId, setEditingListingId] = useState(null);
   const [editBrokerForm, setEditBrokerForm] = useState(null);
   const [savingBrokerEdit, setSavingBrokerEdit] = useState(false);
+  const [addingBroker, setAddingBroker] = useState(false);
+
+  const [infoFeedback, setInfoFeedback] = useState('');
+  const [photoFeedback, setPhotoFeedback] = useState('');
+  const [brokerFeedback, setBrokerFeedback] = useState('');
+  const [deletingInspId, setDeletingInspId] = useState(null);
+  const [deletingListingId, setDeletingListingId] = useState(null);
 
   useEffect(() => {
     setPhotoFilterStage('all');
@@ -91,13 +100,40 @@ export default function UnitDetailModal({
     setDragStart(null);
     setEditingListingId(null);
     setEditBrokerForm(null);
+    setInfoFeedback('');
+    setPhotoFeedback('');
+    setBrokerFeedback('');
   }, [detailUnit?.id]);
+
+  useEffect(() => {
+    setInfoFeedback('');
+    setPhotoFeedback('');
+    setBrokerFeedback('');
+  }, [detailTab]);
 
   useEffect(() => {
     setZoomLevel(1);
     setPanOffset({ x: 0, y: 0 });
     setDragStart(null);
   }, [previewInspectionId]);
+
+  useEffect(() => {
+    if (!infoFeedback) return undefined;
+    const timer = setTimeout(() => setInfoFeedback(''), 2500);
+    return () => clearTimeout(timer);
+  }, [infoFeedback]);
+
+  useEffect(() => {
+    if (!photoFeedback) return undefined;
+    const timer = setTimeout(() => setPhotoFeedback(''), 2500);
+    return () => clearTimeout(timer);
+  }, [photoFeedback]);
+
+  useEffect(() => {
+    if (!brokerFeedback) return undefined;
+    const timer = setTimeout(() => setBrokerFeedback(''), 2500);
+    return () => clearTimeout(timer);
+  }, [brokerFeedback]);
 
   const filteredInspections = useMemo(() => {
     if (photoFilterStage === 'all') return inspections || [];
@@ -185,7 +221,71 @@ export default function UnitDetailModal({
     setDragStart(null);
   }
 
+  async function handleSaveInfoSubmit(e) {
+    e.preventDefault();
+    if (savingDetail || !canEditData) return;
+    setInfoFeedback('');
+    const result = await onSaveDetail?.(e);
+    if (result !== false) {
+      setInfoFeedback('저장되었습니다.');
+    }
+  }
+
+  async function handleUploadInspectionSubmit(e) {
+    e.preventDefault();
+    if (uploadingPhoto || !photoFiles?.length || !canEditData) return;
+    setPhotoFeedback('');
+    const result = await onUploadInspection?.(e);
+    if (result !== false) {
+      setPhotoFeedback('저장되었습니다.');
+    }
+  }
+
+  async function handleUpdateInspectionSubmit(e) {
+    e.preventDefault();
+    if (savingInspectionEdit || !editingInspection || !canEditData) return;
+    setPhotoFeedback('');
+    const result = await onUpdateInspection?.(e);
+    if (result !== false) {
+      setPhotoFeedback('수정되었습니다.');
+    }
+  }
+
+  async function handleConfirmAndDeleteInspection(insp) {
+    if (!insp || !canEditData || deletingInspId === insp.id) return;
+    const label = insp.title ? `"${insp.title}" 사진` : '이 현장 사진';
+    const confirmed = window.confirm(
+      `${label}을 삭제하시겠습니까?\n삭제된 사진 기록은 되돌릴 수 없습니다.`
+    );
+    if (!confirmed) return;
+
+    setDeletingInspId(insp.id);
+    setPhotoFeedback('');
+    const result = await onDeleteInspection?.(insp.id);
+    setDeletingInspId(null);
+
+    if (result !== false) {
+      if (previewInspectionId === insp.id) {
+        setPreviewInspectionId(null);
+      }
+      setPhotoFeedback('삭제되었습니다.');
+    }
+  }
+
+  async function handleAddListingSubmit(e) {
+    e.preventDefault();
+    if (!brokerForm?.broker_name?.trim() || addingBroker || !canEditData) return;
+    setAddingBroker(true);
+    setBrokerFeedback('');
+    const result = await onAddBrokerListing?.(e);
+    setAddingBroker(false);
+    if (result !== false) {
+      setBrokerFeedback('저장되었습니다.');
+    }
+  }
+
   function startEditListing(item) {
+    setBrokerFeedback('');
     setEditingListingId(item.id);
     setEditBrokerForm({
       listing_type: item.listing_type || 'lease',
@@ -200,13 +300,37 @@ export default function UnitDetailModal({
 
   async function handleSaveListingEdit(e, listingId) {
     e.preventDefault();
-    if (!editBrokerForm?.broker_name?.trim()) return;
+    if (!editBrokerForm?.broker_name?.trim() || !canEditData) return;
     setSavingBrokerEdit(true);
+    setBrokerFeedback('');
     const ok = await onUpdateBrokerListing?.(listingId, editBrokerForm);
     setSavingBrokerEdit(false);
-    if (ok) {
+    if (ok !== false) {
       setEditingListingId(null);
       setEditBrokerForm(null);
+      setBrokerFeedback('수정되었습니다.');
+    }
+  }
+
+  async function handleConfirmAndDeleteListing(item) {
+    if (!item || !canEditData || deletingListingId === item.id) return;
+    const label = item.broker_name ? `"${item.broker_name}" 중개 매물` : '이 중개 매물';
+    const confirmed = window.confirm(
+      `${label} 기록을 삭제하시겠습니까?\n삭제된 기록은 되돌릴 수 없습니다.`
+    );
+    if (!confirmed) return;
+
+    setDeletingListingId(item.id);
+    setBrokerFeedback('');
+    const ok = await onDeleteBrokerListing?.(item.id);
+    setDeletingListingId(null);
+
+    if (ok !== false) {
+      if (editingListingId === item.id) {
+        setEditingListingId(null);
+        setEditBrokerForm(null);
+      }
+      setBrokerFeedback('삭제되었습니다.');
     }
   }
 
@@ -291,7 +415,17 @@ export default function UnitDetailModal({
         </div>
 
         {detailTab === 'info' && (
-          <form onSubmit={onSaveDetail} className="space-y-3 text-xs">
+          <form onSubmit={handleSaveInfoSubmit} className="space-y-3 text-xs">
+            {infoFeedback && (
+              <div
+                role="status"
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{infoFeedback}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-slate-500 mb-1">상호명</label>
@@ -574,9 +708,19 @@ export default function UnitDetailModal({
 
         {detailTab === 'photos' && (
           <div className="space-y-4 text-xs">
+            {photoFeedback && (
+              <div
+                role="status"
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{photoFeedback}</span>
+              </div>
+            )}
+
             {canEditData && (
               <form
-                onSubmit={onUploadInspection}
+                onSubmit={handleUploadInspectionSubmit}
                 className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
               >
                 <div className="font-bold text-slate-800">계약서·현장 사진 등록</div>
@@ -641,7 +785,6 @@ export default function UnitDetailModal({
               </form>
             )}
 
-            {/* 단계별 사진첩 필터 탭 */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {PHOTO_STAGE_TABS.map((tab) => {
                 const count =
@@ -690,7 +833,7 @@ export default function UnitDetailModal({
                     >
                       {isEditingThis ? (
                         <form
-                          onSubmit={onUpdateInspection}
+                          onSubmit={handleUpdateInspectionSubmit}
                           className="space-y-2 bg-slate-50 p-2.5 rounded-xl"
                         >
                           <div className="grid grid-cols-2 gap-1.5">
@@ -798,7 +941,10 @@ export default function UnitDetailModal({
                                 <div className="flex items-center gap-0.5 shrink-0">
                                   <button
                                     type="button"
-                                    onClick={() => onStartEditInspection(insp)}
+                                    onClick={() => {
+                                      setPhotoFeedback('');
+                                      onStartEditInspection(insp);
+                                    }}
                                     className="text-slate-400 hover:text-blue-600 p-1 rounded-md transition cursor-pointer"
                                     title="수정"
                                   >
@@ -806,8 +952,9 @@ export default function UnitDetailModal({
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => onDeleteInspection(insp.id)}
-                                    className="text-slate-400 hover:text-red-500 p-1 rounded-md transition cursor-pointer"
+                                    disabled={deletingInspId === insp.id}
+                                    onClick={() => handleConfirmAndDeleteInspection(insp)}
+                                    className="text-slate-400 hover:text-red-500 disabled:opacity-40 p-1 rounded-md transition cursor-pointer"
                                     title="삭제"
                                   >
                                     <Trash2 className="w-3 h-3" />
@@ -841,9 +988,19 @@ export default function UnitDetailModal({
 
         {detailTab === 'brokers' && (
           <div className="space-y-4 text-xs">
+            {brokerFeedback && (
+              <div
+                role="status"
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{brokerFeedback}</span>
+              </div>
+            )}
+
             {canEditData && (
               <form
-                onSubmit={onAddBrokerListing}
+                onSubmit={handleAddListingSubmit}
                 className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
               >
                 <div className="font-bold text-slate-800">중개사 매물 등록 기록 추가</div>
@@ -930,10 +1087,11 @@ export default function UnitDetailModal({
 
                 <button
                   type="submit"
-                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
+                  disabled={addingBroker}
+                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>중개 기록 추가</span>
+                  <span>{addingBroker ? '저장 중...' : '중개 기록 추가'}</span>
                 </button>
               </form>
             )}
@@ -1121,8 +1279,9 @@ export default function UnitDetailModal({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => onDeleteBrokerListing?.(item.id)}
-                                  className="text-slate-400 hover:text-red-500 hover:bg-red-50 p-1 rounded-md transition cursor-pointer"
+                                  disabled={deletingListingId === item.id}
+                                  onClick={() => handleConfirmAndDeleteListing(item)}
+                                  className="text-slate-400 hover:text-red-500 disabled:opacity-40 hover:bg-red-50 p-1 rounded-md transition cursor-pointer"
                                   title="삭제"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -1148,7 +1307,7 @@ export default function UnitDetailModal({
         )}
       </div>
 
-      {/* 사진 확대 보기 라이트박스 (배율 선택 + 마우스 휠 줌 + 드래그 이동) */}
+      {/* 사진 확대 보기 라이트박스 */}
       {previewInspection && (
         <div
           onClick={() => setPreviewInspectionId(null)}
@@ -1193,7 +1352,6 @@ export default function UnitDetailModal({
               </div>
             </div>
 
-            {/* 배율 선택 바 */}
             <div className="flex items-center justify-center gap-1.5 flex-wrap">
               {ZOOM_LEVELS.map((level) => (
                 <button
@@ -1223,7 +1381,6 @@ export default function UnitDetailModal({
               </span>
             </div>
 
-            {/* 확대·휠·드래그 캔버스 */}
             <div
               onWheel={handleWheelZoom}
               onPointerMove={handleImagePointerMove}
