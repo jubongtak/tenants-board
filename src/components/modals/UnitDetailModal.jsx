@@ -13,9 +13,13 @@ import {
   ChevronRight,
   ExternalLink,
   CheckCircle2,
+  RotateCcw,
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
-import { getInspectionStageLabel } from '../../utils/leaseHelpers';
+import {
+  getInspectionStageLabel,
+  formatKoreanAmountPreview,
+} from '../../utils/leaseHelpers';
 
 const PHOTO_STAGE_TABS = [
   { value: 'all', label: '전체' },
@@ -33,6 +37,28 @@ const UPLOAD_STAGE_OPTIONS = [
 ];
 
 const ZOOM_LEVELS = [1, 1.5, 2, 3];
+
+const DEPOSIT_STEPS = [
+  { label: '+1천만', delta: 10000000 },
+  { label: '+100만', delta: 1000000 },
+  { label: '+10만', delta: 100000 },
+  { label: '-100만', delta: -1000000 },
+  { label: '-10만', delta: -100000 },
+];
+
+const RENT_STEPS = [
+  { label: '+100만', delta: 1000000 },
+  { label: '+10만', delta: 100000 },
+  { label: '+1만', delta: 10000 },
+  { label: '-10만', delta: -100000 },
+  { label: '-1만', delta: -10000 },
+];
+
+const MAINT_STEPS = [
+  { label: '+10만', delta: 100000 },
+  { label: '+1만', delta: 10000 },
+  { label: '-1만', delta: -10000 },
+];
 
 export default function UnitDetailModal({
   detailUnit,
@@ -173,6 +199,47 @@ export default function UnitDetailModal({
   }, [previewInspection, previewIndex, previewableInspections]);
 
   if (!detailUnit) return null;
+
+  const isDirectMaint =
+    Boolean(editForm.direct_maintenance_fee) || Number(editForm.maintenance_fee || 0) === 0;
+
+  function adjustEditAmount(field, delta) {
+    if (!canEditData) return;
+    setEditForm((prev) => {
+      const current = Number(prev[field] || 0);
+      const safeCurrent = Number.isNaN(current) ? 0 : current;
+      const nextVal = Math.max(0, safeCurrent + delta);
+      return {
+        ...prev,
+        [field]: nextVal,
+        ...(field === 'maintenance_fee' && nextVal > 0
+          ? { direct_maintenance_fee: false }
+          : {}),
+      };
+    });
+  }
+
+  function resetEditAmount(field) {
+    if (!canEditData) return;
+    setEditForm((prev) => ({
+      ...prev,
+      [field]: 0,
+    }));
+  }
+
+  function handleToggleDirectMaint() {
+    if (!canEditData) return;
+    setEditForm((prev) => {
+      const currentlyDirect =
+        Boolean(prev.direct_maintenance_fee) || Number(prev.maintenance_fee || 0) === 0;
+      const nextDirect = !currentlyDirect;
+      return {
+        ...prev,
+        direct_maintenance_fee: nextDirect,
+        maintenance_fee: nextDirect ? 0 : prev.maintenance_fee,
+      };
+    });
+  }
 
   function handleSelectZoom(nextZoom) {
     const clamped = Math.min(
@@ -573,36 +640,180 @@ export default function UnitDetailModal({
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <label className="block text-slate-500 mb-1">보증금 (원)</label>
-                <input
-                  type="number"
-                  value={editForm.deposit}
-                  onChange={(e) => setEditForm({ ...editForm, deposit: e.target.value })}
-                  disabled={!canEditData}
-                  className="w-full px-2.5 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
-                />
+            {/* 보증금 · 월 임대료 · 월 관리비 (단위 증감 + 한글 환산 + 관리비 직접 납부) */}
+            <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-800">보증금 · 월세 · 관리비</span>
+                <span className="text-[11px] text-slate-500">단위 버튼 또는 직접 입력</span>
               </div>
-              <div>
-                <label className="block text-slate-500 mb-1">월 임대료 (원)</label>
-                <input
-                  type="number"
-                  value={editForm.monthly_rent}
-                  onChange={(e) => setEditForm({ ...editForm, monthly_rent: e.target.value })}
-                  disabled={!canEditData}
-                  className="w-full px-2.5 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
-                />
+
+              {/* 보증금 */}
+              <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-semibold text-slate-700">보증금 (원)</label>
+                  <span className="text-xs font-bold text-blue-700 tabular-nums">
+                    {formatKoreanAmountPreview(editForm.deposit)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min="0"
+                    step="10000"
+                    value={editForm.deposit}
+                    onChange={(e) => setEditForm({ ...editForm, deposit: e.target.value })}
+                    disabled={!canEditData}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                  />
+                  {canEditData && (
+                    <button
+                      type="button"
+                      onClick={() => resetEditAmount('deposit')}
+                      className="px-2 py-2 text-[11px] font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>0원</span>
+                    </button>
+                  )}
+                </div>
+                {canEditData && (
+                  <div className="flex flex-wrap gap-1">
+                    {DEPOSIT_STEPS.map((step) => (
+                      <button
+                        key={step.label}
+                        type="button"
+                        onClick={() => adjustEditAmount('deposit', step.delta)}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                          step.delta > 0
+                            ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {step.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-              <div>
-                <label className="block text-slate-500 mb-1">월 관리비 (원)</label>
-                <input
-                  type="number"
-                  value={editForm.maintenance_fee}
-                  onChange={(e) => setEditForm({ ...editForm, maintenance_fee: e.target.value })}
-                  disabled={!canEditData}
-                  className="w-full px-2.5 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
-                />
+
+              {/* 월 임대료 */}
+              <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-semibold text-slate-700">월 임대료 (원)</label>
+                  <span className="text-xs font-bold text-blue-700 tabular-nums">
+                    {formatKoreanAmountPreview(editForm.monthly_rent)}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="number"
+                    min="0"
+                    step="10000"
+                    value={editForm.monthly_rent}
+                    onChange={(e) => setEditForm({ ...editForm, monthly_rent: e.target.value })}
+                    disabled={!canEditData}
+                    className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                  />
+                  {canEditData && (
+                    <button
+                      type="button"
+                      onClick={() => resetEditAmount('monthly_rent')}
+                      className="px-2 py-2 text-[11px] font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>0원</span>
+                    </button>
+                  )}
+                </div>
+                {canEditData && (
+                  <div className="flex flex-wrap gap-1">
+                    {RENT_STEPS.map((step) => (
+                      <button
+                        key={step.label}
+                        type="button"
+                        onClick={() => adjustEditAmount('monthly_rent', step.delta)}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                          step.delta > 0
+                            ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
+                            : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {step.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* 월 관리비 */}
+              <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="font-semibold text-slate-700">월 관리비 (원)</label>
+                  <span className="text-xs font-bold text-slate-700 tabular-nums">
+                    {isDirectMaint
+                      ? '임차인 직접 납부 (0원)'
+                      : formatKoreanAmountPreview(editForm.maintenance_fee)}
+                  </span>
+                </div>
+
+                {!isDirectMaint && (
+                  <>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min="0"
+                        step="1000"
+                        value={editForm.maintenance_fee}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, maintenance_fee: e.target.value })
+                        }
+                        disabled={!canEditData}
+                        className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                      />
+                      {canEditData && (
+                        <button
+                          type="button"
+                          onClick={() => resetEditAmount('maintenance_fee')}
+                          className="px-2 py-2 text-[11px] font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>0원</span>
+                        </button>
+                      )}
+                    </div>
+                    {canEditData && (
+                      <div className="flex flex-wrap gap-1">
+                        {MAINT_STEPS.map((step) => (
+                          <button
+                            key={step.label}
+                            type="button"
+                            onClick={() => adjustEditAmount('maintenance_fee', step.delta)}
+                            className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                              step.delta > 0
+                                ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
+                                : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
+                            }`}
+                          >
+                            {step.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                <label className="flex items-center gap-2 pt-0.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    disabled={!canEditData}
+                    checked={isDirectMaint}
+                    onChange={handleToggleDirectMaint}
+                    className="rounded text-blue-600"
+                  />
+                  <span className="text-[11px] font-medium text-slate-600">
+                    임차인 직접 납부 (0원) — 관리비 별도 청구·수납 없음
+                  </span>
+                </label>
               </div>
             </div>
 
