@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState, useMemo, useCallback } from 'react';
+﻿import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { Eye, FileClock, AlertTriangle } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import {
@@ -20,6 +20,7 @@ import BuildingToolbar from './components/BuildingToolbar';
 import SummarySection from './components/SummarySection';
 import FilterBar from './components/FilterBar';
 import EmptyDashboardState from './components/EmptyDashboardState';
+import LoadingDashboardSkeleton from './components/LoadingDashboardSkeleton';
 import UnitCard from './components/UnitCard';
 import SmsModal from './components/modals/SmsModal';
 import MyPageModal from './components/modals/MyPageModal';
@@ -48,6 +49,7 @@ const INITIAL_NEW_UNIT_FORM = (todayStr) => ({
   deposit: '',
   monthly_rent: '',
   maintenance_fee: '',
+  direct_maintenance_fee: false,
   vat_mode: 'separate',
   is_prepaid: false,
   invoice_timing: 'after_payment',
@@ -142,6 +144,7 @@ export default function App() {
   const [selectedBuildingId, setSelectedBuildingId] = useState('all');
   const [unitsData, setUnitsData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [filter, setFilter] = useState('all');
   const [sortBy, setSortBy] = useState('unit_no');
   const [bulkProcessing, setBulkProcessing] = useState(false);
@@ -194,6 +197,7 @@ export default function App() {
     deposit: 0,
     monthly_rent: 0,
     maintenance_fee: 0,
+    direct_maintenance_fee: false,
     vat_mode: 'separate',
     invoice_timing: 'after_payment',
     invoice_issue_day: '10',
@@ -220,10 +224,26 @@ export default function App() {
   const [listings, setListings] = useState([]);
   const [brokerForm, setBrokerForm] = useState(INITIAL_BROKER_FORM);
 
+  const fetchSeqRef = useRef(0);
+  const prevUserIdRef = useRef(null);
+
   const currentYearMonth = formatYearMonth(selectedYear, selectedMonth);
   const currentMonthLabel = `${selectedYear}년 ${selectedMonth}월`;
   const shortMonthLabel = `${selectedMonth}월분`;
   const currentUserId = session?.user?.id || null;
+
+  const resetAccountScopedState = useCallback(() => {
+    setBuildings([]);
+    setMemberships([]);
+    setUnitsData([]);
+    setSelectedBuildingId('all');
+    setFilter('all');
+    setDetailUnit(null);
+    setPaymentModalItem(null);
+    setSelectedInvoiceItem(null);
+    setSmsModalItem(null);
+    setHasLoadedOnce(false);
+  }, []);
 
   const activeBuilding = useMemo(() => {
     if (buildings.length === 0) return null;
@@ -281,16 +301,35 @@ export default function App() {
   }, [activeBuilding, currentMonthLabel]);
 
   useEffect(() => {
+    let active = true;
+
     supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
+      if (!active) return;
+      const nextUserId = initialSession?.user?.id || null;
+      if (prevUserIdRef.current && prevUserIdRef.current !== nextUserId) {
+        resetAccountScopedState();
+      }
+      prevUserIdRef.current = nextUserId;
       setSession(initialSession);
     });
+
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      const nextUserId = nextSession?.user?.id || null;
+      if (prevUserIdRef.current !== nextUserId) {
+        resetAccountScopedState();
+        setLoading(true);
+      }
+      prevUserIdRef.current = nextUserId;
       setSession(nextSession);
     });
-    return () => subscription.unsubscribe();
-  }, []);
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [resetAccountScopedState]);
 
   const fetchProfile = useCallback(async (userId) => {
     if (!userId) return;
@@ -308,6 +347,7 @@ export default function App() {
 
   const fetchDashboardData = useCallback(async () => {
     if (!session?.user?.id) return [];
+    const reqId = ++fetchSeqRef.current;
     setLoading(true);
     const targetYm = formatYearMonth(selectedYear, selectedMonth);
 
@@ -378,20 +418,23 @@ export default function App() {
         `),
     ]);
 
+    if (reqId !== fetchSeqRef.current) return [];
+
+    let formatted = [];
     if (!buildingsRes.error && buildingsRes.data) {
-      setBuildings(buildingsRes.data);
-      if (buildingsRes.data.length === 1) {
-        setSelectedBuildingId((prev) => (prev === 'all' ? buildingsRes.data[0].id : prev));
-      } else if (buildingsRes.data.length === 0) {
-        setSelectedBuildingId('all');
-      }
+      const nextBuildings = buildingsRes.data;
+      setBuildings(nextBuildings);
+      setSelectedBuildingId((prev) => {
+        if (nextBuildings.length === 0) return 'all';
+        if (prev !== 'all' && nextBuildings.some((b) => b.id === prev)) return prev;
+        return nextBuildings.length === 1 ? nextBuildings[0].id : 'all';
+      });
     }
 
     if (!membersRes.error && membersRes.data) {
       setMemberships(membersRes.data);
     }
 
-    let formatted = [];
     if (!unitsRes.error && unitsRes.data) {
       formatted = [...unitsRes.data]
         .sort((a, b) => compareUnitNo(a.unit_no, b.unit_no))
@@ -422,6 +465,7 @@ export default function App() {
       setUnitsData(formatted);
     }
 
+    setHasLoadedOnce(true);
     setLoading(false);
     return formatted;
   }, [session?.user?.id, selectedYear, selectedMonth, todayStr]);
@@ -431,11 +475,10 @@ export default function App() {
       fetchProfile(session.user.id);
       fetchDashboardData();
     } else {
-      setBuildings([]);
-      setMemberships([]);
-      setUnitsData([]);
+      resetAccountScopedState();
+      setLoading(false);
     }
-  }, [session?.user?.id, fetchProfile, fetchDashboardData]);
+  }, [session?.user?.id, fetchProfile, fetchDashboardData, resetAccountScopedState]);
 
   async function handleOpenMyPage() {
     if (!session?.user?.id) return;
@@ -595,6 +638,8 @@ export default function App() {
         return;
       }
       if (data?.session) {
+        resetAccountScopedState();
+        setLoading(true);
         setSession(data.session);
       } else {
         setAuthNotice('계정이 등록되었습니다. 로그인해 주세요.');
@@ -604,9 +649,22 @@ export default function App() {
     }
 
     setAuthSubmitting(true);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setAuthSubmitting(false);
-    if (error) setAuthError('로그인 실패: 이메일 또는 비밀번호를 확인하세요.');
+    if (error) {
+      if (error.message?.toLowerCase().includes('email not confirmed')) {
+        setAuthError('이메일 인증이 완료되지 않았습니다. 받은편지함의 인증 링크를 확인해 주세요.');
+      } else {
+        setAuthError('로그인 실패: 이메일 또는 비밀번호를 확인하세요.');
+      }
+      return;
+    }
+
+    resetAccountScopedState();
+    setLoading(true);
+    if (data?.session) {
+      setSession(data.session);
+    }
   }
 
   async function handleCreateBuilding(e) {
@@ -634,7 +692,6 @@ export default function App() {
       await fetchDashboardData();
       setSelectedBuildingId(data.id);
 
-      // 신규 가입자의 첫 건물 등록 직후라면 첫 호실·계약 추가 모달로 자연스럽게 연결
       if (wasFirstBuilding) {
         setNewUnitForm({
           ...INITIAL_NEW_UNIT_FORM(todayStr),
@@ -717,7 +774,7 @@ export default function App() {
       selectedMonth,
       todayStr
     );
-    const { totalAmount } = getUnitBillingSummary(
+    const { totalAmount, displayedMaint } = getUnitBillingSummary(
       item.activeLease,
       item.currentPayment,
       currentYearMonth
@@ -733,7 +790,12 @@ export default function App() {
       : 'upcoming';
 
     const tmpl = SMS_TEMPLATES.find((t) => t.key === initialKey) || SMS_TEMPLATES[0];
-    setSmsModalItem({ ...item, computedTotalAmount: totalAmount, scheduleInfo: schedule });
+    setSmsModalItem({
+      ...item,
+      computedTotalAmount: totalAmount,
+      computedMaintenanceFee: displayedMaint,
+      scheduleInfo: schedule,
+    });
     setSmsTemplateKey(initialKey);
     setSmsBody(
       tmpl.build({
@@ -742,6 +804,7 @@ export default function App() {
         companyName: item.tenant?.company_name || '임차인',
         monthLabel: currentMonthLabel,
         totalAmount,
+        maintenanceFee: displayedMaint,
         issueDay: item.activeLease?.invoice_issue_day || null,
         payDay: schedule?.payDay || null,
         overdueDays: schedule?.overdueDays || 0,
@@ -762,6 +825,7 @@ export default function App() {
         companyName: smsModalItem.tenant?.company_name || '임차인',
         monthLabel: currentMonthLabel,
         totalAmount: smsModalItem.computedTotalAmount || 0,
+        maintenanceFee: smsModalItem.computedMaintenanceFee || 0,
         issueDay: smsModalItem.activeLease?.invoice_issue_day || null,
         payDay: smsModalItem.scheduleInfo?.payDay || null,
         overdueDays: smsModalItem.scheduleInfo?.overdueDays || 0,
@@ -846,7 +910,9 @@ export default function App() {
       }
 
       const rentAmount = Number(newUnitForm.monthly_rent || 0);
-      const maintFee = Number(newUnitForm.maintenance_fee || 0);
+      const maintFee = newUnitForm.direct_maintenance_fee
+        ? 0
+        : Number(newUnitForm.maintenance_fee || 0);
       const vatMode = newUnitForm.vat_mode || 'separate';
       const contractStart = newUnitForm.contract_date || todayStr;
       const computedEndDate =
@@ -1396,6 +1462,7 @@ export default function App() {
     setDetailUnit(item);
     setDetailTab(initialTab);
     setEditingInspection(null);
+    const currentMaint = Number(item.activeLease?.maintenance_fee || 0);
     setEditForm({
       company_name: item.tenant?.company_name || '',
       tenant_name: item.tenant?.tenant_name || '',
@@ -1406,7 +1473,8 @@ export default function App() {
       payment_day: item.activeLease?.payment_day ? String(item.activeLease.payment_day) : '',
       deposit: item.activeLease?.deposit || 0,
       monthly_rent: item.activeLease?.monthly_rent || 0,
-      maintenance_fee: item.activeLease?.maintenance_fee || 0,
+      maintenance_fee: currentMaint,
+      direct_maintenance_fee: currentMaint === 0,
       vat_mode: item.activeLease?.vat_mode || 'separate',
       invoice_timing: item.activeLease?.invoice_timing || 'after_payment',
       invoice_issue_day: item.activeLease?.invoice_issue_day
@@ -1475,7 +1543,9 @@ export default function App() {
 
       if (detailUnit.activeLease?.id) {
         const newRent = Number(editForm.monthly_rent || 0);
-        const newMaint = Number(editForm.maintenance_fee || 0);
+        const newMaint = editForm.direct_maintenance_fee
+          ? 0
+          : Number(editForm.maintenance_fee || 0);
         const newVatMode = editForm.vat_mode || 'separate';
         const newInvoiceTiming =
           editForm.invoice_timing === 'pre_billing' ? 'pre_billing' : 'after_payment';
@@ -1831,9 +1901,10 @@ export default function App() {
     );
   }
 
-  const showNoBuildingState = !loading && buildings.length === 0;
+  const isDataReady = hasLoadedOnce && !loading;
+  const showNoBuildingState = isDataReady && buildings.length === 0;
   const showNoUnitInBuildingState =
-    !loading && buildings.length > 0 && buildingScopedUnits.length === 0;
+    isDataReady && buildings.length > 0 && buildingScopedUnits.length === 0;
 
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 pb-16">
@@ -1935,10 +2006,8 @@ export default function App() {
           onOpenMembersModal={openMembersModal}
         />
 
-        {loading ? (
-          <div className="text-center py-12 text-sm text-slate-400">
-            {currentMonthLabel} 데이터 불러오는 중...
-          </div>
+        {!isDataReady ? (
+          <LoadingDashboardSkeleton currentMonthLabel={currentMonthLabel} />
         ) : showNoBuildingState ? (
           <EmptyDashboardState
             mode="no_building"
@@ -2046,7 +2115,7 @@ export default function App() {
         newPassword={newPassword}
         setNewPassword={setNewPassword}
         newPasswordConfirm={newPasswordConfirm}
-        setNewPasswordConfirm={setNewPasswordConfirm}
+        setNewPasswordConfirm={newPasswordConfirm}
         savingPassword={savingPassword}
         passwordMessage={passwordMessage}
         deletingAccount={deletingAccount}
