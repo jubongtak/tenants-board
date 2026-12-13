@@ -598,6 +598,7 @@ export default function App() {
     await supabase.auth.signOut();
     setDeletingAccount(false);
     setShowMyPageModal(false);
+    window.alert('회원탈퇴가 완료되었습니다.');
     setSession(null);
   }
 
