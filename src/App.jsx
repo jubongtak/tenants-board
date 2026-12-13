@@ -14,7 +14,7 @@ import {
   getLeaseRenewalInfo,
   SMS_TEMPLATES,
 } from './utils/leaseHelpers';
-import AuthView from './components/AuthView';
+import LandingAuthView from './components/LandingAuthView';
 import HeaderBar from './components/HeaderBar';
 import BuildingToolbar from './components/BuildingToolbar';
 import SummarySection from './components/SummarySection';
@@ -65,6 +65,27 @@ const INITIAL_BROKER_FORM = {
   asking_price: '',
   memo: '',
 };
+
+/**
+ * SaaS 사용자 친화적 인증 오류 메시지 변환
+ */
+function getFriendlyAuthError(rawMessage = '', mode = 'login') {
+  const msg = String(rawMessage || '').toLowerCase();
+
+  if (msg.includes('rate limit')) {
+    return '짧은 시간에 요청이 많아 인증 메일 발송이 일시 제한되었습니다. 잠시 후 다시 시도하거나, 이미 가입된 계정이라면 로그인 탭을 이용해 주세요.';
+  }
+  if (msg.includes('already registered') || msg.includes('already exists')) {
+    return '이미 가입된 이메일 계정입니다. 로그인 탭에서 이메일과 비밀번호로 로그인해 주세요.';
+  }
+  if (msg.includes('email not confirmed')) {
+    return '이메일 인증이 아직 완료되지 않았습니다. 받은편지함(또는 스팸함)의 인증 링크를 먼저 눌러 주세요.';
+  }
+  if (msg.includes('invalid login credentials') || mode === 'login') {
+    return '이메일 또는 비밀번호가 일치하지 않습니다. 입력 내용을 다시 확인해 주세요.';
+  }
+  return '처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+}
 
 /**
  * 선청구(매월 N일 세금계산서 먼저 청구 발행 → 월말 입금) 상태 계산
@@ -507,7 +528,7 @@ export default function App() {
     setSavingProfile(false);
     setProfileMessage(
       error
-        ? { type: 'error', text: `저장 실패: ${error.message}` }
+        ? { type: 'error', text: '프로필 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.' }
         : { type: 'success', text: '연락처 및 프로필 정보가 저장되었습니다.' }
     );
   }
@@ -530,7 +551,10 @@ export default function App() {
     setSavingPassword(false);
 
     if (error) {
-      setPasswordMessage({ type: 'error', text: `비밀번호 변경 실패: ${error.message}` });
+      setPasswordMessage({
+        type: 'error',
+        text: '비밀번호를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      });
       return;
     }
     setNewPassword('');
@@ -566,7 +590,7 @@ export default function App() {
       setDeletingAccount(false);
       setAccountMessage({
         type: 'error',
-        text: `회원탈퇴 처리 중 오류가 발생했습니다: ${error.message}`,
+        text: '회원탈퇴 처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.',
       });
       return;
     }
@@ -634,15 +658,23 @@ export default function App() {
       setAuthSubmitting(false);
 
       if (error) {
-        setAuthError(`회원가입 실패: ${error.message}`);
+        setAuthError(getFriendlyAuthError(error.message, 'signup'));
         return;
       }
+
+      if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
+        setAuthError(getFriendlyAuthError('already registered', 'signup'));
+        return;
+      }
+
       if (data?.session) {
         resetAccountScopedState();
         setLoading(true);
         setSession(data.session);
       } else {
-        setAuthNotice('계정이 등록되었습니다. 로그인해 주세요.');
+        setAuthNotice(
+          '계정이 등록되었습니다. 이메일 인증이 필요한 설정인 경우 받은편지함(또는 스팸함)의 인증 링크를 먼저 누른 뒤 로그인해 주세요.'
+        );
         setAuthMode('login');
       }
       return;
@@ -652,11 +684,7 @@ export default function App() {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setAuthSubmitting(false);
     if (error) {
-      if (error.message?.toLowerCase().includes('email not confirmed')) {
-        setAuthError('이메일 인증이 완료되지 않았습니다. 받은편지함의 인증 링크를 확인해 주세요.');
-      } else {
-        setAuthError('로그인 실패: 이메일 또는 비밀번호를 확인하세요.');
-      }
+      setAuthError(getFriendlyAuthError(error.message, 'login'));
       return;
     }
 
@@ -700,7 +728,7 @@ export default function App() {
         setShowAddUnitModal(true);
       }
     } else if (error) {
-      alert(`건물 등록 오류: ${error.message}`);
+      alert('건물을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
   }
 
@@ -719,7 +747,7 @@ export default function App() {
       .eq('user_id', currentUserId);
 
     if (error) {
-      alert(`건물 삭제 실패: ${error.message}`);
+      alert('건물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return;
     }
     if (selectedBuildingId === building.id) setSelectedBuildingId('all');
@@ -754,7 +782,7 @@ export default function App() {
 
     setSavingMember(false);
     if (error) {
-      setMemberError(error.message);
+      setMemberError('대리인 연결에 실패했습니다. 가입된 이메일인지 확인 후 다시 시도해 주세요.');
       return;
     }
     setMemberEmailInput('');
@@ -885,7 +913,7 @@ export default function App() {
 
     if (unitErr || !unitRow) {
       setSavingNewUnit(false);
-      alert(`호실 등록 실패: ${unitErr?.message || '중복된 호실 번호인지 확인해 주세요.'}`);
+      alert('호실을 등록하지 못했습니다. 중복된 호실 번호인지 확인해 주세요.');
       return;
     }
 
@@ -905,7 +933,7 @@ export default function App() {
 
       if (tenantErr || !tenantRow) {
         setSavingNewUnit(false);
-        alert(`임차인 등록 실패: ${tenantErr?.message}`);
+        alert('임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return;
       }
 
@@ -950,7 +978,7 @@ export default function App() {
 
       if (leaseErr || !leaseRow) {
         setSavingNewUnit(false);
-        alert(`계약 등록 실패: ${leaseErr?.message}`);
+        alert('계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return;
       }
 
@@ -1270,7 +1298,7 @@ export default function App() {
     const { error } = await supabase.from('rent_invoices_payments').insert(rows);
     setBulkProcessing(false);
     if (error) {
-      alert(`일괄 스케줄 생성 실패: ${error.message}`);
+      alert('청구 스케줄을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return;
     }
     await fetchDashboardData();
@@ -1520,7 +1548,7 @@ export default function App() {
         .update({ memo: editForm.unit_memo.trim() || null })
         .eq('id', detailUnit.id);
       if (unitErr) {
-        alert(`호실 메모 저장 실패: ${unitErr.message}`);
+        alert('호실 메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
 
@@ -1536,7 +1564,7 @@ export default function App() {
           })
           .eq('id', detailUnit.tenant.id);
         if (tenantErr) {
-          alert(`임차인 정보 저장 실패: ${tenantErr.message}`);
+          alert('임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           return false;
         }
       }
@@ -1571,7 +1599,7 @@ export default function App() {
           })
           .eq('id', detailUnit.activeLease.id);
         if (leaseErr) {
-          alert(`계약 정보 저장 실패: ${leaseErr.message}`);
+          alert('계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           return false;
         }
 
@@ -1591,7 +1619,7 @@ export default function App() {
             })
             .eq('id', detailUnit.currentPayment.id);
           if (payErr) {
-            alert(`청구 금액 반영 실패: ${payErr.message}`);
+            alert('청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
             return false;
           }
         }
@@ -1651,7 +1679,7 @@ export default function App() {
 
         if (uploadError) {
           hadUploadError = true;
-          alert(`사진 업로드 실패 (${file.name}): ${uploadError.message}`);
+          alert(`사진(${file.name})을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.`);
           continue;
         }
 
@@ -1676,7 +1704,7 @@ export default function App() {
 
       const { error: insertError } = await supabase.from('unit_inspections').insert(rowsToInsert);
       if (insertError) {
-        alert(`DB 저장 실패: ${insertError.message}`);
+        alert('사진 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
 
@@ -1716,7 +1744,7 @@ export default function App() {
           .upload(filePath, editInspForm.newFile);
 
         if (uploadError) {
-          alert(`사진 교체 실패: ${uploadError.message}`);
+          alert('새 사진을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           return false;
         }
         const { data: publicData } = supabase.storage
@@ -1736,7 +1764,7 @@ export default function App() {
         .eq('id', editingInspection.id);
 
       if (updateError) {
-        alert(`수정 저장 실패: ${updateError.message}`);
+        alert('사진 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
       setEditingInspection(null);
@@ -1751,7 +1779,7 @@ export default function App() {
     if (!detailUnit || !canEditData) return false;
     const { error } = await supabase.from('unit_inspections').delete().eq('id', inspId);
     if (error) {
-      alert(`사진 삭제 실패: ${error.message}`);
+      alert('사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return false;
     }
     if (editingInspection?.id === inspId) setEditingInspection(null);
@@ -1789,7 +1817,7 @@ export default function App() {
     });
 
     if (error) {
-      alert(`중개 매물 등록 실패: ${error.message}`);
+      alert('중개 매물을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return false;
     }
 
@@ -1825,7 +1853,7 @@ export default function App() {
       .eq('id', listingId);
 
     if (error) {
-      alert(`중개 매물 수정 실패: ${error.message}`);
+      alert('중개 매물 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return false;
     }
 
@@ -1842,7 +1870,7 @@ export default function App() {
       .eq('id', listingId);
 
     if (error) {
-      alert(`중개 매물 삭제 실패: ${error.message}`);
+      alert('중개 매물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return false;
     }
 
@@ -1859,7 +1887,7 @@ export default function App() {
       .eq('id', listing.id);
 
     if (error) {
-      alert(`상태 변경 실패: ${error.message}`);
+      alert('매물 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return;
     }
     if (detailUnit) await fetchBrokerListings(detailUnit.id);
@@ -1882,7 +1910,7 @@ export default function App() {
 
   if (!session) {
     return (
-      <AuthView
+      <LandingAuthView
         authMode={authMode}
         setAuthMode={setAuthMode}
         email={email}

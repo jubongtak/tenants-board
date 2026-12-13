@@ -171,7 +171,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, company_name: e.target.value })
                     }
-                    required={isLeased}
+                    required
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -186,7 +186,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, tenant_name: e.target.value })
                     }
-                    required={isLeased}
+                    required
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -228,14 +228,12 @@ export default function AddUnitModal({
                 </div>
               </div>
 
-              {/* 보증금 · 임대료 · 관리비 */}
               <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-slate-800">보증금 · 임대료 · 관리비</span>
                   <span className="text-[11px] text-slate-500">단위 버튼 또는 직접 입력</span>
                 </div>
 
-                {/* 보증금 */}
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label className="font-semibold text-slate-700">보증금 (원)</label>
@@ -280,7 +278,6 @@ export default function AddUnitModal({
                   </div>
                 </div>
 
-                {/* 월 임대료 */}
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label className="font-semibold text-slate-700">월 임대료 (원) *</label>
@@ -298,7 +295,7 @@ export default function AddUnitModal({
                       onChange={(e) =>
                         setNewUnitForm({ ...newUnitForm, monthly_rent: e.target.value })
                       }
-                      required={isLeased}
+                      required
                       className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                     <button
@@ -328,7 +325,6 @@ export default function AddUnitModal({
                   </div>
                 </div>
 
-                {/* 월 관리비 */}
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label className="font-semibold text-slate-700">월 관리비 (원)</label>
