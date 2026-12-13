@@ -99,7 +99,7 @@ export default function LandingAuthView({
     }
 
     setSendingReset(true);
-    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    const redirectTo = `${window.location.origin}${window.location.pathname}?reset=1`;
     const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
       redirectTo,
     });

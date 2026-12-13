@@ -77,6 +77,13 @@ function detectEmailVerifiedFromUrl() {
   );
 }
 
+function detectPasswordResetFromUrl() {
+  if (typeof window === 'undefined') return false;
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  return searchParams.get('reset') === '1' || hashParams.get('type') === 'recovery';
+}
+
 /**
  * SaaS 사용자 친화적 인증 오류 메시지 변환
  */
@@ -146,6 +153,11 @@ export default function App() {
   const [isEmailVerifiedLanding, setIsEmailVerifiedLanding] = useState(() =>
     detectEmailVerifiedFromUrl()
   );
+  const [isPasswordResetLanding, setIsPasswordResetLanding] = useState(() =>
+    detectPasswordResetFromUrl()
+  );
+  const [isPasswordResetDone, setIsPasswordResetDone] = useState(false);
+
   const [isRecoveryModalOpen, setIsRecoveryModalOpen] = useState(false);
   const [recoveryPassword, setRecoveryPassword] = useState('');
   const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
@@ -367,16 +379,21 @@ export default function App() {
       }
       prevUserIdRef.current = nextUserId;
       setSession(initialSession);
+      if (isPasswordResetLanding && initialSession) {
+        setLoading(false);
+      }
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (_event === 'PASSWORD_RECOVERY') {
+        setIsPasswordResetLanding(true);
+        setIsPasswordResetDone(false);
         setRecoveryMessage({ type: '', text: '' });
         setRecoveryPassword('');
         setRecoveryPasswordConfirm('');
-        setIsRecoveryModalOpen(true);
+        setLoading(false);
       }
       const nextUserId = nextSession?.user?.id || null;
       if (prevUserIdRef.current !== nextUserId) {
@@ -391,7 +408,7 @@ export default function App() {
       active = false;
       subscription.unsubscribe();
     };
-  }, [isEmailVerifiedLanding, resetAccountScopedState]);
+  }, [isEmailVerifiedLanding, isPasswordResetLanding, resetAccountScopedState]);
 
   const fetchProfile = useCallback(async (userId) => {
     if (!userId) return;
@@ -533,6 +550,10 @@ export default function App() {
   }, [session?.user?.id, selectedYear, selectedMonth, todayStr]);
 
   useEffect(() => {
+    if (isPasswordResetLanding) {
+      setLoading(false);
+      return;
+    }
     if (session?.user?.id) {
       fetchProfile(session.user.id);
       fetchDashboardData();
@@ -540,7 +561,13 @@ export default function App() {
       resetAccountScopedState();
       setLoading(false);
     }
-  }, [session?.user?.id, fetchProfile, fetchDashboardData, resetAccountScopedState]);
+  }, [
+    isPasswordResetLanding,
+    session?.user?.id,
+    fetchProfile,
+    fetchDashboardData,
+    resetAccountScopedState,
+  ]);
 
   async function handleCompletePasswordRecovery(e) {
     e.preventDefault();
@@ -567,15 +594,16 @@ export default function App() {
       return;
     }
 
+    await supabase.auth.signOut();
+    if (window.location.search || window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+    prevUserIdRef.current = null;
+    setSession(null);
     setRecoveryPassword('');
     setRecoveryPasswordConfirm('');
-    setRecoveryMessage({
-      type: 'success',
-      text: '비밀번호가 변경되었습니다. 잠시 후 화면이 전환됩니다.',
-    });
-    window.setTimeout(() => {
-      setIsRecoveryModalOpen(false);
-    }, 1000);
+    setRecoveryMessage({ type: '', text: '' });
+    setIsPasswordResetDone(true);
   }
 
   async function handleOpenMyPage() {
@@ -2014,6 +2042,87 @@ export default function App() {
           >
             이 창에서 로그인하기
           </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (isPasswordResetLanding) {
+    return (
+      <div translate="no" className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
+          {isPasswordResetDone ? (
+            <div className="text-center space-y-4">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto font-extrabold text-xl">
+                ✓
+              </div>
+              <div className="space-y-1.5">
+                <h1 className="text-lg font-extrabold text-slate-900">
+                  비밀번호가 변경되었습니다
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  기존에 열어두셨던 <strong>{APP_NAME}</strong> 창으로 돌아가 새 비밀번호로 로그인해 주세요.
+                </p>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                이 창은 닫으셔도 됩니다. 기존 창을 닫으셨다면 아래 버튼으로 로그인할 수 있습니다.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPasswordResetLanding(false);
+                  setIsPasswordResetDone(false);
+                  setAuthMode('login');
+                }}
+                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
+              >
+                이 창에서 로그인하기
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleCompletePasswordRecovery} className="space-y-4">
+              <div>
+                <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
+                <h1 className="text-lg font-extrabold text-slate-900">새 비밀번호 설정</h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  변경 완료 후 기존에 열어두신 창에서 로그인해 주세요.
+                </p>
+              </div>
+
+              {recoveryMessage.text && (
+                <div className="text-xs text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
+                  {recoveryMessage.text}
+                </div>
+              )}
+
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="새 비밀번호 (6자 이상)"
+                value={recoveryPassword}
+                onChange={(e) => setRecoveryPassword(e.target.value)}
+                required
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="새 비밀번호 확인"
+                value={recoveryPasswordConfirm}
+                onChange={(e) => setRecoveryPasswordConfirm(e.target.value)}
+                required
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+
+              <button
+                type="submit"
+                disabled={savingRecoveryPassword}
+                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
+              >
+                {savingRecoveryPassword ? '저장 중...' : '새 비밀번호 저장'}
+              </button>
+            </form>
+          )}
         </div>
       </div>
     );
