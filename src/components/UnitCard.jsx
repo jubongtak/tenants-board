@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   Building2,
-  Briefcase,
   Phone,
   MessageSquare,
   Settings,
@@ -56,7 +55,6 @@ function getCardPreBillingState(lease, payment, year, month, todayStr) {
 
 export default function UnitCard({
   item,
-  currentUserId,
   selectedBuildingId,
   buildingsCount,
   currentYearMonth,
@@ -73,7 +71,6 @@ export default function UnitCard({
   const lease = item.activeLease;
   const tenant = item.tenant;
   const payment = item.currentPayment;
-  const isItemDelegated = item.user_id && item.user_id !== currentUserId;
   const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
   const scheduleInfo = getPaymentScheduleInfo(
     lease,
@@ -123,28 +120,18 @@ export default function UnitCard({
     ? `tel:${item.resolvedPhone.replace(/[^0-9+]/g, '')}`
     : '';
 
+  const showBuildingName =
+    selectedBuildingId === 'all' && buildingsCount > 1 && item.buildings?.name;
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between gap-3.5">
       <div className="space-y-3">
-        {(selectedBuildingId === 'all' && buildingsCount > 1 && item.buildings?.name) ||
-        isItemDelegated ? (
-          <div className="flex items-center justify-between gap-2 text-[11px]">
-            {selectedBuildingId === 'all' && buildingsCount > 1 && item.buildings?.name ? (
-              <span className="font-medium text-slate-400 flex items-center gap-1 min-w-0 truncate">
-                <Building2 className="w-3 h-3 shrink-0" />
-                <span className="truncate">{item.buildings.name}</span>
-              </span>
-            ) : (
-              <span />
-            )}
-            {isItemDelegated && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-indigo-50 text-indigo-700 shrink-0 whitespace-nowrap">
-                <Briefcase className="w-2.5 h-2.5 shrink-0" />
-                <span>업무 대행 중</span>
-              </span>
-            )}
+        {showBuildingName && (
+          <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 min-w-0">
+            <Building2 className="w-3 h-3 shrink-0" />
+            <span className="truncate">{item.buildings.name}</span>
           </div>
-        ) : null}
+        )}
 
         {/* 카드 상단: 좌측 호실·상호·배지 / 우측 아이콘 버튼 1열 (전화·문자·상세) */}
         <div className="flex items-start justify-between gap-2">
@@ -180,7 +167,7 @@ export default function UnitCard({
               {preBilling && !preBilling.isDueOrToday && (
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-indigo-50/70 text-indigo-700 border border-indigo-200/70 shrink-0 whitespace-nowrap">
                   {preBilling.awaitingMonthEndPayment
-                    ? `청구완료 · 입금대기`
+                    ? '청구완료 · 입금대기'
                     : `매월 ${preBilling.issueDay}일 선청구`}
                 </span>
               )}
@@ -325,7 +312,7 @@ export default function UnitCard({
 
         {tenant?.contact_note && (
           <div className="text-[11px] text-amber-700 line-clamp-1">
-            - {tenant.contact_note}
+            • {tenant.contact_note}
           </div>
         )}
         {item.memo && (
