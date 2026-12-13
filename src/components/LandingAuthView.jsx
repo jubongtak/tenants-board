@@ -47,6 +47,7 @@ export default function LandingAuthView({
 }) {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const emailInputRef = useRef(null);
+  const backdropDownRef = useRef(false);
 
   const openAuthModal = (nextMode) => {
     if (nextMode && setAuthMode) {
@@ -54,15 +55,21 @@ export default function LandingAuthView({
     }
     setAuthError?.('');
     setAuthNotice?.('');
+    backdropDownRef.current = false;
     setIsAuthOpen(true);
     window.setTimeout(() => {
       emailInputRef.current?.focus();
     }, 80);
   };
 
+  const closeAuthModal = () => {
+    backdropDownRef.current = false;
+    setIsAuthOpen(false);
+  };
+
   const handleBrandHome = (e) => {
     e.preventDefault();
-    setIsAuthOpen(false);
+    closeAuthModal();
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
     }
@@ -73,7 +80,7 @@ export default function LandingAuthView({
     if (!isAuthOpen) return;
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
-        setIsAuthOpen(false);
+        closeAuthModal();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -200,10 +207,21 @@ export default function LandingAuthView({
       {isAuthOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setIsAuthOpen(false)}
+          onMouseDown={(e) => {
+            backdropDownRef.current = e.target === e.currentTarget;
+          }}
+          onClick={(e) => {
+            if (backdropDownRef.current && e.target === e.currentTarget) {
+              closeAuthModal();
+            }
+            backdropDownRef.current = false;
+          }}
         >
           <form
             onSubmit={onSubmit}
+            onMouseDown={() => {
+              backdropDownRef.current = false;
+            }}
             onClick={(e) => e.stopPropagation()}
             className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
           >
@@ -214,7 +232,7 @@ export default function LandingAuthView({
               </div>
               <button
                 type="button"
-                onClick={() => setIsAuthOpen(false)}
+                onClick={closeAuthModal}
                 aria-label="닫기"
                 className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
               >
