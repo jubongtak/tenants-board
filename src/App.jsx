@@ -298,6 +298,40 @@ export default function App() {
     setHasLoadedOnce(false);
   }, []);
 
+  const clearPasswordResetState = useCallback(() => {
+    setIsPasswordResetLanding(false);
+    setIsPasswordResetDone(false);
+    setIsRecoveryModalOpen(false);
+    setRecoveryMessage({ type: '', text: '' });
+    setRecoveryPassword('');
+    setRecoveryPasswordConfirm('');
+    setAuthMode('login');
+    if (typeof window !== 'undefined' && (window.location.search || window.location.hash)) {
+      window.history.replaceState(null, '', window.location.pathname);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleReturnToTab = () => {
+      if (document.visibilityState === 'hidden') return;
+      const searchParams = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const hasResetParam =
+        searchParams.get('reset') === '1' || hashParams.get('type') === 'recovery';
+
+      if (!hasResetParam && isPasswordResetLanding) {
+        clearPasswordResetState();
+      }
+    };
+
+    window.addEventListener('focus', handleReturnToTab);
+    document.addEventListener('visibilitychange', handleReturnToTab);
+    return () => {
+      window.removeEventListener('focus', handleReturnToTab);
+      document.removeEventListener('visibilitychange', handleReturnToTab);
+    };
+  }, [isPasswordResetLanding, clearPasswordResetState]);
+
   const activeBuilding = useMemo(() => {
     if (buildings.length === 0) return null;
     if (selectedBuildingId === 'all') {
@@ -2075,7 +2109,10 @@ export default function App() {
               </p>
               <button
                 type="button"
-                onClick={() => window.close()}
+                onClick={() => {
+                  clearPasswordResetState();
+                  window.close();
+                }}
                 className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
               >
                 이 창 닫기
