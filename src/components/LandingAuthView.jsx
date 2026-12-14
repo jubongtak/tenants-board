@@ -15,18 +15,18 @@ import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
 const FEATURES = [
   {
     icon: CheckCircle2,
-    title: '월세 수납·납부일 한눈에 관리',
-    desc: '연·월별 수납 현황과 입금일, 미납·선입금·특약 여부를 카드 단위로 빠르게 체크합니다.',
+    title: '월세 수납·납부일 체크',
+    desc: '월별 입금 현황과 미납·선입금·특약 여부를 빠르게 확인합니다.',
   },
   {
     icon: FileText,
-    title: '전자세금계산서 발행 정보 정리',
-    desc: '사업자등록번호, 공급가액·부가세, 수신 이메일을 간편하게 복사하고 발행 이력을 기록합니다.',
+    title: '세금계산서 정보 정리',
+    desc: '사업자 정보·공급가액·이메일을 복사하고 발행 이력을 기록합니다.',
   },
   {
     icon: Camera,
-    title: '입·퇴실 사진첩 & 중개 기록',
-    desc: '현장 점검 사진과 부동산 매물 진행 내역을 호실별로 모아 분쟁과 누락을 줄입니다.',
+    title: '입·퇴실 사진 & 중개 기록',
+    desc: '현장 점검 사진과 매물 진행 내역을 호실별로 모아 보관합니다.',
   },
 ];
 
@@ -110,20 +110,20 @@ export default function LandingAuthView({
       if (msg.includes('rate limit')) {
         setResetMessage({
           type: 'error',
-          text: '재설정 메일 요청이 많아 일시 제한되었습니다. 잠시 후 다시 시도해 주세요.',
+          text: '요청이 많아 일시 제한되었습니다. 잠시 후 다시 시도해 주세요.',
         });
         return;
       }
       setResetMessage({
         type: 'error',
-        text: '재설정 메일을 보내지 못했습니다. 이메일 주소를 확인한 뒤 다시 시도해 주세요.',
+        text: '재설정 메일을 보내지 못했습니다. 이메일 주소를 확인해 주세요.',
       });
       return;
     }
 
     setResetMessage({
       type: 'success',
-      text: `${trimmedEmail} 주소로 비밀번호 재설정 링크를 보냈습니다. 받은편지함(또는 스팸함)을 확인해 주세요.`,
+      text: `${trimmedEmail}로 재설정 링크를 보냈습니다. 받은편지함이나 스팸함을 확인해 주세요.`,
     });
   }
 
@@ -140,7 +140,6 @@ export default function LandingAuthView({
 
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* 상단 네비게이션 */}
       <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <a
@@ -177,29 +176,27 @@ export default function LandingAuthView({
         </div>
       </header>
 
-      {/* 히어로 + 주요 기능 본문 */}
       <main
         id="top"
-        className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-20 space-y-16 sm:space-y-20"
+        className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-14"
       >
-        <section className="max-w-2xl space-y-5">
+        <section className="max-w-xl space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
             <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
             <span>{APP_TAGLINE}</span>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
-            복잡한 호실 임대 관리,
+            호실 임대 관리,
             <br />
-            <span className="text-blue-600">오늘 확인할 것만</span> 깔끔하게
+            <span className="text-blue-600">오늘 할 일만</span> 깔끔하게
           </h1>
 
-          <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            건물과 호실별 월세 수납 현황, 세금계산서 발행 정보, 입·퇴실 사진과
-            중개 메모를 모바일·태블릿·PC 어디서든 정돈된 보드로 관리하세요.
+          <p className="text-sm sm:text-base text-slate-600">
+            월세 수납, 세금계산서 정보, 입·퇴실 기록을 한곳에서 관리하세요.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
               onClick={() => openAuthModal('signup')}
@@ -212,49 +209,41 @@ export default function LandingAuthView({
               href="#features"
               className="min-h-[46px] inline-flex items-center px-5 py-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold rounded-xl transition"
             >
-              주요 기능 보기
+              주요 기능
             </a>
           </div>
         </section>
 
-        {/* 주요 기능 섹션 (#features) */}
         <section
           id="features"
-          className="scroll-mt-20 space-y-5 pt-8 border-t border-slate-200/80"
+          className="scroll-mt-20 space-y-4 pt-8 border-t border-slate-200/80"
         >
-          <div className="space-y-1">
-            <span className="text-xs font-bold text-blue-600">주요 기능</span>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              현장에서 자주 쓰는 기능만 담았습니다
-            </h2>
-          </div>
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">주요 기능</h2>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {FEATURES.map(({ icon: Icon, title, desc }) => (
               <div
                 key={title}
-                className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2.5"
+                className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2"
               >
-                <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
                   <Icon className="w-5 h-5" />
                 </div>
-                <h3 className="text-base font-bold text-slate-900">{title}</h3>
-                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">{desc}</p>
+                <h3 className="text-sm sm:text-base font-bold text-slate-900">{title}</h3>
+                <p className="text-xs sm:text-sm text-slate-500">{desc}</p>
               </div>
             ))}
           </div>
         </section>
       </main>
 
-      {/* 하단 푸터 */}
       <footer className="border-t border-slate-200 bg-white px-4 sm:px-6 py-4">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 text-xs text-slate-500">
           <span>{APP_NAME}</span>
-          <span>월세 수납 · 세금계산서 · 입·퇴실 기록 관리</span>
+          <span>월세 · 세금계산서 · 입·퇴실 관리</span>
         </div>
       </footer>
 
-      {/* 로그인 / 회원가입 / 비밀번호 찾기 팝업 모달 */}
       {isAuthOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
@@ -293,7 +282,7 @@ export default function LandingAuthView({
               </div>
 
               <p className="text-xs text-slate-500 leading-relaxed">
-                가입할 때 사용한 이메일 주소를 입력하시면 비밀번호를 새로 설정할 수 있는 안내 링크를 보내드립니다.
+                가입한 이메일 주소를 입력하시면 재설정 링크를 보내드립니다.
               </p>
 
               {resetMessage.text && (
@@ -327,7 +316,7 @@ export default function LandingAuthView({
                 {sendingReset ? '발송 중...' : '재설정 링크 보내기'}
               </button>
 
-              <div className="pt-1 flex items-center justify-between text-xs text-slate-500">
+              <div className="pt-1 text-xs text-slate-500">
                 <button
                   type="button"
                   onClick={() => {
@@ -336,7 +325,7 @@ export default function LandingAuthView({
                   }}
                   className="hover:text-slate-800 font-semibold transition cursor-pointer"
                 >
-                  ← 로그인 화면으로 돌아가기
+                  ← 로그인으로 돌아가기
                 </button>
               </div>
             </form>
@@ -400,15 +389,15 @@ export default function LandingAuthView({
                 </button>
               </div>
 
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs text-slate-500">
                 {authMode === 'login'
-                  ? '임대인 또는 업무 대행 계정의 이메일과 비밀번호로 로그인하세요.'
-                  : '새 계정을 만들면 내 건물·호실 관리 또는 업무 대행 연결을 시작할 수 있습니다.'}
+                  ? '이메일과 비밀번호로 로그인하세요.'
+                  : '계정 생성 후 건물·호실 관리를 시작하세요.'}
               </p>
 
               {authMode === 'signup' && (
-                <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 leading-relaxed">
-                  가입 후 이메일 인증이 필요한 설정인 경우 받은편지함(또는 스팸함)의 인증 링크를 먼저 확인해 주세요.
+                <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                  이메일 인증이 필요한 경우 받은편지함 또는 스팸함을 확인해 주세요.
                 </p>
               )}
 
@@ -479,7 +468,7 @@ export default function LandingAuthView({
                       }}
                       className="hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
                     >
-                      가입 이메일이 기억나지 않나요?
+                      가입 이메일 찾기
                     </button>
                     <button
                       type="button"
@@ -498,9 +487,9 @@ export default function LandingAuthView({
                   {showEmailHelp && (
                     <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5 leading-relaxed space-y-1">
                       <div className="font-bold text-slate-800">가입 이메일 확인 팁</div>
-                      <p>1. 평소 자주 쓰는 개인·업무 이메일로 로그인해 보세요.</p>
-                      <p>2. 대리인 초대를 받은 경우 건물 소유자에게 전달한 이메일을 확인하세요.</p>
-                      <p>3. 회원가입 탭에 이메일을 넣어보면 이미 가입된 계정인지 확인할 수 있습니다.</p>
+                      <p>1. 자주 쓰는 개인·업무 이메일로 시도해 보세요.</p>
+                      <p>2. 대리인 초대라면 소유자에게 전달한 이메일을 확인하세요.</p>
+                      <p>3. 회원가입 탭에서 가입 여부를 확인할 수 있습니다.</p>
                     </div>
                   )}
                 </div>
