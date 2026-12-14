@@ -604,6 +604,12 @@ export default function App() {
     setRecoveryPasswordConfirm('');
     setRecoveryMessage({ type: '', text: '' });
     setIsPasswordResetDone(true);
+
+    try {
+      window.close();
+    } catch (_) {
+      // 브라우저 보안 정책으로 닫히지 않는 경우 아래 안내 화면을 유지합니다.
+    }
   }
 
   async function handleOpenMyPage() {
@@ -2061,22 +2067,18 @@ export default function App() {
                   비밀번호가 변경되었습니다
                 </h1>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  기존에 열어두셨던 <strong>{APP_NAME}</strong> 창으로 돌아가 새 비밀번호로 로그인해 주세요.
+                  이 창은 닫으시고, 기존에 열어두셨던 <strong>{APP_NAME}</strong> 창에서 새 비밀번호로 로그인해 주세요.
                 </p>
               </div>
               <p className="text-[11px] text-slate-400">
-                이 창은 닫으셔도 됩니다. 기존 창을 닫으셨다면 아래 버튼으로 로그인할 수 있습니다.
+                창이 자동으로 닫히지 않았다면 직접 닫은 뒤 기존 창에서 로그인해 주세요.
               </p>
               <button
                 type="button"
-                onClick={() => {
-                  setIsPasswordResetLanding(false);
-                  setIsPasswordResetDone(false);
-                  setAuthMode('login');
-                }}
+                onClick={() => window.close()}
                 className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
               >
-                이 창에서 로그인하기
+                이 창 닫기
               </button>
             </div>
           ) : (
