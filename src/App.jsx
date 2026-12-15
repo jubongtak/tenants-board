@@ -33,6 +33,9 @@ import PaymentModal from './components/modals/PaymentModal';
 import TaxInvoiceModal from './components/modals/TaxInvoiceModal';
 import UnitDetailModal from './components/modals/UnitDetailModal';
 
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30분
+const LAST_ACTIVITY_KEY = 'imdaecheck_last_activity_at';
+
 const INITIAL_NEW_UNIT_FORM = (todayStr) => ({
   building_id: '',
   unit_no: '',
@@ -284,6 +287,7 @@ export default function App() {
   const fetchSeqRef = useRef(0);
   const prevUserIdRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const isLoggingOutIdleRef = useRef(false);
 
   const currentYearMonth = formatYearMonth(selectedYear, selectedMonth);
   const currentMonthLabel = `${selectedYear}년 ${selectedMonth}월`;
@@ -469,6 +473,84 @@ export default function App() {
       subscription.unsubscribe();
     };
   }, [isEmailVerifiedLanding, isPasswordResetLanding, resetAccountScopedState]);
+
+  // 30분 유휴 시간(Idle Timeout) 자동 로그아웃
+  useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId) {
+      window.localStorage.removeItem(LAST_ACTIVITY_KEY);
+      isLoggingOutIdleRef.current = false;
+      return;
+    }
+
+    const triggerIdleLogout = async () => {
+      if (isLoggingOutIdleRef.current) return;
+      isLoggingOutIdleRef.current = true;
+      window.localStorage.removeItem(LAST_ACTIVITY_KEY);
+      await supabase.auth.signOut();
+      window.alert('30분 동안 활동이 없어 보안을 위해 자동 로그아웃되었습니다.');
+    };
+
+    const checkIdleTimeout = () => {
+      const raw = window.localStorage.getItem(LAST_ACTIVITY_KEY);
+      if (!raw) {
+        window.localStorage.setItem(LAST_ACTIVITY_KEY, String(Date.now()));
+        return false;
+      }
+      const lastActive = Number(raw);
+      if (!Number.isNaN(lastActive) && Date.now() - lastActive >= IDLE_TIMEOUT_MS) {
+        triggerIdleLogout();
+        return true;
+      }
+      return false;
+    };
+
+    // 앱을 열거나 복귀했을 때 이미 30분이 지났는지 즉시 검사
+    if (checkIdleTimeout()) return;
+
+    // 잦은 이벤트(스크롤·터치)로 localStorage 쓰기가 과도해지지 않도록 5초 간격 쓰로틀링
+    let lastRecorded = 0;
+    const recordActivity = () => {
+      if (isLoggingOutIdleRef.current) return;
+      const nowMs = Date.now();
+      if (nowMs - lastRecorded < 5000) return;
+      lastRecorded = nowMs;
+      window.localStorage.setItem(LAST_ACTIVITY_KEY, String(nowMs));
+    };
+
+    const events = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach((eventName) => {
+      window.addEventListener(eventName, recordActivity, { passive: true });
+    });
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkIdleTimeout();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+
+    // 다른 탭에서 활동하거나 로그아웃했을 때 동기화
+    const handleStorageSync = (e) => {
+      if (e.key === LAST_ACTIVITY_KEY && !e.newValue) {
+        checkIdleTimeout();
+      }
+    };
+    window.addEventListener('storage', handleStorageSync);
+
+    const intervalId = window.setInterval(checkIdleTimeout, 30 * 1000);
+
+    return () => {
+      events.forEach((eventName) => {
+        window.removeEventListener(eventName, recordActivity);
+      });
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      window.removeEventListener('storage', handleStorageSync);
+      window.clearInterval(intervalId);
+    };
+  }, [session?.user?.id]);
 
   const fetchProfile = useCallback(async (userId) => {
     if (!userId) return;
