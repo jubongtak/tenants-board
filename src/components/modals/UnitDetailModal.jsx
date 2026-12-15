@@ -19,6 +19,8 @@ import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
   getInspectionStageLabel,
   formatKoreanAmountPreview,
+  formatPhoneInput,
+  formatBusinessRegNoInput,
 } from '../../utils/leaseHelpers';
 
 const PHOTO_STAGE_TABS = [
@@ -520,9 +522,16 @@ export default function UnitDetailModal({
                 <label className="block text-slate-500 mb-1">임차인 휴대폰 연락처</label>
                 <input
                   type="tel"
+                  inputMode="numeric"
+                  maxLength={13}
                   placeholder="010-0000-0000"
                   value={editForm.tenant_phone}
-                  onChange={(e) => setEditForm({ ...editForm, tenant_phone: e.target.value })}
+                  onChange={(e) =>
+                    setEditForm({
+                      ...editForm,
+                      tenant_phone: formatPhoneInput(e.target.value),
+                    })
+                  }
                   disabled={!canEditData}
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                 />
@@ -633,8 +642,16 @@ export default function UnitDetailModal({
               <label className="block text-slate-500 mb-1">사업자등록번호</label>
               <input
                 type="text"
+                inputMode="numeric"
+                maxLength={12}
+                placeholder="000-00-00000"
                 value={editForm.business_reg_no}
-                onChange={(e) => setEditForm({ ...editForm, business_reg_no: e.target.value })}
+                onChange={(e) =>
+                  setEditForm({
+                    ...editForm,
+                    business_reg_no: formatBusinessRegNoInput(e.target.value),
+                  })
+                }
                 disabled={!canEditData}
                 className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
               />

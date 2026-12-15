@@ -23,6 +23,7 @@ export function addYearsToDateStr(dateStr, yearsToAdd) {
   const targetMonth = base.getMonth();
   const targetDay = base.getDate();
 
+  // 윤년 2월 29일 등 말일 보정
   const candidate = new Date(targetYear, targetMonth, targetDay);
   if (candidate.getMonth() !== targetMonth) {
     return formatDateYmd(new Date(targetYear, targetMonth + 1, 0));
@@ -113,6 +114,40 @@ export function formatPhoneDisplay(phone) {
     return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
   }
   return phone || '';
+}
+
+/**
+ * 입력 중/초기 세팅 시 휴대폰·전화번호 하이픈 포맷 (010-0000-0000)
+ */
+export function formatPhoneInput(value) {
+  const digits = String(value || '').replace(/\D/g, '').slice(0, 11);
+  if (digits.length < 4) return digits;
+  if (digits.startsWith('02')) {
+    if (digits.length < 6) return `${digits.slice(0, 2)}-${digits.slice(2)}`;
+    if (digits.length < 10) {
+      return `${digits.slice(0, 2)}-${digits.slice(2, 5)}-${digits.slice(5)}`;
+    }
+    return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6, 10)}`;
+  }
+  if (digits.length < 7) {
+    return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  }
+  if (digits.length < 11) {
+    return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  }
+  return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+}
+
+/**
+ * 입력 중/초기 세팅 시 사업자등록번호 하이픈 포맷 (000-00-00000)
+ */
+export function formatBusinessRegNoInput(value) {
+  const digits = String(value || '').replace(/\D/g, '').slice(0, 10);
+  if (digits.length < 4) return digits;
+  if (digits.length < 6) {
+    return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+  }
+  return `${digits.slice(0, 3)}-${digits.slice(3, 5)}-${digits.slice(5)}`;
 }
 
 export function getInspectionStageLabel(stage) {

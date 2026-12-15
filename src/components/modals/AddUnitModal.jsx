@@ -1,7 +1,12 @@
 ﻿import React, { useEffect, useState } from 'react';
 import { X, RotateCcw, CheckCircle2, Sparkles } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
-import { addYearsToDateStr, formatKoreanAmountPreview } from '../../utils/leaseHelpers';
+import {
+  addYearsToDateStr,
+  formatKoreanAmountPreview,
+  formatPhoneInput,
+  formatBusinessRegNoInput,
+} from '../../utils/leaseHelpers';
 
 const DEPOSIT_STEPS = [
   { label: '+1천만', delta: 10000000 },
@@ -393,10 +398,15 @@ export default function AddUnitModal({
                   </label>
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={13}
                     placeholder="010-0000-0000"
                     value={newUnitForm.tenant_phone}
                     onChange={(e) =>
-                      setNewUnitForm({ ...newUnitForm, tenant_phone: e.target.value })
+                      setNewUnitForm({
+                        ...newUnitForm,
+                        tenant_phone: formatPhoneInput(e.target.value),
+                      })
                     }
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
@@ -679,10 +689,15 @@ export default function AddUnitModal({
                   <label className="block text-slate-600 mb-1">사업자등록번호</label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={12}
                     placeholder="000-00-00000"
                     value={newUnitForm.business_reg_no}
                     onChange={(e) =>
-                      setNewUnitForm({ ...newUnitForm, business_reg_no: e.target.value })
+                      setNewUnitForm({
+                        ...newUnitForm,
+                        business_reg_no: formatBusinessRegNoInput(e.target.value),
+                      })
                     }
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
                   />
