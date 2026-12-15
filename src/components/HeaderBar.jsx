@@ -19,8 +19,33 @@ import {
   Home,
   Users,
   X,
+  CalendarCheck2,
+  Settings,
 } from 'lucide-react';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
+
+const NOTIFICATION_TOGGLE_ITEMS = [
+  {
+    key: 'propertyTax',
+    title: '보유세 알림',
+    desc: '재산세(7·9월), 종합부동산세(11·12월) 시즌 안내',
+  },
+  {
+    key: 'filingTax',
+    title: '신고·납부 세금 알림',
+    desc: '부가가치세(1·7월), 종합소득세(5월) 시즌 안내',
+  },
+  {
+    key: 'monthlyBilling',
+    title: '월세·선청구 발행 알림',
+    desc: '납부일 경과(연체), 계산서 미발행, 선청구 도래 안내',
+  },
+  {
+    key: 'leaseExpiry',
+    title: '계약 만기 알림',
+    desc: '만기 90일 이내 계약 갱신·협의 안내',
+  },
+];
 
 export default function HeaderBar({
   isDelegatedActiveBuilding,
@@ -41,7 +66,16 @@ export default function HeaderBar({
   onOpenBuildingModal,
   onOpenAddUnitModal,
   onOpenMembersModal,
+  onOpenTaxChecklist,
+  notificationSettings = {
+    propertyTax: true,
+    filingTax: true,
+    monthlyBilling: true,
+    leaseExpiry: true,
+  },
+  onToggleNotificationSetting,
   notificationItems = [],
+  unreadNotificationCount,
   onSelectNotificationFilter,
   onCloseBuildingMenu,
   onGoHome,
@@ -55,11 +89,17 @@ export default function HeaderBar({
   const bellMenuRef = useRef(null);
   const [isBellOpen, setIsBellOpen] = useState(false);
   const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
+  const [drawerView, setDrawerView] = useState('main'); // 'main' | 'settings' | 'notifications'
 
-  const totalPendingCount = notificationItems.reduce(
-    (sum, item) => sum + Number(item.count || 0),
-    0
-  );
+  const totalPendingCount =
+    typeof unreadNotificationCount === 'number'
+      ? unreadNotificationCount
+      : notificationItems.reduce((sum, item) => sum + Number(item.count || 0), 0);
+
+  const closeDrawer = () => {
+    setIsNavDrawerOpen(false);
+    setDrawerView('main');
+  };
 
   useEffect(() => {
     function handleOutsideClick(event) {
@@ -86,7 +126,7 @@ export default function HeaderBar({
     if (!isNavDrawerOpen) return;
     function handleKeyDown(e) {
       if (e.key === 'Escape') {
-        setIsNavDrawerOpen(false);
+        closeDrawer();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
@@ -111,6 +151,9 @@ export default function HeaderBar({
   }
 
   function renderNotificationIcon(kind) {
+    if (String(kind || '').startsWith('tax_')) {
+      return <CalendarCheck2 className="w-4 h-4 text-emerald-600 shrink-0" />;
+    }
     if (kind === 'overdue') {
       return <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />;
     }
@@ -135,6 +178,7 @@ export default function HeaderBar({
                 setIsBellOpen(false);
                 setIsMonthPickerOpen(false);
                 onCloseBuildingMenu?.();
+                setDrawerView('main');
                 setIsNavDrawerOpen(true);
               }}
               aria-label="메뉴 열기"
@@ -308,7 +352,7 @@ export default function HeaderBar({
                       오늘 처리할 알림이 없습니다
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      연체·세금계산서·만기 임박 건이 생기면 여기에 표시됩니다.
+                      연체·세금계산서·만기·세무 알림이 생기면 여기에 표시됩니다.
                     </p>
                   </div>
                 ) : (
@@ -321,7 +365,11 @@ export default function HeaderBar({
                           type="button"
                           onClick={() => {
                             setIsBellOpen(false);
-                            onSelectNotificationFilter?.(item.filterKey);
+                            if (item.actionType === 'tax_checklist') {
+                              onOpenTaxChecklist?.();
+                            } else if (item.filterKey) {
+                              onSelectNotificationFilter?.(item.filterKey);
+                            }
                           }}
                           className="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 transition flex items-start justify-between gap-2.5 cursor-pointer"
                         >
@@ -351,146 +399,282 @@ export default function HeaderBar({
         </div>
       </header>
 
-      {/* 좌측 상단 메뉴 서랍 (Drawer) */}
+      {/* 좌측 상단 메뉴 서랍 (≡ → 설정 → 알림 개별 ON/OFF) */}
       {isNavDrawerOpen && (
         <div
-          onClick={() => setIsNavDrawerOpen(false)}
+          onClick={closeDrawer}
           className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex"
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="w-72 max-w-[82vw] bg-white h-full shadow-2xl border-r border-slate-200 p-5 flex flex-col justify-between gap-4 overflow-y-auto"
+            className="w-80 max-w-[85vw] bg-white h-full shadow-2xl border-r border-slate-200 p-5 flex flex-col justify-between gap-4 overflow-y-auto"
           >
-            <div className="space-y-5">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                <div className="inline-flex items-center gap-2 text-sm font-extrabold text-blue-600">
-                  <Building2 className="w-4 h-4" />
-                  <span>{APP_NAME}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsNavDrawerOpen(false)}
-                  aria-label="메뉴 닫기"
-                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="space-y-1">
-                <div className="px-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  바로가기
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsNavDrawerOpen(false);
-                    onGoHome?.();
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  <Home className="w-4 h-4 text-blue-600" />
-                  <span>대시보드 홈</span>
-                </button>
-              </div>
-
-              {buildings.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="px-2 text-[11px] font-bold text-slate-400">
-                    건물 선택 ({buildings.length})
+            {drawerView === 'main' && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div className="inline-flex items-center gap-2 text-sm font-extrabold text-blue-600">
+                    <Building2 className="w-4 h-4" />
+                    <span>{APP_NAME}</span>
                   </div>
-                  <div className="space-y-1">
-                    {buildings.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectBuilding?.('all');
-                          setIsNavDrawerOpen(false);
-                        }}
-                        className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
-                          selectedBuildingId === 'all'
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'text-slate-600 hover:bg-slate-50'
-                        }`}
-                      >
-                        전체 건물 보기
-                      </button>
-                    )}
-                    {buildings.map((b) => {
-                      const active = selectedBuildingId === b.id;
-                      return (
-                        <button
-                          key={b.id}
-                          type="button"
-                          onClick={() => {
-                            onSelectBuilding?.(b.id);
-                            setIsNavDrawerOpen(false);
-                          }}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold truncate transition cursor-pointer ${
-                            active
-                              ? 'bg-blue-50 text-blue-700 font-bold'
-                              : 'text-slate-700 hover:bg-slate-50'
-                          }`}
-                        >
-                          {b.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                <div className="px-2 text-[11px] font-bold text-slate-400">
-                  등록 · 권한 관리
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsNavDrawerOpen(false);
-                    onOpenBuildingModal?.();
-                  }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  <Plus className="w-4 h-4 text-slate-600" />
-                  <span>새 건물 등록</span>
-                </button>
-
-                {canEditData && buildings.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsNavDrawerOpen(false);
-                      onOpenAddUnitModal?.();
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-blue-700 bg-blue-50/70 hover:bg-blue-100/70 transition cursor-pointer"
+                    onClick={closeDrawer}
+                    aria-label="메뉴 닫기"
+                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
                   >
-                    <Plus className="w-4 h-4 text-blue-600" />
-                    <span>호실 · 계약 추가</span>
+                    <X className="w-4 h-4" />
                   </button>
-                )}
+                </div>
 
-                {ownedBuildingsCount > 0 && (
+                <div className="space-y-1">
+                  <div className="px-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    바로가기
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setIsNavDrawerOpen(false);
-                      onOpenMembersModal?.();
+                      closeDrawer();
+                      onGoHome?.();
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                   >
-                    <Users className="w-4 h-4 text-slate-600" />
-                    <span>대리인 · 멤버 관리</span>
+                    <Home className="w-4 h-4 text-blue-600" />
+                    <span>대시보드 홈</span>
                   </button>
+
+                  {onOpenTaxChecklist && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeDrawer();
+                        onOpenTaxChecklist();
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <CalendarCheck2 className="w-4 h-4 text-emerald-600" />
+                        <span>연간 세무 일정 체크리스트</span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </button>
+                  )}
+                </div>
+
+                {buildings.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="px-2 text-[11px] font-bold text-slate-400">
+                      건물 선택 ({buildings.length})
+                    </div>
+                    <div className="space-y-1">
+                      {buildings.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onSelectBuilding?.('all');
+                            closeDrawer();
+                          }}
+                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                            selectedBuildingId === 'all'
+                              ? 'bg-blue-50 text-blue-700'
+                              : 'text-slate-600 hover:bg-slate-50'
+                          }`}
+                        >
+                          전체 건물 보기
+                        </button>
+                      )}
+                      {buildings.map((b) => {
+                        const active = selectedBuildingId === b.id;
+                        return (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() => {
+                              onSelectBuilding?.(b.id);
+                              closeDrawer();
+                            }}
+                            className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold truncate transition cursor-pointer ${
+                              active
+                                ? 'bg-blue-50 text-blue-700 font-bold'
+                                : 'text-slate-700 hover:bg-slate-50'
+                            }`}
+                          >
+                            {b.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 )}
+
+                <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                  <div className="px-2 text-[11px] font-bold text-slate-400">
+                    등록 · 권한 · 설정
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeDrawer();
+                      onOpenBuildingModal?.();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4 text-slate-600" />
+                    <span>새 건물 등록</span>
+                  </button>
+
+                  {canEditData && buildings.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeDrawer();
+                        onOpenAddUnitModal?.();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-blue-700 bg-blue-50/70 hover:bg-blue-100/70 transition cursor-pointer"
+                    >
+                      <Plus className="w-4 h-4 text-blue-600" />
+                      <span>호실 · 계약 추가</span>
+                    </button>
+                  )}
+
+                  {ownedBuildingsCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeDrawer();
+                        onOpenMembersModal?.();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    >
+                      <Users className="w-4 h-4 text-slate-600" />
+                      <span>대리인 · 멤버 관리</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setDrawerView('settings')}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 hover:bg-slate-100 transition cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      <Settings className="w-4 h-4 text-slate-600" />
+                      <span>설정</span>
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
+
+            {drawerView === 'settings' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setDrawerView('main')}
+                    className="inline-flex items-center gap-1.5 text-sm font-extrabold text-slate-900 hover:text-blue-600 transition cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>설정</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeDrawer}
+                    aria-label="메뉴 닫기"
+                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDrawerView('notifications')}
+                  className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <Bell className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-extrabold text-slate-900">알림</div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        보유세·신고세금·수납·만기 알림 각각 켜고 끄기
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+              </div>
+            )}
+
+            {drawerView === 'notifications' && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setDrawerView('settings')}
+                    className="inline-flex items-center gap-1.5 text-sm font-extrabold text-slate-900 hover:text-blue-600 transition cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span>알림</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeDrawer}
+                    aria-label="메뉴 닫기"
+                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  알림 기능을 항목별로 각각 켜고 끌 수 있습니다.
+                </p>
+
+                <div className="space-y-2.5">
+                  {NOTIFICATION_TOGGLE_ITEMS.map((item) => {
+                    const enabled = Boolean(notificationSettings?.[item.key]);
+                    return (
+                      <div
+                        key={item.key}
+                        className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-slate-200 bg-slate-50/70"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-slate-900">{item.title}</div>
+                          <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            {item.desc}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={enabled}
+                          aria-label={item.title}
+                          onClick={() => onToggleNotificationSetting?.(item.key)}
+                          className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
+                            enabled ? 'bg-blue-600' : 'bg-slate-300'
+                          }`}
+                        >
+                          <span
+                            className={`block w-5 h-5 rounded-full bg-white shadow-xs transition-transform ${
+                              enabled ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="pt-3 border-t border-slate-100 space-y-1">
               <button
                 type="button"
                 onClick={() => {
-                  setIsNavDrawerOpen(false);
+                  closeDrawer();
                   onOpenMyPage?.();
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
@@ -501,7 +685,7 @@ export default function HeaderBar({
               <button
                 type="button"
                 onClick={() => {
-                  setIsNavDrawerOpen(false);
+                  closeDrawer();
                   onSignOut?.();
                 }}
                 className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"

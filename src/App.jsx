@@ -1,5 +1,11 @@
 ﻿import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { Eye, FileClock, AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import {
+  Eye,
+  FileClock,
+  AlertTriangle,
+  CheckCircle2,
+  X,
+} from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import {
   formatYearMonth,
@@ -35,6 +41,79 @@ import UnitDetailModal from './components/modals/UnitDetailModal';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30분
 const LAST_ACTIVITY_KEY = 'imdaecheck_last_activity_at';
+const NOTIFICATION_SETTINGS_KEY = 'imdaecheck_notification_settings_v1';
+
+const DEFAULT_NOTIFICATION_SETTINGS = {
+  propertyTax: true,    // 보유세 (재산세 7·9월, 종합부동산세 11·12월)
+  filingTax: true,      // 신고·납부 세금 (부가가치세 1·7월, 종합소득세 5월)
+  monthlyBilling: true, // 월세 입금·연체·선청구 계산서 발행 알림
+  leaseExpiry: true,    // 계약 만기 90일 이내 알림
+};
+
+const NOTIFICATION_LABELS = {
+  propertyTax: '보유세 알림',
+  filingTax: '신고·납부 세금 알림',
+  monthlyBilling: '월세·선청구 발행 알림',
+  leaseExpiry: '계약 만기 알림',
+};
+
+// 매년 돌아오는 주요 세금 시즌 (실제 과세 대상·세법 개정에 따라 지자체/홈택스 안내 확인 필요)
+const ANNUAL_TAX_EVENTS = [
+  {
+    code: 'vat_2',
+    category: 'filing', // 'property' | 'filing'
+    title: '부가가치세 (제2기 확정)',
+    periodLabel: '매년 1월 1일 ~ 1월 25일',
+    alertStartMmDd: '01-05',
+    dueMmDd: '01-25',
+    agency: '국세 · 홈택스',
+  },
+  {
+    code: 'income_tax',
+    category: 'filing',
+    title: '종합소득세',
+    periodLabel: '매년 5월 1일 ~ 5월 31일',
+    alertStartMmDd: '05-01',
+    dueMmDd: '05-31',
+    agency: '국세 · 홈택스',
+  },
+  {
+    code: 'vat_1',
+    category: 'filing',
+    title: '부가가치세 (제1기 확정)',
+    periodLabel: '매년 7월 1일 ~ 7월 25일',
+    alertStartMmDd: '07-05',
+    dueMmDd: '07-25',
+    agency: '국세 · 홈택스',
+  },
+  {
+    code: 'prop_tax_7',
+    category: 'property',
+    title: '재산세 (건축물·주택 1기)',
+    periodLabel: '매년 7월 16일 ~ 7월 31일',
+    alertStartMmDd: '07-05',
+    dueMmDd: '07-31',
+    agency: '지방세 · 위택스',
+  },
+  {
+    code: 'prop_tax_9',
+    category: 'property',
+    title: '재산세 (토지·주택 2기)',
+    periodLabel: '매년 9월 16일 ~ 9월 30일',
+    alertStartMmDd: '09-05',
+    dueMmDd: '09-30',
+    agency: '지방세 · 위택스',
+  },
+  {
+    code: 'comp_real_estate',
+    category: 'property',
+    title: '종합부동산세',
+    periodLabel: '매년 12월 1일 ~ 12월 15일',
+    alertStartMmDd: '11-20',
+    dueMmDd: '12-15',
+    agency: '국세 · 홈택스',
+  },
+];
 
 const INITIAL_NEW_UNIT_FORM = (todayStr) => ({
   building_id: '',
@@ -71,6 +150,49 @@ const INITIAL_BROKER_FORM = {
   memo: '',
 };
 
+function loadNotificationSettings() {
+  if (typeof window === 'undefined') return { ...DEFAULT_NOTIFICATION_SETTINGS };
+  try {
+    const raw = window.localStorage.getItem(NOTIFICATION_SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_NOTIFICATION_SETTINGS };
+    const parsed = JSON.parse(raw);
+    return {
+      propertyTax:
+        typeof parsed?.propertyTax === 'boolean'
+          ? parsed.propertyTax
+          : DEFAULT_NOTIFICATION_SETTINGS.propertyTax,
+      filingTax:
+        typeof parsed?.filingTax === 'boolean'
+          ? parsed.filingTax
+          : DEFAULT_NOTIFICATION_SETTINGS.filingTax,
+      monthlyBilling:
+        typeof parsed?.monthlyBilling === 'boolean'
+          ? parsed.monthlyBilling
+          : DEFAULT_NOTIFICATION_SETTINGS.monthlyBilling,
+      leaseExpiry:
+        typeof parsed?.leaseExpiry === 'boolean'
+          ? parsed.leaseExpiry
+          : DEFAULT_NOTIFICATION_SETTINGS.leaseExpiry,
+    };
+  } catch (_) {
+    return { ...DEFAULT_NOTIFICATION_SETTINGS };
+  }
+}
+
+function getActiveTaxEventsForDate(todayStr) {
+  if (!todayStr || todayStr.length < 10) return [];
+  const year = Number(todayStr.slice(0, 4));
+  const mmDd = todayStr.slice(5, 10);
+
+  return ANNUAL_TAX_EVENTS.filter(
+    (ev) => mmDd >= ev.alertStartMmDd && mmDd <= ev.dueMmDd
+  ).map((ev) => ({
+    ...ev,
+    year,
+    dueDateStr: `${year}-${ev.dueMmDd}`,
+  }));
+}
+
 function detectEmailVerifiedFromUrl() {
   if (typeof window === 'undefined') return false;
   const searchParams = new URLSearchParams(window.location.search);
@@ -89,9 +211,6 @@ function detectPasswordResetFromUrl() {
   return searchParams.get('reset') === '1' || hashParams.get('type') === 'recovery';
 }
 
-/**
- * SaaS 사용자 친화적 인증 오류 메시지 변환
- */
 function getFriendlyAuthError(rawMessage = '', mode = 'login') {
   const msg = String(rawMessage || '').toLowerCase();
 
@@ -110,9 +229,6 @@ function getFriendlyAuthError(rawMessage = '', mode = 'login') {
   return '처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.';
 }
 
-/**
- * 선청구(매월 N일 세금계산서 먼저 청구 발행 → 월말 입금) 상태 계산
- */
 function getPreBillingInfo(lease, payment, year, month, todayStr) {
   if (!lease || lease.invoice_timing !== 'pre_billing') return null;
 
@@ -190,6 +306,9 @@ export default function App() {
 
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [accountMessage, setAccountMessage] = useState({ type: '', text: '' });
+
+  // 알림 설정(개별 ON/OFF)
+  const [notificationSettings, setNotificationSettings] = useState(() => loadNotificationSettings());
 
   const [selectedYear, setSelectedYear] = useState(todayYear);
   const [selectedMonth, setSelectedMonth] = useState(todayMonth);
@@ -312,6 +431,32 @@ export default function App() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(notificationSettings));
+    } catch (_) {
+      // 스토리지 오류 무시
+    }
+  }, [notificationSettings]);
+
+  const handleToggleNotificationSetting = useCallback(
+    (key) => {
+      setNotificationSettings((prev) => {
+        const nextVal = !prev[key];
+        const label = NOTIFICATION_LABELS[key];
+        if (label) {
+          showToast(`${label} ${nextVal ? '켜짐' : '꺼짐'}`);
+        }
+        return {
+          ...prev,
+          [key]: nextVal,
+        };
+      });
+    },
+    [showToast]
+  );
 
   const resetAccountScopedState = useCallback(() => {
     setBuildings([]);
@@ -505,10 +650,8 @@ export default function App() {
       return false;
     };
 
-    // 앱을 열거나 복귀했을 때 이미 30분이 지났는지 즉시 검사
     if (checkIdleTimeout()) return;
 
-    // 잦은 이벤트(스크롤·터치)로 localStorage 쓰기가 과도해지지 않도록 5초 간격 쓰로틀링
     let lastRecorded = 0;
     const recordActivity = () => {
       if (isLoggingOutIdleRef.current) return;
@@ -531,7 +674,6 @@ export default function App() {
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     window.addEventListener('focus', handleVisibilityOrFocus);
 
-    // 다른 탭에서 활동하거나 로그아웃했을 때 동기화
     const handleStorageSync = (e) => {
       if (e.key === LAST_ACTIVITY_KEY && !e.newValue) {
         checkIdleTimeout();
@@ -1393,44 +1535,78 @@ export default function App() {
     };
   }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr]);
 
-  const notificationItems = useMemo(
-    () => [
-      {
-        key: 'overdue',
-        filterKey: 'overdue',
-        title: '납부일 경과 (연체 확인)',
-        subtitle: '약정 납부일이 지난 미납 호실',
-        count: summary.overdueCount,
-      },
-      {
-        key: 'tax_needed',
-        filterKey: 'tax_needed',
-        title: '세금계산서 발행 필요',
-        subtitle: '입금 완료 후 계산서 미발행 건',
-        count: summary.unissuedTaxCount,
-      },
-      {
-        key: 'pre_billing_due',
-        filterKey: 'pre_billing_due',
-        title: '선청구 계산서 발행 도래',
-        subtitle: `${currentMonthLabel} 청구 발행일 대상`,
-        count: summary.preBillingDueCount,
-      },
-      {
+  // 올해 기준 시즌 세무 알림 (알림 설정 ON/OFF 반영)
+  const activeTaxAlerts = useMemo(() => {
+    const rawAlerts = getActiveTaxEventsForDate(todayStr);
+    return rawAlerts.filter((ev) =>
+      ev.category === 'property' ? notificationSettings.propertyTax : notificationSettings.filingTax
+    );
+  }, [todayStr, notificationSettings.propertyTax, notificationSettings.filingTax]);
+
+  const notificationItems = useMemo(() => {
+    const items = [];
+
+    if (notificationSettings.monthlyBilling) {
+      items.push(
+        {
+          key: 'overdue',
+          filterKey: 'overdue',
+          title: '납부일 경과 (연체 확인)',
+          subtitle: '약정 납부일이 지난 미납 호실',
+          count: summary.overdueCount,
+        },
+        {
+          key: 'tax_needed',
+          filterKey: 'tax_needed',
+          title: '세금계산서 발행 필요',
+          subtitle: '입금 완료 후 계산서 미발행 건',
+          count: summary.unissuedTaxCount,
+        },
+        {
+          key: 'pre_billing_due',
+          filterKey: 'pre_billing_due',
+          title: '선청구 계산서 발행 도래',
+          subtitle: `${currentMonthLabel} 청구 발행일 대상`,
+          count: summary.preBillingDueCount,
+        }
+      );
+    }
+
+    if (notificationSettings.leaseExpiry) {
+      items.push({
         key: 'expiring_90',
         filterKey: 'expiring_90',
         title: '계약 만기 90일 이내',
         subtitle: '갱신·협의 안내가 필요한 계약',
         count: summary.expiring90Count,
-      },
-    ],
-    [
-      summary.overdueCount,
-      summary.unissuedTaxCount,
-      summary.preBillingDueCount,
-      summary.expiring90Count,
-      currentMonthLabel,
-    ]
+      });
+    }
+
+    activeTaxAlerts.forEach((ev) => {
+      items.push({
+        key: `tax_${ev.code}`,
+        actionType: 'tax_settings',
+        title: `${ev.title} (${ev.dueDateStr.slice(5)})`,
+        subtitle: `${ev.agency} · ${ev.periodLabel}`,
+        count: 1,
+      });
+    });
+
+    return items;
+  }, [
+    notificationSettings.monthlyBilling,
+    notificationSettings.leaseExpiry,
+    summary.overdueCount,
+    summary.unissuedTaxCount,
+    summary.preBillingDueCount,
+    summary.expiring90Count,
+    currentMonthLabel,
+    activeTaxAlerts,
+  ]);
+
+  const unreadNotificationCount = useMemo(
+    () => notificationItems.reduce((acc, item) => acc + Number(item.count || 0), 0),
+    [notificationItems]
   );
 
   const filteredAndSortedUnits = useMemo(() => {
@@ -2244,10 +2420,10 @@ export default function App() {
     [detailUnit?.activeLease, todayStr]
   );
 
-  const preBillingDueItems = useMemo(
-    () => buildingScopedUnits.filter((u) => u.activeLease && u.preBillingInfo?.isDueOrToday),
-    [buildingScopedUnits]
-  );
+  const preBillingDueItems = useMemo(() => {
+    if (!notificationSettings.monthlyBilling) return [];
+    return buildingScopedUnits.filter((u) => u.activeLease && u.preBillingInfo?.isDueOrToday);
+  }, [buildingScopedUnits, notificationSettings.monthlyBilling]);
 
   if (isEmailVerifiedLanding) {
     return (
@@ -2404,7 +2580,10 @@ export default function App() {
         onOpenBuildingModal={() => setShowBuildingModal(true)}
         onOpenAddUnitModal={openAddUnitModal}
         onOpenMembersModal={openMembersModal}
+        notificationSettings={notificationSettings}
+        onToggleNotificationSetting={handleToggleNotificationSetting}
         notificationItems={notificationItems}
+        unreadNotificationCount={unreadNotificationCount}
         onSelectNotificationFilter={(nextFilter) => setFilter(nextFilter)}
         onCloseBuildingMenu={() => setIsBuildingMenuOpen(false)}
         onGoHome={handleGoHome}
@@ -2662,7 +2841,7 @@ export default function App() {
         newPassword={newPassword}
         setNewPassword={setNewPassword}
         newPasswordConfirm={newPasswordConfirm}
-        setNewPasswordConfirm={newPasswordConfirm}
+        setNewPasswordConfirm={setNewPasswordConfirm}
         savingPassword={savingPassword}
         passwordMessage={passwordMessage}
         deletingAccount={deletingAccount}
