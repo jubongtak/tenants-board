@@ -1,5 +1,5 @@
 ﻿import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
-import { Eye, FileClock, AlertTriangle, X } from 'lucide-react';
+import { Eye, FileClock, AlertTriangle, CheckCircle2, X } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import {
   formatYearMonth,
@@ -204,6 +204,7 @@ export default function App() {
   const [sortBy, setSortBy] = useState('unit_no');
   const [bulkProcessing, setBulkProcessing] = useState(false);
   const [copiedBroadcast, setCopiedBroadcast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
 
   const [showBuildingModal, setShowBuildingModal] = useState(false);
   const [newBuildingName, setNewBuildingName] = useState('');
@@ -282,11 +283,31 @@ export default function App() {
 
   const fetchSeqRef = useRef(0);
   const prevUserIdRef = useRef(null);
+  const toastTimerRef = useRef(null);
 
   const currentYearMonth = formatYearMonth(selectedYear, selectedMonth);
   const currentMonthLabel = `${selectedYear}년 ${selectedMonth}월`;
   const shortMonthLabel = `${selectedMonth}월분`;
   const currentUserId = session?.user?.id || null;
+
+  const showToast = useCallback((message) => {
+    if (!message) return;
+    setToastMessage(message);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage('');
+    }, 2400);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const resetAccountScopedState = useCallback(() => {
     setBuildings([]);
@@ -876,6 +897,7 @@ export default function App() {
       setShowBuildingModal(false);
       await fetchDashboardData();
       setSelectedBuildingId(data.id);
+      showToast(`"${data.name}" 건물이 등록되었습니다.`);
 
       if (wasFirstBuilding) {
         setNewUnitForm({
@@ -911,6 +933,7 @@ export default function App() {
     if (selectedBuildingId === building.id) setSelectedBuildingId('all');
     setIsBuildingMenuOpen(false);
     await fetchDashboardData();
+    showToast(`"${building.name}" 건물이 삭제되었습니다.`);
   }
 
   function openMembersModal() {
@@ -945,11 +968,13 @@ export default function App() {
     }
     setMemberEmailInput('');
     await fetchDashboardData();
+    showToast('대리인 계정이 연결되었습니다.');
   }
 
   async function handleRemoveMember(memberId) {
     await supabase.from('building_members').delete().eq('id', memberId);
     await fetchDashboardData();
+    showToast('대리인 연결이 해제되었습니다.');
   }
 
   function openSmsModal(item) {
@@ -1024,6 +1049,7 @@ export default function App() {
     if (!smsBody) return;
     navigator.clipboard.writeText(smsBody);
     setSmsCopied(true);
+    showToast(`${smsModalItem?.unit_no || ''} 안내 문구가 복사되었습니다.`);
     setTimeout(() => setSmsCopied(false), 1600);
   }
 
@@ -1057,13 +1083,14 @@ export default function App() {
     const targetBuilding = buildings.find((b) => b.id === newUnitForm.building_id);
     const ownerUserId = targetBuilding?.user_id || session.user.id;
     const isLeased = newUnitForm.unit_status === 'leased';
+    const cleanUnitNo = newUnitForm.unit_no.trim();
 
     const { data: unitRow, error: unitErr } = await supabase
       .from('units')
       .insert({
         user_id: ownerUserId,
         building_id: newUnitForm.building_id,
-        unit_no: newUnitForm.unit_no.trim(),
+        unit_no: cleanUnitNo,
         status: isLeased ? 'leased' : 'vacant',
         memo: newUnitForm.unit_memo.trim() || null,
       })
@@ -1161,6 +1188,11 @@ export default function App() {
     setShowAddUnitModal(false);
     setIsOnboardingUnitFlow(false);
     await fetchDashboardData();
+    showToast(
+      isLeased
+        ? `${cleanUnitNo} 호실과 임대 계약이 등록되었습니다.`
+        : `${cleanUnitNo} 공실이 등록되었습니다.`
+    );
   }
 
   const buildingScopedUnits = useMemo(() => {
@@ -1279,6 +1311,46 @@ export default function App() {
     };
   }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr]);
 
+  const notificationItems = useMemo(
+    () => [
+      {
+        key: 'overdue',
+        filterKey: 'overdue',
+        title: '납부일 경과 (연체 확인)',
+        subtitle: '약정 납부일이 지난 미납 호실',
+        count: summary.overdueCount,
+      },
+      {
+        key: 'tax_needed',
+        filterKey: 'tax_needed',
+        title: '세금계산서 발행 필요',
+        subtitle: '입금 완료 후 계산서 미발행 건',
+        count: summary.unissuedTaxCount,
+      },
+      {
+        key: 'pre_billing_due',
+        filterKey: 'pre_billing_due',
+        title: '선청구 계산서 발행 도래',
+        subtitle: `${currentMonthLabel} 청구 발행일 대상`,
+        count: summary.preBillingDueCount,
+      },
+      {
+        key: 'expiring_90',
+        filterKey: 'expiring_90',
+        title: '계약 만기 90일 이내',
+        subtitle: '갱신·협의 안내가 필요한 계약',
+        count: summary.expiring90Count,
+      },
+    ],
+    [
+      summary.overdueCount,
+      summary.unissuedTaxCount,
+      summary.preBillingDueCount,
+      summary.expiring90Count,
+      currentMonthLabel,
+    ]
+  );
+
   const filteredAndSortedUnits = useMemo(() => {
     const filtered = buildingScopedUnits.filter((item) => {
       if (filter === 'pre_billing_due') {
@@ -1377,6 +1449,7 @@ export default function App() {
     ].join('\n');
     navigator.clipboard.writeText(text);
     setCopiedBroadcast(true);
+    showToast(`입주사 ${targets.length}곳 안내 공지 문구가 복사되었습니다.`);
     setTimeout(() => setCopiedBroadcast(false), 1800);
   }
 
@@ -1462,6 +1535,7 @@ export default function App() {
       return;
     }
     await fetchDashboardData();
+    showToast(`${currentMonthLabel} 청구 스케줄 ${targets.length}건이 생성되었습니다.`);
   }
 
   async function handleBulkMarkPaid() {
@@ -1493,6 +1567,7 @@ export default function App() {
     }
     setBulkProcessing(false);
     await fetchDashboardData();
+    showToast(`${unpaidItems.length}개 호실이 입금완료 처리되었습니다.`);
   }
 
   async function handleOpenPaymentModal(item) {
@@ -1527,6 +1602,7 @@ export default function App() {
     const shouldOpenTax =
       !alreadyBilled && paymentModalItem.currentPayment.tax_invoice_status === 'unissued';
     const targetUnitId = paymentModalItem.id;
+    const targetUnitNo = paymentModalItem.unit_no;
 
     const { error } = await supabase
       .from('rent_invoices_payments')
@@ -1537,6 +1613,7 @@ export default function App() {
     if (!error) {
       setPaymentModalItem(null);
       const refreshedUnits = await fetchDashboardData();
+      showToast(`${targetUnitNo} 입금이 확인되었습니다.`);
       if (shouldOpenTax) {
         const latestItem =
           refreshedUnits.find((u) => u.id === targetUnitId) || {
@@ -1556,6 +1633,7 @@ export default function App() {
   async function handleCancelPayment() {
     if (!paymentModalItem?.currentPayment) return;
     setSavingPayment(true);
+    const targetUnitNo = paymentModalItem.unit_no;
     const { error } = await supabase
       .from('rent_invoices_payments')
       .update({ is_paid: false, paid_date: null, paid_amount: null })
@@ -1564,6 +1642,7 @@ export default function App() {
     if (!error) {
       setPaymentModalItem(null);
       await fetchDashboardData();
+      showToast(`${targetUnitNo} 입금 처리가 취소되었습니다.`);
     }
   }
 
@@ -1588,6 +1667,9 @@ export default function App() {
     if (!text) return;
     navigator.clipboard.writeText(String(text));
     setCopiedField(label);
+    if (label !== 'all') {
+      showToast('클립보드에 복사되었습니다.');
+    }
     setTimeout(() => setCopiedField(''), 1500);
   }
 
@@ -1609,11 +1691,13 @@ export default function App() {
       `합계금액: ${Number(p?.total_amount || 0).toLocaleString()}원`,
     ].join('\n');
     copyText('all', summaryText);
+    showToast(`${item.unit_no} 세금계산서 발행 정보가 복사되었습니다.`);
   }
 
   async function handleConfirmTaxIssued() {
     if (!selectedInvoiceItem?.currentPayment || !canEditData) return;
     setSubmitting(true);
+    const targetUnitNo = selectedInvoiceItem.unit_no;
 
     if (
       selectedInvoiceItem.tenant?.id &&
@@ -1643,6 +1727,7 @@ export default function App() {
     if (!error) {
       setSelectedInvoiceItem(null);
       await fetchDashboardData();
+      showToast(`${targetUnitNo} 세금계산서 발행이 기록되었습니다.`);
     }
   }
 
@@ -1790,6 +1875,7 @@ export default function App() {
       if (updatedUnit) {
         setDetailUnit(updatedUnit);
       }
+      showToast(`${detailUnit.unit_no} 정보가 저장되었습니다.`);
       return true;
     } finally {
       setSavingDetail(false);
@@ -1806,6 +1892,7 @@ export default function App() {
       return;
     }
 
+    const targetUnitNo = detailUnit.unit_no;
     setEndingLease(true);
     await supabase
       .from('leases')
@@ -1815,6 +1902,7 @@ export default function App() {
     setEndingLease(false);
     setDetailUnit(null);
     await fetchDashboardData();
+    showToast(`${targetUnitNo} 계약이 종료되고 공실로 전환되었습니다.`);
   }
 
   async function handleUploadInspection(e) {
@@ -1872,6 +1960,9 @@ export default function App() {
       setPhotoMemo('');
       setPhotoFiles([]);
       await fetchInspections(detailUnit.id);
+      if (!hadUploadError) {
+        showToast(`사진 ${rowsToInsert.length}장이 저장되었습니다.`);
+      }
       return !hadUploadError;
     } finally {
       setUploadingPhoto(false);
@@ -1929,6 +2020,7 @@ export default function App() {
       }
       setEditingInspection(null);
       await fetchInspections(detailUnit.id);
+      showToast('사진 정보가 수정되었습니다.');
       return true;
     } finally {
       setSavingInspectionEdit(false);
@@ -1944,6 +2036,7 @@ export default function App() {
     }
     if (editingInspection?.id === inspId) setEditingInspection(null);
     await fetchInspections(detailUnit.id);
+    showToast('사진이 삭제되었습니다.');
     return true;
   }
 
@@ -1983,6 +2076,7 @@ export default function App() {
 
     setBrokerForm(INITIAL_BROKER_FORM);
     await fetchBrokerListings(detailUnit.id);
+    showToast('중개 매물 기록이 추가되었습니다.');
     return true;
   }
 
@@ -2018,6 +2112,7 @@ export default function App() {
     }
 
     await fetchBrokerListings(detailUnit.id);
+    showToast('중개 매물 정보가 수정되었습니다.');
     return true;
   }
 
@@ -2035,6 +2130,7 @@ export default function App() {
     }
 
     await fetchBrokerListings(detailUnit.id);
+    showToast('중개 매물 기록이 삭제되었습니다.');
     return true;
   }
 
@@ -2051,6 +2147,9 @@ export default function App() {
       return;
     }
     if (detailUnit) await fetchBrokerListings(detailUnit.id);
+    showToast(
+      `중개 매물 상태가 "${nextStatus === 'active' ? '진행중' : '종료됨'}"으로 변경되었습니다.`
+    );
   }
 
   const currentBuildingMembers = useMemo(
@@ -2215,6 +2314,16 @@ export default function App() {
         setIsMonthPickerOpen={setIsMonthPickerOpen}
         pickerYear={pickerYear}
         setPickerYear={setPickerYear}
+        buildings={buildings}
+        selectedBuildingId={selectedBuildingId}
+        onSelectBuilding={(bId) => setSelectedBuildingId(bId)}
+        ownedBuildingsCount={ownedBuildings.length}
+        canEditData={canEditData}
+        onOpenBuildingModal={() => setShowBuildingModal(true)}
+        onOpenAddUnitModal={openAddUnitModal}
+        onOpenMembersModal={openMembersModal}
+        notificationItems={notificationItems}
+        onSelectNotificationFilter={(nextFilter) => setFilter(nextFilter)}
         onCloseBuildingMenu={() => setIsBuildingMenuOpen(false)}
         onGoHome={handleGoHome}
         onShiftMonth={handleShiftMonth}
@@ -2606,6 +2715,16 @@ export default function App() {
         onDeleteBrokerListing={handleDeleteBrokerListing}
         onToggleListingStatus={handleToggleListingStatus}
       />
+
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-4 right-4 z-[70] max-w-sm bg-slate-900 text-white text-xs font-semibold rounded-2xl px-4 py-3 shadow-xl border border-slate-700/80 flex items-center gap-2.5"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,114 +1,141 @@
 import React from 'react';
+import { Building2, Wallet, TrendingUp, ClipboardCheck } from 'lucide-react';
+import { formatKoreanAmountPreview } from '../utils/leaseHelpers';
 
-export default function SummarySection({ summary, currentMonthLabel, shortMonthLabel }) {
+export default function SummarySection({
+  summary,
+  currentMonthLabel,
+  shortMonthLabel,
+}) {
+  const totalUnits = Number(summary.leasedCount || 0) + Number(summary.vacantCount || 0);
+  const grandBilled =
+    Number(summary.paidAmountSum || 0) +
+    Number(summary.overdueAmountSum || 0) +
+    Number(summary.scheduledAmountSum || 0);
+  const collectionRate =
+    grandBilled > 0 ? Math.round((Number(summary.paidAmountSum || 0) / grandBilled) * 100) : 0;
+
   return (
-    <div className="space-y-2.5 sm:space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
-          <div>
-            <div className="text-xs font-medium text-slate-500">임대 현황 · 보증금</div>
-            <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1">
-              {summary.leasedCount}개 호실
-              {summary.totalDeposit > 0 && (
-                <span className="text-xs sm:text-sm font-bold text-slate-600 ml-1.5">
-                  · 보증금 {(summary.totalDeposit / 10000).toLocaleString()}만
+    <section aria-label="월별 임대 요약" className="space-y-3">
+      {/* 2x2 핵심 요약 카드 그리드 */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+        {/* 카드 1: 호실 현황 · 보증금 */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-2 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-500">임대 현황 · 보증금</span>
+            <span className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+              <Building2 className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums">
+              {totalUnits}개 호실
+            </div>
+            <div className="text-xs sm:text-sm font-bold text-blue-700 tabular-nums">
+              보증금 {formatKoreanAmountPreview(summary.totalDeposit)}
+            </div>
+          </div>
+          <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>임대 {summary.leasedCount}개</span>
+            <span>·</span>
+            <span>공실 {summary.vacantCount}개</span>
+            <span>·</span>
+            <span>묵시적 갱신 {summary.autoRenewedCount}건</span>
+          </div>
+        </div>
+
+        {/* 카드 2: 이번 달 월세·관리비 */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-2 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-500">
+              {currentMonthLabel} 월세
+            </span>
+            <span className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <Wallet className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="text-xl sm:text-2xl font-extrabold text-indigo-700 tabular-nums">
+            {formatKoreanAmountPreview(summary.currentTotalRent)}
+          </div>
+          <div className="text-[11px] text-slate-500">
+            관리비 {formatKoreanAmountPreview(summary.currentTotalMaint)} ·{' '}
+            {shortMonthLabel} 청구 기준
+          </div>
+        </div>
+
+        {/* 카드 3: 수납 현황 & 진행 바 */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-2.5 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-500">
+              {shortMonthLabel} 수납 현황
+            </span>
+            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700 tabular-nums">
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>수납률 {collectionRate}%</span>
+            </span>
+          </div>
+
+          <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex">
+            <div
+              style={{ width: `${summary.paidPct}%` }}
+              className="bg-emerald-500 h-full transition-all duration-300"
+            />
+            <div
+              style={{ width: `${summary.scheduledPct}%` }}
+              className="bg-amber-400 h-full transition-all duration-300"
+            />
+            <div
+              style={{ width: `${summary.overduePct}%` }}
+              className="bg-rose-500 h-full transition-all duration-300"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] tabular-nums">
+            <span className="text-emerald-700 font-semibold">
+              완납 {formatKoreanAmountPreview(summary.paidAmountSum)} ({summary.paidCount})
+            </span>
+            <span className="text-amber-700 font-medium">
+              예정·대기 {formatKoreanAmountPreview(summary.scheduledAmountSum)}
+            </span>
+            <span className="text-rose-700 font-semibold">
+              경과 {formatKoreanAmountPreview(summary.overdueAmountSum)} ({summary.overdueCount})
+            </span>
+          </div>
+        </div>
+
+        {/* 카드 4: 오늘 할 일 · 세금계산서 */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-2 shadow-2xs">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-slate-500">
+              {shortMonthLabel} 할 일 · 세금계산서
+            </span>
+            <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              <ClipboardCheck className="w-4 h-4" />
+            </span>
+          </div>
+          <div className="flex items-baseline gap-3 tabular-nums">
+            <span className="text-xl sm:text-2xl font-extrabold text-slate-900">
+              미납 {summary.unpaidCount}건
+            </span>
+            <span className="text-sm font-extrabold text-amber-700">
+              · 계산서 발행 {summary.unissuedTaxCount}건
+            </span>
+          </div>
+          <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span>납부일 경과 {summary.overdueCount}건</span>
+            <span>·</span>
+            <span>만기 90일내 {summary.expiring90Count}건</span>
+            {summary.preBillingDueCount > 0 && (
+              <>
+                <span>·</span>
+                <span className="text-indigo-700 font-semibold">
+                  선청구 도래 {summary.preBillingDueCount}건
                 </span>
-              )}
-            </div>
-          </div>
-          <div className="text-xs text-emerald-600 font-semibold sm:mt-1 text-right sm:text-left">
-            공실 {summary.vacantCount}개 · 묵시적갱신 {summary.autoRenewedCount}개
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
-          <div>
-            <div className="text-xs font-medium text-slate-500">{currentMonthLabel} 월세</div>
-            <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-blue-700">
-              {(summary.currentTotalRent / 10000).toLocaleString()}만 원
-            </div>
-          </div>
-          <div className="text-xs text-slate-500 font-medium sm:mt-1 text-right sm:text-left">
-            관리비 {(summary.currentTotalMaint / 10000).toLocaleString()}만 원 별도
-          </div>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 flex sm:block items-center justify-between gap-2">
-          <div>
-            <div className="text-xs font-medium text-slate-500">{shortMonthLabel} 할 일</div>
-            <div className="text-lg sm:text-xl font-extrabold mt-0.5 sm:mt-1 text-amber-600">
-              미납 {summary.unpaidCount} · 발행 {summary.unissuedTaxCount}
-            </div>
-          </div>
-          <div className="text-xs text-slate-400 sm:mt-1 text-right sm:text-left">
-            {summary.overdueCount > 0 ? (
-              <span className="text-rose-600 font-bold">
-                납부일 경과 {summary.overdueCount}건
-              </span>
-            ) : (
-              `만기 90일내 ${summary.expiring90Count}개`
+              </>
             )}
           </div>
         </div>
       </div>
-
-      {summary.leasedCount > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-700">
-              {currentMonthLabel} 수납 현황 (VAT 포함 청구 기준)
-            </span>
-            <span className="font-bold text-emerald-700">
-              수납률 {summary.paidPct}% ({summary.paidCount}/{summary.leasedCount}호실)
-            </span>
-          </div>
-
-          <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex">
-            {summary.paidPct > 0 && (
-              <div
-                style={{ width: `${summary.paidPct}%` }}
-                className="bg-emerald-500 h-full transition-all"
-              />
-            )}
-            {summary.scheduledPct > 0 && (
-              <div
-                style={{ width: `${summary.scheduledPct}%` }}
-                className="bg-amber-400 h-full transition-all"
-              />
-            )}
-            {summary.overduePct > 0 && (
-              <div
-                style={{ width: `${summary.overduePct}%` }}
-                className="bg-rose-500 h-full transition-all"
-              />
-            )}
-          </div>
-
-          <div className="grid grid-cols-3 gap-2 text-[11px] pt-0.5">
-            <div className="flex items-center gap-1.5 text-slate-700">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <span>완납</span>
-              <strong className="text-slate-900">
-                {(summary.paidAmountSum / 10000).toLocaleString()}만
-              </strong>
-            </div>
-            <div className="flex items-center gap-1.5 text-slate-700">
-              <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-              <span>예정·대기</span>
-              <strong className="text-slate-900">
-                {(summary.scheduledAmountSum / 10000).toLocaleString()}만
-              </strong>
-            </div>
-            <div className="flex items-center gap-1.5 text-slate-700">
-              <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-              <span>납부일 경과</span>
-              <strong className="text-rose-700">
-                {(summary.overdueAmountSum / 10000).toLocaleString()}만
-              </strong>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </section>
   );
 }

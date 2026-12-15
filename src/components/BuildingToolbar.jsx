@@ -182,7 +182,7 @@ export default function BuildingToolbar({
                               )}
                             </button>
 
-                            {!isDelegated && (
+                            {!isDelegated && onDeleteBuilding && (
                               <button
                                 type="button"
                                 onClick={(e) => {
@@ -217,21 +217,9 @@ export default function BuildingToolbar({
                 )}
               </>
             ) : (
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
-                  {activeBuilding?.name}
-                </h1>
-                {activeBuilding?.user_id === currentUserId && (
-                  <button
-                    type="button"
-                    onClick={() => onDeleteBuilding(activeBuilding)}
-                    className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition"
-                    title="건물 삭제"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              <h1 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                {activeBuilding?.name}
+              </h1>
             )}
           </div>
 

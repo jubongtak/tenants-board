@@ -9,6 +9,8 @@ import {
   ShieldCheck,
   X,
   KeyRound,
+  BellRing,
+  FileClock,
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
 
@@ -178,39 +180,97 @@ export default function LandingAuthView({
 
       <main
         id="top"
-        className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-14"
+        className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-14"
       >
-        <section className="max-w-xl space-y-4">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-            <span>{APP_TAGLINE}</span>
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <div className="lg:col-span-7 space-y-4">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>{APP_TAGLINE}</span>
+            </div>
+
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
+              호실 임대 관리,
+              <br />
+              <span className="text-blue-600">오늘 할 일만</span> 깔끔하게
+            </h1>
+
+            <p className="text-sm sm:text-base text-slate-600 max-w-xl">
+              월세 수납, 세금계산서 정보, 입·퇴실 기록을 한곳에서 관리하세요.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => openAuthModal('signup')}
+                className="min-h-[46px] inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer"
+              >
+                <span>무료로 시작하기</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <a
+                href="#features"
+                className="min-h-[46px] inline-flex items-center px-5 py-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold rounded-xl transition"
+              >
+                주요 기능
+              </a>
+            </div>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 leading-tight">
-            호실 임대 관리,
-            <br />
-            <span className="text-blue-600">오늘 할 일만</span> 깔끔하게
-          </h1>
+          {/* 벤치마킹 플로팅 알림 프리뷰 카드 */}
+          <div className="lg:col-span-5 relative pt-3 pb-4">
+            {/* 상단 우측 플로팅 알림 뱃지 */}
+            <div className="sm:ml-auto sm:max-w-[270px] mb-2.5 bg-white border border-amber-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                <BellRing className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 text-xs">
+                <div className="font-extrabold text-slate-900">리마인드 알림 준비됨</div>
+                <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                  901호 납부일 3일 경과 · 문자 문구 원클릭 복사
+                </p>
+              </div>
+            </div>
 
-          <p className="text-sm sm:text-base text-slate-600">
-            월세 수납, 세금계산서 정보, 입·퇴실 기록을 한곳에서 관리하세요.
-          </p>
+            {/* 샘플 청구 요약 카드 */}
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold text-blue-600">판교 테크노타워</span>
+                  <div className="text-sm font-extrabold text-slate-900">
+                    901호 · (주)동탄테크
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
+                  납부일 3일 경과
+                </span>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => openAuthModal('signup')}
-              className="min-h-[46px] inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer"
-            >
-              <span>무료로 시작하기</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            <a
-              href="#features"
-              className="min-h-[46px] inline-flex items-center px-5 py-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold rounded-xl transition"
-            >
-              주요 기능
-            </a>
+              <div className="bg-slate-50 rounded-2xl p-3 flex items-baseline justify-between">
+                <span className="text-xs font-medium text-slate-500">이번 달 청구 합계</span>
+                <span className="text-lg font-extrabold text-slate-900 tabular-nums">
+                  385,000원
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
+                <span>약정일 매월 10일 · VAT 별도</span>
+                <span className="font-semibold text-blue-600">세금계산서 대기</span>
+              </div>
+            </div>
+
+            {/* 하단 좌측 세금계산서 알림 뱃지 */}
+            <div className="max-w-[280px] -mt-2 ml-2 bg-white border border-indigo-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-center gap-2.5 relative z-10">
+              <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <FileClock className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 text-xs">
+                <div className="font-bold text-indigo-950">선청구 발행일 알림</div>
+                <p className="text-[11px] text-indigo-700 truncate">
+                  매월 10일 청구 발행 대상 1건 확인
+                </p>
+              </div>
+            </div>
           </div>
         </section>
 
