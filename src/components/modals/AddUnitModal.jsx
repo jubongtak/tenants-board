@@ -1,8 +1,17 @@
 ﻿import React, { useEffect, useState } from 'react';
-import { X, RotateCcw, CheckCircle2, Sparkles } from 'lucide-react';
+import {
+  X,
+  RotateCcw,
+  CheckCircle2,
+  Sparkles,
+  FileSpreadsheet,
+  ClipboardCheck,
+  Pencil,
+} from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
   addYearsToDateStr,
+  calcBillingAmounts,
   formatKoreanAmountPreview,
   formatPhoneInput,
   formatBusinessRegNoInput,
@@ -56,12 +65,17 @@ export default function AddUnitModal({
   const isLeased = newUnitForm.unit_status === 'leased';
   const isPreBilling = newUnitForm.invoice_timing === 'pre_billing';
   const isDirectMaint = Boolean(newUnitForm.direct_maintenance_fee);
-  const totalSteps = isLeased ? 3 : 1;
+  const totalSteps = isLeased ? 4 : 1;
 
   const selectedBuilding = buildings.find((b) => b.id === newUnitForm.building_id);
   const displayMaint = isDirectMaint ? 0 : Number(newUnitForm.maintenance_fee || 0);
   const displayRent = Number(newUnitForm.monthly_rent || 0);
   const displayDeposit = Number(newUnitForm.deposit || 0);
+  const billingPreview = calcBillingAmounts({
+    rent: displayRent,
+    maintenanceFee: displayMaint,
+    vatMode: newUnitForm.vat_mode || 'separate',
+  });
 
   function adjustAmount(field, delta) {
     setNewUnitForm((prev) => {
@@ -104,17 +118,58 @@ export default function AddUnitModal({
     }
   }
 
-  function handleNextStep() {
-    setStepError('');
-    if (step === 1) {
+  function validateStep(targetStep) {
+    if (targetStep === 1) {
       if (!newUnitForm.building_id) {
         setStepError('건물을 선택해 주세요.');
-        return;
+        return false;
       }
       if (!newUnitForm.unit_no.trim()) {
         setStepError('호실 번호를 입력해 주세요. (예: 901호)');
-        return;
+        return false;
       }
+      return true;
+    }
+
+    if (targetStep === 2) {
+      if (!newUnitForm.company_name.trim()) {
+        setStepError('임차인 상호명을 입력해 주세요.');
+        return false;
+      }
+      if (!newUnitForm.tenant_name.trim()) {
+        setStepError('대표자/담당자 성명을 입력해 주세요.');
+        return false;
+      }
+      if (newUnitForm.monthly_rent === '' || Number(newUnitForm.monthly_rent) < 0) {
+        setStepError('월 임대료를 입력해 주세요.');
+        return false;
+      }
+      return true;
+    }
+
+    return true;
+  }
+
+  function handleStepTabClick(targetStep) {
+    setStepError('');
+    if (targetStep > 1 && !validateStep(1)) {
+      setStep(1);
+      return;
+    }
+    if (targetStep > 2 && !validateStep(2)) {
+      setStep(2);
+      return;
+    }
+    setStep(targetStep);
+  }
+
+  function handleNextStepClick(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    setStepError('');
+
+    if (step === 1) {
+      if (!validateStep(1)) return;
       if (isLeased) {
         setStep(2);
       }
@@ -122,48 +177,61 @@ export default function AddUnitModal({
     }
 
     if (step === 2) {
-      if (!newUnitForm.company_name.trim()) {
-        setStepError('임차인 상호명을 입력해 주세요.');
+      if (!validateStep(1)) {
+        setStep(1);
         return;
       }
-      if (!newUnitForm.tenant_name.trim()) {
-        setStepError('대표자/담당자 성명을 입력해 주세요.');
-        return;
-      }
-      if (newUnitForm.monthly_rent === '' || Number(newUnitForm.monthly_rent) < 0) {
-        setStepError('월 임대료를 입력해 주세요.');
-        return;
-      }
+      if (!validateStep(2)) return;
       setStep(3);
+      return;
+    }
+
+    if (step === 3) {
+      if (!validateStep(1)) {
+        setStep(1);
+        return;
+      }
+      if (!validateStep(2)) {
+        setStep(2);
+        return;
+      }
+      setStep(4);
     }
   }
 
-  function handlePrevStep() {
+  function handlePrevStepClick(e) {
+    e.preventDefault();
+    e.stopPropagation();
     setStepError('');
     setStep((prev) => Math.max(1, prev - 1));
   }
 
-  function handleFormSubmit(e) {
-    if (!newUnitForm.building_id || !newUnitForm.unit_no.trim()) {
+  function handleFormKeyDown(e) {
+    if (e.key === 'Enter' && e.target?.tagName !== 'TEXTAREA') {
       e.preventDefault();
-      setStep(1);
-      setStepError('건물과 호실 번호를 먼저 입력해 주세요.');
+      e.stopPropagation();
+    }
+  }
+
+  function handleFormSubmit(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (savingNewUnit) return;
+
+    // 임대 중일 때는 4단계(최종 검토)에서만 실제 저장 허용
+    if (isLeased && step < 4) {
+      handleNextStepClick(e);
       return;
     }
 
-    if (isLeased) {
-      if (!newUnitForm.company_name.trim() || !newUnitForm.tenant_name.trim()) {
-        e.preventDefault();
-        setStep(2);
-        setStepError('임차인 상호명과 담당자 성명을 입력해 주세요.');
-        return;
-      }
-      if (newUnitForm.monthly_rent === '') {
-        e.preventDefault();
-        setStep(2);
-        setStepError('월 임대료를 입력해 주세요.');
-        return;
-      }
+    if (!validateStep(1)) {
+      setStep(1);
+      return;
+    }
+
+    if (isLeased && !validateStep(2)) {
+      setStep(2);
+      return;
     }
 
     onSubmit(e);
@@ -173,7 +241,8 @@ export default function AddUnitModal({
     ? [
         { num: 1, label: '호실·상태' },
         { num: 2, label: '임차인·금액' },
-        { num: 3, label: '세무·검토' },
+        { num: 3, label: '세무·계약' },
+        { num: 4, label: '최종 검토' },
       ]
     : [{ num: 1, label: '호실 정보' }];
 
@@ -184,6 +253,7 @@ export default function AddUnitModal({
     >
       <form
         onSubmit={handleFormSubmit}
+        onKeyDown={handleFormKeyDown}
         noValidate
         className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto shadow-xl"
       >
@@ -200,7 +270,7 @@ export default function AddUnitModal({
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               {isLeased
-                ? '단계별로 입력하면 빠르고 정확하게 등록할 수 있습니다.'
+                ? '단계별로 입력한 뒤 마지막 최종 검토 화면에서 한눈에 확인하고 저장합니다.'
                 : '호실 번호만 먼저 등록해 두고 나중에 계약을 연결할 수 있습니다.'}
             </p>
           </div>
@@ -223,9 +293,9 @@ export default function AddUnitModal({
           </div>
         )}
 
-        {/* 단계별 진행 스텝퍼 */}
+        {/* 4단계 진행 스텝퍼 */}
         {isLeased && (
-          <div className="grid grid-cols-3 gap-1.5 bg-slate-100/80 p-1.5 rounded-2xl">
+          <div className="grid grid-cols-4 gap-1 bg-slate-100/80 p-1.5 rounded-2xl">
             {stepsMeta.map((s) => {
               const isCurrent = step === s.num;
               const isDone = step > s.num;
@@ -233,11 +303,8 @@ export default function AddUnitModal({
                 <button
                   key={s.num}
                   type="button"
-                  onClick={() => {
-                    setStepError('');
-                    setStep(s.num);
-                  }}
-                  className={`py-2 px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  onClick={() => handleStepTabClick(s.num)}
+                  className={`py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
                     isCurrent
                       ? 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200'
                       : isDone
@@ -249,7 +316,7 @@ export default function AddUnitModal({
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                   ) : (
                     <span
-                      className={`w-4 h-4 rounded-full text-[10px] inline-flex items-center justify-center ${
+                      className={`w-4 h-4 rounded-full text-[10px] inline-flex items-center justify-center shrink-0 ${
                         isCurrent ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600'
                       }`}
                     >
@@ -309,7 +376,7 @@ export default function AddUnitModal({
                     {
                       value: 'leased',
                       title: '임대 중',
-                      desc: '임차인·보증금·월세 함께 등록',
+                      desc: '임차인·보증금·월세·세무 함께 등록',
                     },
                     {
                       value: 'vacant',
@@ -467,18 +534,18 @@ export default function AddUnitModal({
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-1">
-                    {DEPOSIT_STEPS.map((step) => (
+                    {DEPOSIT_STEPS.map((stepItem) => (
                       <button
-                        key={step.label}
+                        key={stepItem.label}
                         type="button"
-                        onClick={() => adjustAmount('deposit', step.delta)}
+                        onClick={() => adjustAmount('deposit', stepItem.delta)}
                         className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
-                          step.delta > 0
+                          stepItem.delta > 0
                             ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
                             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
-                        {step.label}
+                        {stepItem.label}
                       </button>
                     ))}
                   </div>
@@ -514,18 +581,18 @@ export default function AddUnitModal({
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-1">
-                    {RENT_STEPS.map((step) => (
+                    {RENT_STEPS.map((stepItem) => (
                       <button
-                        key={step.label}
+                        key={stepItem.label}
                         type="button"
-                        onClick={() => adjustAmount('monthly_rent', step.delta)}
+                        onClick={() => adjustAmount('monthly_rent', stepItem.delta)}
                         className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
-                          step.delta > 0
+                          stepItem.delta > 0
                             ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
                             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                         }`}
                       >
-                        {step.label}
+                        {stepItem.label}
                       </button>
                     ))}
                   </div>
@@ -566,18 +633,18 @@ export default function AddUnitModal({
                         </button>
                       </div>
                       <div className="flex flex-wrap gap-1">
-                        {MAINT_STEPS.map((step) => (
+                        {MAINT_STEPS.map((stepItem) => (
                           <button
-                            key={step.label}
+                            key={stepItem.label}
                             type="button"
-                            onClick={() => adjustAmount('maintenance_fee', step.delta)}
+                            onClick={() => adjustAmount('maintenance_fee', stepItem.delta)}
                             className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
-                              step.delta > 0
+                              stepItem.delta > 0
                                 ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                             }`}
                           >
-                            {step.label}
+                            {stepItem.label}
                           </button>
                         ))}
                       </div>
@@ -600,9 +667,19 @@ export default function AddUnitModal({
             </>
           )}
 
-          {/* 3단계: VAT·세금계산서·계약일정·검토 */}
+          {/* 3단계: 세무·계약 조건 입력 */}
           {isLeased && step === 3 && (
             <>
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-1">
+                <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                  <FileSpreadsheet className="w-4 h-4 text-blue-600 shrink-0" />
+                  <span>세금계산서 · 계약 조건 입력</span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  사업자번호나 세금계산서 이메일이 아직 없어도 다음 단계로 넘어갈 수 있으며, 추후 호실 상세에서 언제든 추가할 수 있습니다.
+                </p>
+              </div>
+
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">부가세(VAT) 기준</label>
                 <div className="grid grid-cols-2 gap-1.5">
@@ -777,31 +854,159 @@ export default function AddUnitModal({
                   선입금 계약 ({currentMonthLabel} 수납 완료로 처리)
                 </span>
               </label>
+            </>
+          )}
 
-              {/* 등록 전 요약 검토 */}
-              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-1 text-[11px]">
-                <div className="font-bold text-slate-800 mb-1">등록 요약 검토</div>
+          {/* 4단계: 최종 검토 화면 (읽기 전용 요약 + 단계별 바로 수정) */}
+          {isLeased && step === 4 && (
+            <div className="space-y-2.5">
+              <div className="bg-blue-50/80 border border-blue-200 rounded-2xl p-3 flex items-start gap-2.5">
+                <ClipboardCheck className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold text-blue-950">입력하신 내용을 마지막으로 확인해 주세요</div>
+                  <p className="text-[11px] text-blue-800 mt-0.5">
+                    수정이 필요한 항목은 각 섹션 우측의 <strong>수정</strong> 버튼을 눌러 바로 고칠 수 있습니다.
+                  </p>
+                </div>
+              </div>
+
+              {/* 1단계 요약 카드 */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800">1. 호실 · 상태</span>
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>수정</span>
+                  </button>
+                </div>
                 <div className="flex justify-between text-slate-600">
                   <span>건물 · 호실</span>
                   <span className="font-semibold text-slate-900">
-                    {selectedBuilding?.name || ''} · {newUnitForm.unit_no || '-'}
+                    {selectedBuilding?.name || '-'} · {newUnitForm.unit_no || '-'}
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-600">
-                  <span>임차인</span>
+                  <span>등록 상태</span>
+                  <span className="font-semibold text-emerald-700">임대 중 (계약 동시 등록)</span>
+                </div>
+                {newUnitForm.unit_memo.trim() && (
+                  <div className="flex justify-between gap-3 text-slate-600">
+                    <span className="shrink-0">호실 메모</span>
+                    <span className="font-medium text-slate-800 text-right truncate">
+                      {newUnitForm.unit_memo}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* 2단계 요약 카드 */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800">2. 임차인 · 임대 조건</span>
+                  <button
+                    type="button"
+                    onClick={() => setStep(2)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>수정</span>
+                  </button>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>상호 · 담당자</span>
                   <span className="font-semibold text-slate-900">
-                    {newUnitForm.company_name || '-'} ({newUnitForm.tenant_name || '-'})
+                    {newUnitForm.company_name || '-'} · {newUnitForm.tenant_name || '-'}
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-600">
-                  <span>보증금 / 월세 / 관리비</span>
+                  <span>연락처 · 납부일</span>
+                  <span className="font-semibold text-slate-900">
+                    {newUnitForm.tenant_phone || '미입력'} ·{' '}
+                    {newUnitForm.payment_day ? `매월 ${newUnitForm.payment_day}일` : '미지정'}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>보증금</span>
                   <span className="font-semibold text-slate-900 tabular-nums">
-                    {displayDeposit.toLocaleString()}원 / {displayRent.toLocaleString()}원 /{' '}
-                    {isDirectMaint ? '직접납부' : `${displayMaint.toLocaleString()}원`}
+                    {displayDeposit.toLocaleString()}원 ({formatKoreanAmountPreview(displayDeposit)})
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>월 임대료 · 관리비</span>
+                  <span className="font-semibold text-slate-900 tabular-nums">
+                    {displayRent.toLocaleString()}원 /{' '}
+                    {isDirectMaint ? '직접납부 (0원)' : `${displayMaint.toLocaleString()}원`}
+                  </span>
+                </div>
+                <div className="pt-1.5 mt-1 border-t border-slate-200/80 flex justify-between items-center">
+                  <span className="font-bold text-slate-700">
+                    매월 청구 합계 ({newUnitForm.vat_mode === 'inclusive' ? 'VAT 포함' : 'VAT 별도'})
+                  </span>
+                  <span className="text-sm font-extrabold text-blue-700 tabular-nums">
+                    {billingPreview.totalAmount.toLocaleString()}원
                   </span>
                 </div>
               </div>
-            </>
+
+              {/* 3단계 요약 카드 */}
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800">3. 세무 · 계약 일정</span>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    <span>수정</span>
+                  </button>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>세금계산서 발행</span>
+                  <span className="font-semibold text-indigo-700">
+                    {isPreBilling
+                      ? `선청구 발행 (매월 ${newUnitForm.invoice_issue_day || 10}일)`
+                      : '입금 확인 후 발행'}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>사업자번호</span>
+                  <span className="font-semibold text-slate-900">
+                    {newUnitForm.business_reg_no || '미입력 (추후 등록 가능)'}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>계산서 이메일</span>
+                  <span className="font-semibold text-slate-900">
+                    {newUnitForm.tax_email || '미입력 (추후 등록 가능)'}
+                  </span>
+                </div>
+                <div className="flex justify-between text-slate-600">
+                  <span>계약 기간</span>
+                  <span className="font-semibold text-slate-900 tabular-nums">
+                    {newUnitForm.contract_date || '-'} ~ {newUnitForm.end_date || '-'}
+                  </span>
+                </div>
+                {newUnitForm.move_in_date && (
+                  <div className="flex justify-between text-slate-600">
+                    <span>입주일</span>
+                    <span className="font-semibold text-slate-900 tabular-nums">
+                      {newUnitForm.move_in_date}
+                    </span>
+                  </div>
+                )}
+                {newUnitForm.is_prepaid && (
+                  <div className="flex justify-between text-purple-800 font-semibold">
+                    <span>선입금 여부</span>
+                    <span>{currentMonthLabel} 수납 완료 처리</span>
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </div>
 
@@ -810,7 +1015,7 @@ export default function AddUnitModal({
           {step > 1 && (
             <button
               type="button"
-              onClick={handlePrevStep}
+              onClick={handlePrevStepClick}
               className="min-h-[44px] px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition cursor-pointer shrink-0"
             >
               이전
@@ -820,10 +1025,10 @@ export default function AddUnitModal({
           {isLeased && step < totalSteps ? (
             <button
               type="button"
-              onClick={handleNextStep}
+              onClick={handleNextStepClick}
               className="flex-1 min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition cursor-pointer"
             >
-              다음 단계 ({step}/{totalSteps})
+              {step === 3 ? '입력 내용 검토하기 (3/4)' : `다음 단계 (${step}/${totalSteps})`}
             </button>
           ) : (
             <button
@@ -834,7 +1039,7 @@ export default function AddUnitModal({
               {savingNewUnit
                 ? '저장 중...'
                 : isLeased
-                ? '호실·계약 등록하기'
+                ? '최종 확인 및 등록하기'
                 : '공실로 등록하기'}
             </button>
           )}
