@@ -221,6 +221,7 @@ export default function App() {
   const [smsCopied, setSmsCopied] = useState(false);
 
   const [showAddUnitModal, setShowAddUnitModal] = useState(false);
+  const [isOnboardingUnitFlow, setIsOnboardingUnitFlow] = useState(false);
   const [savingNewUnit, setSavingNewUnit] = useState(false);
   const [newUnitForm, setNewUnitForm] = useState(() => INITIAL_NEW_UNIT_FORM(todayStr));
 
@@ -295,6 +296,8 @@ export default function App() {
     setPaymentModalItem(null);
     setSelectedInvoiceItem(null);
     setSmsModalItem(null);
+    setShowAddUnitModal(false);
+    setIsOnboardingUnitFlow(false);
     setHasLoadedOnce(false);
   }, []);
 
@@ -642,7 +645,7 @@ export default function App() {
     try {
       window.close();
     } catch (_) {
-      // 브라우저 보안 정책으로 닫히지 않는 경우 아래 안내 화면을 유지합니다.
+      // 브라우저 보안 정책으로 닫히지 않는 경우 안내 화면을 유지합니다.
     }
   }
 
@@ -779,6 +782,7 @@ export default function App() {
     setSmsModalItem(null);
     setShowBuildingModal(false);
     setShowAddUnitModal(false);
+    setIsOnboardingUnitFlow(false);
     setShowMembersModal(false);
     setShowMyPageModal(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -876,6 +880,7 @@ export default function App() {
           ...INITIAL_NEW_UNIT_FORM(todayStr),
           building_id: data.id,
         });
+        setIsOnboardingUnitFlow(true);
         setShowAddUnitModal(true);
       }
     } else if (error) {
@@ -1038,6 +1043,7 @@ export default function App() {
         : editableBuildings[0]?.id || buildings[0].id;
 
     setNewUnitForm({ ...INITIAL_NEW_UNIT_FORM(todayStr), building_id: defaultBuildingId });
+    setIsOnboardingUnitFlow(false);
     setShowAddUnitModal(true);
   }
 
@@ -1151,6 +1157,7 @@ export default function App() {
 
     setSavingNewUnit(false);
     setShowAddUnitModal(false);
+    setIsOnboardingUnitFlow(false);
     await fetchDashboardData();
   }
 
@@ -2509,7 +2516,11 @@ export default function App() {
         setNewUnitForm={setNewUnitForm}
         currentMonthLabel={currentMonthLabel}
         savingNewUnit={savingNewUnit}
-        onClose={() => setShowAddUnitModal(false)}
+        isOnboardingFlow={isOnboardingUnitFlow}
+        onClose={() => {
+          setShowAddUnitModal(false);
+          setIsOnboardingUnitFlow(false);
+        }}
         onSubmit={handleCreateUnitAndLease}
       />
 

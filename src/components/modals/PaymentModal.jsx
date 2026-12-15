@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, RotateCcw } from 'lucide-react';
+import React, { useMemo } from 'react';
+import { X, RotateCcw, CalendarCheck, CheckCircle2 } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { formatKoreanAmountPreview } from '../../utils/leaseHelpers';
 
@@ -8,6 +8,20 @@ const PAID_AMOUNT_STEPS = [
   { label: '+1만', delta: 10000 },
   { label: '-1만', delta: -10000 },
 ];
+
+function getScheduledDateStr(paymentModalItem) {
+  const ym = paymentModalItem?.currentPayment?.year_month;
+  const day = Number(paymentModalItem?.activeLease?.payment_day || 0);
+  if (!ym || !day) return '';
+  const parts = String(ym).split('-');
+  if (parts.length !== 2) return '';
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  if (!year || !month) return '';
+  const lastDay = new Date(year, month, 0).getDate();
+  const clampedDay = Math.min(Math.max(day, 1), lastDay);
+  return `${year}-${String(month).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
 
 export default function PaymentModal({
   paymentModalItem,
@@ -21,15 +35,37 @@ export default function PaymentModal({
   onConfirmPayment,
   onCancelPayment,
 }) {
+  const todayStr = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }, []);
+
   if (!paymentModalItem) return null;
 
   const isAlreadyPaid = Boolean(paymentModalItem.currentPayment?.is_paid);
   const expectedTotal = Number(paymentModalItem.currentPayment?.total_amount || 0);
+  const numericPaidAmount = paidAmountInput === '' ? 0 : Number(paidAmountInput);
+  const safePaidAmount = Number.isNaN(numericPaidAmount) ? 0 : numericPaidAmount;
+  const diffAmount = safePaidAmount - expectedTotal;
+
+  const moveInDate = paymentModalItem.activeLease?.move_in_date || '';
+  const scheduledDate = getScheduledDateStr(paymentModalItem);
+
+  const dateQuickPresets = [
+    { label: '오늘', value: todayStr },
+    ...(scheduledDate && scheduledDate !== todayStr
+      ? [{ label: `약정일(${scheduledDate.slice(5)})`, value: scheduledDate }]
+      : []),
+    ...(moveInDate && moveInDate !== todayStr && moveInDate !== scheduledDate
+      ? [{ label: `입주일(${moveInDate.slice(5)})`, value: moveInDate }]
+      : []),
+  ];
 
   function adjustPaidAmount(delta) {
-    const current = Number(paidAmountInput || 0);
-    const safeCurrent = Number.isNaN(current) ? 0 : current;
-    setPaidAmountInput(String(Math.max(0, safeCurrent + delta)));
+    setPaidAmountInput(String(Math.max(0, safePaidAmount + delta)));
   }
 
   return (
@@ -48,7 +84,8 @@ export default function PaymentModal({
               {paymentModalItem.unit_no} {paymentModalItem.tenant?.company_name || ''}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {currentMonthLabel} 청구액 {expectedTotal.toLocaleString()}원
+              {currentMonthLabel} 청구액{' '}
+              <strong className="text-slate-800">{expectedTotal.toLocaleString()}원</strong>
             </p>
           </div>
           <button
@@ -62,15 +99,44 @@ export default function PaymentModal({
         </div>
 
         <div className="space-y-3 text-xs">
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">입금 확인일 *</label>
+          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="font-semibold text-slate-700">입금 확인일 *</label>
+              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+                <CalendarCheck className="w-3.5 h-3.5 text-blue-600" />
+                <span>빠른 날짜 선택</span>
+              </span>
+            </div>
+
             <input
               type="date"
               value={paidDateInput}
               onChange={(e) => setPaidDateInput(e.target.value)}
               required
-              className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+
+            {dateQuickPresets.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {dateQuickPresets.map((preset) => {
+                  const active = paidDateInput === preset.value;
+                  return (
+                    <button
+                      key={`${preset.label}-${preset.value}`}
+                      type="button"
+                      onClick={() => setPaidDateInput(preset.value)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer ${
+                        active
+                          ? 'bg-blue-600 text-white border-blue-600'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-blue-50 hover:text-blue-700'
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2">
@@ -117,6 +183,24 @@ export default function PaymentModal({
                   {step.label}
                 </button>
               ))}
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] pt-0.5">
+              <span className="text-slate-500">청구액 대비 차이</span>
+              {diffAmount === 0 ? (
+                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>청구액과 일치</span>
+                </span>
+              ) : diffAmount > 0 ? (
+                <span className="font-semibold text-blue-700 tabular-nums">
+                  +{diffAmount.toLocaleString()}원 초과 입금
+                </span>
+              ) : (
+                <span className="font-semibold text-amber-700 tabular-nums">
+                  {diffAmount.toLocaleString()}원 미달 입금
+                </span>
+              )}
             </div>
           </div>
         </div>
