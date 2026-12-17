@@ -1,0 +1,226 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  X,
+  Building2,
+  DoorClosed,
+  Trash2,
+  ShieldCheck,
+  MapPin,
+} from 'lucide-react';
+import { APP_NAME } from '../../lib/supabase';
+import { compareUnitNo } from '../../utils/leaseHelpers';
+
+export default function PropertyManagerModal({
+  showPropertyManager,
+  buildings = [],
+  unitsData = [],
+  currentUserId = null,
+  selectedBuildingId = 'all',
+  onDeleteBuilding,
+  onDeleteUnit,
+  onClose,
+}) {
+  const [managerBuildingId, setManagerBuildingId] = useState('');
+  const [deletingBuildingId, setDeletingBuildingId] = useState(null);
+  const [deletingUnitId, setDeletingUnitId] = useState(null);
+
+  useEffect(() => {
+    if (!showPropertyManager) return;
+    if (buildings.length === 0) {
+      setManagerBuildingId('');
+      return;
+    }
+    const matched =
+      selectedBuildingId !== 'all' && buildings.some((b) => b.id === selectedBuildingId)
+        ? selectedBuildingId
+        : buildings[0].id;
+    setManagerBuildingId(matched);
+  }, [showPropertyManager, buildings, selectedBuildingId]);
+
+  const selectedBuilding = useMemo(() => {
+    if (!buildings.length) return null;
+    return buildings.find((b) => b.id === managerBuildingId) || buildings[0];
+  }, [buildings, managerBuildingId]);
+
+  const isBuildingOwner = Boolean(
+    selectedBuilding && currentUserId && selectedBuilding.user_id === currentUserId
+  );
+
+  const buildingUnits = useMemo(() => {
+    if (!selectedBuilding) return [];
+    return [...unitsData]
+      .filter((u) => u.building_id === selectedBuilding.id)
+      .sort((a, b) => compareUnitNo(a.unit_no, b.unit_no));
+  }, [unitsData, selectedBuilding]);
+
+  if (!showPropertyManager) return null;
+
+  async function handleDeleteBuildingClick() {
+    if (!selectedBuilding || !isBuildingOwner || !onDeleteBuilding || deletingBuildingId) return;
+    setDeletingBuildingId(selectedBuilding.id);
+    try {
+      await onDeleteBuilding(selectedBuilding);
+    } finally {
+      setDeletingBuildingId(null);
+    }
+  }
+
+  async function handleDeleteUnitClick(unit) {
+    if (!unit || !isBuildingOwner || !onDeleteUnit || deletingUnitId) return;
+    setDeletingUnitId(unit.id);
+    try {
+      await onDeleteUnit(unit);
+    } finally {
+      setDeletingUnitId(null);
+    }
+  }
+
+  return (
+    <div
+      translate="no"
+      className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+    >
+      <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div>
+            <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
+            <h2 className="text-lg font-extrabold text-slate-900">건물 · 호실 관리</h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 text-[11px] text-slate-600 flex items-start gap-2">
+          <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+          <span>
+            건물 및 호실 삭제는 <strong>건물 소유자</strong>만 가능하며, 실수 방지를 위해{' '}
+            <strong>확인창 및 명칭/호실 번호 입력</strong> 절차를 거칩니다.
+          </span>
+        </div>
+
+        {buildings.length === 0 ? (
+          <div className="py-8 text-center text-xs text-slate-400">
+            등록된 건물이 없습니다.
+          </div>
+        ) : (
+          <>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-slate-700">대상 건물 선택</label>
+              <select
+                value={selectedBuilding?.id || ''}
+                onChange={(e) => setManagerBuildingId(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-xs font-semibold border border-slate-300 rounded-xl bg-white"
+              >
+                {buildings.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name} {b.user_id === currentUserId ? '(소유)' : '(대행·공유)'}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {selectedBuilding && (
+              <div className="border border-slate-200 rounded-2xl p-3.5 space-y-3 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-1.5 font-extrabold text-sm text-slate-900">
+                      <Building2 className="w-4 h-4 text-blue-600 shrink-0" />
+                      <span className="truncate">{selectedBuilding.name}</span>
+                    </div>
+                    {selectedBuilding.address && (
+                      <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{selectedBuilding.address}</span>
+                      </div>
+                    )}
+                    <div className="text-[11px] text-slate-500 pt-0.5">
+                      등록 호실 {buildingUnits.length}개 ·{' '}
+                      {isBuildingOwner ? '소유자 권한' : '소유자만 삭제 가능'}
+                    </div>
+                  </div>
+
+                  {isBuildingOwner && onDeleteBuilding && (
+                    <button
+                      type="button"
+                      onClick={handleDeleteBuildingClick}
+                      disabled={deletingBuildingId === selectedBuilding.id}
+                      className="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-600 border border-rose-200 font-bold inline-flex items-center gap-1 shrink-0 transition cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>
+                        {deletingBuildingId === selectedBuilding.id ? '삭제 중...' : '건물 삭제'}
+                      </span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-800">
+                      호실 목록 ({buildingUnits.length})
+                    </span>
+                    {!isBuildingOwner && (
+                      <span className="text-[11px] text-slate-400">
+                        소유자 계정이 아닙니다
+                      </span>
+                    )}
+                  </div>
+
+                  {buildingUnits.length === 0 ? (
+                    <div className="py-5 text-center text-[11px] text-slate-400 bg-slate-50 rounded-xl">
+                      이 건물에 등록된 호실이 없습니다.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                      {buildingUnits.map((unit) => {
+                        const isLeased = unit.status === 'leased' && unit.activeLease;
+                        return (
+                          <div
+                            key={unit.id}
+                            className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-slate-200/80 bg-slate-50/60"
+                          >
+                            <div className="min-w-0 flex items-center gap-2">
+                              <DoorClosed className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                              <span className="font-bold text-slate-900 shrink-0">
+                                {unit.unit_no}
+                              </span>
+                              <span className="text-[11px] text-slate-500 truncate">
+                                {isLeased
+                                  ? unit.tenant?.company_name || '임대 중'
+                                  : '공실'}
+                              </span>
+                            </div>
+
+                            {isBuildingOwner && onDeleteUnit && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteUnitClick(unit)}
+                                disabled={deletingUnitId === unit.id}
+                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 disabled:opacity-50 text-rose-600 border border-rose-200 font-bold inline-flex items-center gap-1 shrink-0 transition cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                                <span>
+                                  {deletingUnitId === unit.id ? '삭제 중...' : '삭제'}
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

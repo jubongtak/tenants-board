@@ -42,6 +42,7 @@ import MyPageModal from './components/modals/MyPageModal';
 import MembersModal from './components/modals/MembersModal';
 import BuildingModal from './components/modals/BuildingModal';
 import AddUnitModal from './components/modals/AddUnitModal';
+import PropertyManagerModal from './components/modals/PropertyManagerModal';
 import PaymentModal from './components/modals/PaymentModal';
 import TaxInvoiceModal from './components/modals/TaxInvoiceModal';
 import UnitDetailModal from './components/modals/UnitDetailModal';
@@ -116,6 +117,8 @@ export default function App() {
   const [savingMember, setSavingMember] = useState(false);
   const [memberError, setMemberError] = useState('');
 
+  const [showPropertyManager, setShowPropertyManager] = useState(false);
+
   const [smsModalItem, setSmsModalItem] = useState(null);
   const [smsTemplateKey, setSmsTemplateKey] = useState('overdue');
   const [smsBody, setSmsBody] = useState('');
@@ -171,7 +174,6 @@ export default function App() {
     currentYearMonth,
     currentMonthLabel,
     todayStr,
-    canEditData: true,
     notificationSettings,
     showToast,
   });
@@ -266,6 +268,7 @@ export default function App() {
     setFilter('all');
     setSmsModalItem(null);
     setShowAddUnitModal(false);
+    setShowPropertyManager(false);
     setIsOnboardingUnitFlow(false);
   }, [resetDashboardState, resetDetailModalState]);
 
@@ -622,6 +625,7 @@ export default function App() {
     setSmsModalItem(null);
     setShowBuildingModal(false);
     setShowAddUnitModal(false);
+    setShowPropertyManager(false);
     setIsOnboardingUnitFlow(false);
     setShowMembersModal(false);
     setShowMyPageModal(false);
@@ -718,26 +722,79 @@ export default function App() {
   }
 
   async function handleDeleteBuilding(building) {
-    if (!building || building.user_id !== currentUserId) return;
+    if (!building || !currentUserId || building.user_id !== currentUserId) return;
+
     const unitCount = unitsData.filter((u) => u.building_id === building.id).length;
     const confirmed = window.confirm(
       `"${building.name}" 건물을 삭제하시겠습니까?\n\n등록된 호실 ${unitCount}개 및 계약·수납·사진·중개 기록이 모두 함께 삭제되며 되돌릴 수 없습니다.`
     );
     if (!confirmed) return;
 
+    const typedName = window.prompt(
+      `실수 방지를 위해 삭제할 건물명 "${building.name}"을 정확히 입력해 주세요.`
+    );
+    if (typedName !== building.name) {
+      if (typedName !== null) {
+        alert('건물명이 일치하지 않아 삭제가 취소되었습니다.');
+      }
+      return;
+    }
+
     const { error } = await supabase
       .from('buildings')
       .delete()
       .eq('id', building.id)
       .eq('user_id', currentUserId);
+
     if (error) {
       alert('건물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return;
     }
-    if (selectedBuildingId === building.id) setSelectedBuildingId('all');
+
+    if (selectedBuildingId === building.id) {
+      setSelectedBuildingId('all');
+    }
     setIsBuildingMenuOpen(false);
     await fetchDashboardData();
     showToast(`"${building.name}" 건물이 삭제되었습니다.`);
+  }
+
+  async function handleDeleteUnit(unit) {
+    if (!unit || !currentUserId) return false;
+    const ownerId = unit.user_id || unit.buildings?.user_id;
+    if (ownerId !== currentUserId) return false;
+
+    const unitLabel = unit.unit_no || '해당 호실';
+    const confirmed = window.confirm(
+      `"${unitLabel}" 호실을 삭제하시겠습니까?\n\n연결된 계약·수납·점검/계약서 사진·중개 기록이 함께 삭제되며 되돌릴 수 없습니다.`
+    );
+    if (!confirmed) return false;
+
+    const typedUnitNo = window.prompt(
+      `실수 방지를 위해 삭제할 호실 번호 "${unitLabel}"를 정확히 입력해 주세요.`
+    );
+    if (typedUnitNo !== unitLabel) {
+      if (typedUnitNo !== null) {
+        alert('호실 번호가 일치하지 않아 삭제가 취소되었습니다.');
+      }
+      return false;
+    }
+
+    const { error } = await supabase
+      .from('units')
+      .delete()
+      .eq('id', unit.id)
+      .eq('user_id', currentUserId);
+
+    if (error) {
+      alert('호실을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      return false;
+    }
+
+    resetDetailModalState();
+    await fetchDashboardData();
+    showToast(`"${unitLabel}" 호실이 삭제되었습니다.`);
+    return true;
   }
 
   function openMembersModal() {
@@ -1254,6 +1311,7 @@ export default function App() {
         onOpenBuildingModal={() => setShowBuildingModal(true)}
         onOpenAddUnitModal={openAddUnitModal}
         onOpenMembersModal={openMembersModal}
+        onOpenPropertyManager={() => setShowPropertyManager(true)}
         notificationSettings={notificationSettings}
         onToggleNotificationSetting={handleToggleNotificationSetting}
         notificationItems={notificationItems}
@@ -1565,6 +1623,17 @@ export default function App() {
           setIsOnboardingUnitFlow(false);
         }}
         onSubmit={handleCreateUnitAndLease}
+      />
+
+      <PropertyManagerModal
+        showPropertyManager={showPropertyManager}
+        buildings={buildings}
+        unitsData={unitsData}
+        currentUserId={currentUserId}
+        selectedBuildingId={selectedBuildingId}
+        onDeleteBuilding={handleDeleteBuilding}
+        onDeleteUnit={handleDeleteUnit}
+        onClose={() => setShowPropertyManager(false)}
       />
 
       <PaymentModal

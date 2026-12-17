@@ -554,7 +554,6 @@ export default function UnitDetailModal({
               </div>
             </div>
 
-            {/* 세금계산서 발행 시점 & 매월 청구일 */}
             <div className="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-indigo-950">세금계산서 발행 시점</span>
@@ -657,14 +656,12 @@ export default function UnitDetailModal({
               />
             </div>
 
-            {/* 보증금 · 월 임대료 · 월 관리비 */}
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-800">보증금 · 월세 · 관리비</span>
                 <span className="text-[11px] text-slate-500">단위 버튼 또는 직접 입력</span>
               </div>
 
-              {/* 보증금 */}
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="font-semibold text-slate-700">보증금 (원)</label>
@@ -713,7 +710,6 @@ export default function UnitDetailModal({
                 )}
               </div>
 
-              {/* 월 임대료 */}
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="font-semibold text-slate-700">월 임대료 (원)</label>
@@ -762,7 +758,6 @@ export default function UnitDetailModal({
                 )}
               </div>
 
-              {/* 월 관리비 */}
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="font-semibold text-slate-700">월 관리비 (원)</label>
