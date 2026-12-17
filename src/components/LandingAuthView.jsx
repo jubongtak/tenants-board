@@ -338,9 +338,9 @@ export default function LandingAuthView({
             <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3 transition hover:shadow-md">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-bold text-blue-600">판교 테크노타워</span>
+                  <span className="text-[11px] font-bold text-blue-600">하늘타워 (예시)</span>
                   <div className="text-sm font-extrabold text-slate-900">
-                    901호 · (주)동탄테크
+                    901호 · (주)샘플오피스
                   </div>
                 </div>
                 <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
