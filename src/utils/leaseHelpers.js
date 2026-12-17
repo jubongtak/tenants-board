@@ -356,12 +356,12 @@ export const SMS_TEMPLATES = [
       payDay,
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
-      const dayPart = payDay ? `(약정일 매월 ${payDay}일) ` : '';
+      const vatAndDay = payDay ? `(VAT 포함, 약정일 매월 ${payDay}일)` : '(VAT 포함)';
       const chargeLabel = getChargeLabel(maintenanceFee);
       return [
         `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
         `바쁘신 중에 정산 일정 확인차 연락드립니다.`,
-        `${monthLabel}분 ${chargeLabel} 합계 ${Number(totalAmount || 0).toLocaleString()}원(VAT 포함)${dayPart}내역 공유드리니 확인 후 편하실 때 처리 부탁드립니다.`,
+        `${monthLabel}분 ${chargeLabel} 합계 ${Number(totalAmount || 0).toLocaleString()}원{vatAndDay} 내역 공유드리니 확인 후 편하실 때 처리 부탁드립니다.`,
         `혹시 이미 입금하셨다면 번거로우시겠지만 짧은 회신 주시면 바로 확인하겠습니다. 감사합니다.`,
       ].join('\n');
     },
@@ -382,7 +382,7 @@ export const SMS_TEMPLATES = [
       return [
         `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
         `${monthLabel}분 ${chargeLabel} ${Number(totalAmount || 0).toLocaleString()}원 정상 입금 확인되었습니다.`,
-        `등록된 이메일로 전자세금계산서 발행해 드리겠습니다. 이번 달도 고생 많으셨습니다. 감사합니다.`,
+        `등록된 이메일로 전자세금계산서 발행해 드리겠습니다. 감사합니다.`,
       ].join('\n');
     },
   },
