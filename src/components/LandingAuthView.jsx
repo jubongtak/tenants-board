@@ -18,6 +18,7 @@ import {
   Check,
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
+import PolicyModal from './modals/PolicyModal';
 
 const FEATURES = [
   {
@@ -149,17 +150,24 @@ export default function LandingAuthView({
   const [showEmailHelp, setShowEmailHelp] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
   const [resetMessage, setResetMessage] = useState({ type: '', text: '' });
+  const [policyTab, setPolicyTab] = useState(null); // 'terms' | 'privacy' | null
+  const [agreedPolicy, setAgreedPolicy] = useState(false);
 
   const emailInputRef = useRef(null);
   const backdropDownRef = useRef(false);
+  const reopenAuthAfterPolicyRef = useRef(null); // 'signup' | null
 
-  const openAuthModal = (nextMode) => {
+  const openAuthModal = (nextMode, { preserveAgreedPolicy = false } = {}) => {
+    reopenAuthAfterPolicyRef.current = null;
     if (nextMode && setAuthMode) {
       setAuthMode(nextMode);
     }
     setIsResetMode(false);
     setShowEmailHelp(false);
     setResetMessage({ type: '', text: '' });
+    if (!preserveAgreedPolicy) {
+      setAgreedPolicy(false);
+    }
     setAuthError?.('');
     setAuthNotice?.('');
     backdropDownRef.current = false;
@@ -177,8 +185,25 @@ export default function LandingAuthView({
     setResetMessage({ type: '', text: '' });
   };
 
+  const openPolicyFromSignup = (tab) => {
+    reopenAuthAfterPolicyRef.current = 'signup';
+    closeAuthModal();
+    setPolicyTab(tab);
+  };
+
+  const closePolicyModal = () => {
+    const returnMode = reopenAuthAfterPolicyRef.current;
+    reopenAuthAfterPolicyRef.current = null;
+    setPolicyTab(null);
+    if (returnMode) {
+      openAuthModal(returnMode, { preserveAgreedPolicy: true });
+    }
+  };
+
   const handleBrandHome = (e) => {
     e.preventDefault();
+    reopenAuthAfterPolicyRef.current = null;
+    setPolicyTab(null);
     closeAuthModal();
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -408,11 +433,38 @@ export default function LandingAuthView({
       </main>
 
       <footer className="border-t border-slate-200 bg-white px-4 sm:px-6 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-2 text-xs text-slate-500">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
           <span>{APP_NAME}</span>
-          <span>월세 · 세금계산서 · 입·퇴실 관리</span>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                reopenAuthAfterPolicyRef.current = null;
+                setPolicyTab('terms');
+              }}
+              className="hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
+            >
+              이용약관
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                reopenAuthAfterPolicyRef.current = null;
+                setPolicyTab('privacy');
+              }}
+              className="hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
+            >
+              개인정보 처리방침
+            </button>
+          </div>
         </div>
       </footer>
+
+      <PolicyModal
+        isOpen={Boolean(policyTab)}
+        initialTab={policyTab || 'terms'}
+        onClose={closePolicyModal}
+      />
 
       {isAuthOpen && (
         <div
@@ -614,6 +666,36 @@ export default function LandingAuthView({
                   />
                 )}
               </div>
+
+              {authMode === 'signup' && (
+                <label className="flex items-start gap-2 text-[11px] text-slate-600 leading-snug cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={agreedPolicy}
+                    onChange={(e) => setAgreedPolicy(e.target.checked)}
+                    required
+                    className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <span>
+                    <button
+                      type="button"
+                      onClick={() => openPolicyFromSignup('terms')}
+                      className="underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
+                    >
+                      이용약관
+                    </button>
+                    {' 및 '}
+                    <button
+                      type="button"
+                      onClick={() => openPolicyFromSignup('privacy')}
+                      className="underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
+                    >
+                      개인정보 처리방침
+                    </button>
+                    에 동의합니다.
+                  </span>
+                </label>
+              )}
 
               <button
                 type="submit"

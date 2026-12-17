@@ -401,3 +401,227 @@ export const SMS_TEMPLATES = [
     },
   },
 ];
+
+export const NOTIFICATION_SETTINGS_KEY = 'imdaecheck_notification_settings_v1';
+
+export const DEFAULT_NOTIFICATION_SETTINGS = {
+  propertyTax: true,    // 보유세 (재산세 7·9월, 종합부동산세 11·12월)
+  filingTax: true,      // 신고·납부 세금 (부가가치세 1·7월, 종합소득세 5월)
+  monthlyBilling: true, // 월세 입금·연체·선청구 계산서 발행 알림
+  leaseExpiry: true,    // 계약 만기 90일 이내 알림
+};
+
+export const NOTIFICATION_LABELS = {
+  propertyTax: '보유세 알림',
+  filingTax: '신고·납부 세금 알림',
+  monthlyBilling: '월세·선청구 발행 알림',
+  leaseExpiry: '계약 만기 알림',
+};
+
+// 매년 돌아오는 주요 세금 시즌 (실제 과세 대상·세법 개정에 따라 지자체/홈택스 안내 확인 필요)
+export const ANNUAL_TAX_EVENTS = [
+  {
+    code: 'vat_2',
+    category: 'filing', // 'property' | 'filing'
+    title: '부가가치세 (제2기 확정)',
+    periodLabel: '매년 1월 1일 ~ 1월 25일',
+    alertStartMmDd: '01-05',
+    dueMmDd: '01-25',
+    agency: '국세 · 홈택스',
+  },
+  {
+    code: 'income_tax',
+    category: 'filing',
+    title: '종합소득세',
+    periodLabel: '매년 5월 1일 ~ 5월 31일',
+    alertStartMmDd: '05-01',
+    dueMmDd: '05-31',
+    agency: '국세 · 홈택스',
+  },
+  {
+    code: 'vat_1',
+    category: 'filing',
+    title: '부가가치세 (제1기 확정)',
+    periodLabel: '매년 7월 1일 ~ 7월 25일',
+    alertStartMmDd: '07-05',
+    dueMmDd: '07-25',
+    agency: '국세 · 홈택스',
+  },
+  {
+    code: 'prop_tax_7',
+    category: 'property',
+    title: '재산세 (건축물·주택 1기)',
+    periodLabel: '매년 7월 16일 ~ 7월 31일',
+    alertStartMmDd: '07-05',
+    dueMmDd: '07-31',
+    agency: '지방세 · 위택스',
+  },
+  {
+    code: 'prop_tax_9',
+    category: 'property',
+    title: '재산세 (토지·주택 2기)',
+    periodLabel: '매년 9월 16일 ~ 9월 30일',
+    alertStartMmDd: '09-05',
+    dueMmDd: '09-30',
+    agency: '지방세 · 위택스',
+  },
+  {
+    code: 'comp_real_estate',
+    category: 'property',
+    title: '종합부동산세',
+    periodLabel: '매년 12월 1일 ~ 12월 15일',
+    alertStartMmDd: '11-20',
+    dueMmDd: '12-15',
+    agency: '국세 · 홈택스',
+  },
+];
+
+export const createInitialNewUnitForm = (todayStr) => ({
+  building_id: '',
+  unit_no: '',
+  unit_status: 'leased',
+  unit_memo: '',
+  company_name: '',
+  tenant_name: '',
+  tenant_phone: '',
+  business_reg_no: '',
+  tax_email: '',
+  contact_note: '',
+  contract_date: todayStr,
+  end_date: addYearsToDateStr(todayStr, 1) || '',
+  move_in_date: '',
+  payment_day: '',
+  deposit: '',
+  monthly_rent: '',
+  maintenance_fee: '',
+  direct_maintenance_fee: false,
+  vat_mode: 'separate',
+  is_prepaid: false,
+  invoice_timing: 'after_payment',
+  invoice_issue_day: '10',
+});
+
+export const INITIAL_BROKER_FORM = {
+  listing_type: 'lease',
+  broker_name: '',
+  broker_contact: '',
+  asking_deposit: '',
+  asking_rent: '',
+  asking_price: '',
+  memo: '',
+};
+
+export function loadNotificationSettings() {
+  if (typeof window === 'undefined') return { ...DEFAULT_NOTIFICATION_SETTINGS };
+  try {
+    const raw = window.localStorage.getItem(NOTIFICATION_SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_NOTIFICATION_SETTINGS };
+    const parsed = JSON.parse(raw);
+    return {
+      propertyTax:
+        typeof parsed?.propertyTax === 'boolean'
+          ? parsed.propertyTax
+          : DEFAULT_NOTIFICATION_SETTINGS.propertyTax,
+      filingTax:
+        typeof parsed?.filingTax === 'boolean'
+          ? parsed.filingTax
+          : DEFAULT_NOTIFICATION_SETTINGS.filingTax,
+      monthlyBilling:
+        typeof parsed?.monthlyBilling === 'boolean'
+          ? parsed.monthlyBilling
+          : DEFAULT_NOTIFICATION_SETTINGS.monthlyBilling,
+      leaseExpiry:
+        typeof parsed?.leaseExpiry === 'boolean'
+          ? parsed.leaseExpiry
+          : DEFAULT_NOTIFICATION_SETTINGS.leaseExpiry,
+    };
+  } catch (_) {
+    return { ...DEFAULT_NOTIFICATION_SETTINGS };
+  }
+}
+
+export function getActiveTaxEventsForDate(todayStr) {
+  if (!todayStr || todayStr.length < 10) return [];
+  const year = Number(todayStr.slice(0, 4));
+  const mmDd = todayStr.slice(5, 10);
+
+  return ANNUAL_TAX_EVENTS.filter(
+    (ev) => mmDd >= ev.alertStartMmDd && mmDd <= ev.dueMmDd
+  ).map((ev) => ({
+    ...ev,
+    year,
+    dueDateStr: `${year}-${ev.dueMmDd}`,
+  }));
+}
+
+export function detectEmailVerifiedFromUrl() {
+  if (typeof window === 'undefined') return false;
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  return (
+    searchParams.get('verified') === '1' ||
+    hashParams.get('type') === 'signup' ||
+    hashParams.get('type') === 'email'
+  );
+}
+
+export function detectPasswordResetFromUrl() {
+  if (typeof window === 'undefined') return false;
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  return searchParams.get('reset') === '1' || hashParams.get('type') === 'recovery';
+}
+
+export function getFriendlyAuthError(rawMessage = '', mode = 'login') {
+  const msg = String(rawMessage || '').toLowerCase();
+
+  if (msg.includes('rate limit')) {
+    return '짧은 시간에 요청이 많아 인증 메일 발송이 일시 제한되었습니다. 잠시 후 다시 시도하거나, 이미 가입된 계정이라면 로그인 탭을 이용해 주세요.';
+  }
+  if (msg.includes('already registered') || msg.includes('already exists')) {
+    return '이미 가입된 이메일 계정입니다. 로그인 탭에서 이메일과 비밀번호로 로그인해 주세요.';
+  }
+  if (msg.includes('email not confirmed')) {
+    return '이메일 인증이 아직 완료되지 않았습니다. 받은편지함(또는 스팸함)의 인증 링크를 먼저 눌러 주세요.';
+  }
+  if (msg.includes('invalid login credentials') || mode === 'login') {
+    return '이메일 또는 비밀번호가 일치하지 않습니다. 입력 내용을 다시 확인해 주세요.';
+  }
+  return '처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.';
+}
+
+export function getPreBillingInfo(lease, payment, year, month, todayStr) {
+  if (!lease || lease.invoice_timing !== 'pre_billing') return null;
+
+  const issueDay = Number(lease.invoice_issue_day || 10);
+  const lastDayOfMonth = new Date(year, month, 0).getDate();
+  const clampedDay = Math.min(Math.max(issueDay, 1), lastDayOfMonth);
+  const scheduledIssueDate = formatDateYmd(new Date(year, month - 1, clampedDay));
+
+  const isBilled = payment?.tax_invoice_status === 'issued';
+  const billedDate = payment?.tax_invoice_billed_date || payment?.tax_invoice_issued_date || null;
+  const isPaid = Boolean(payment?.is_paid);
+
+  const isDueOrToday = !isBilled && todayStr >= scheduledIssueDate;
+  const isOverdueIssue = !isBilled && todayStr > scheduledIssueDate;
+
+  let overdueIssueDays = 0;
+  if (isOverdueIssue) {
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const dueMs = new Date(`${scheduledIssueDate}T00:00:00`).getTime();
+    const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
+    overdueIssueDays = Math.max(1, Math.floor((todayMs - dueMs) / msPerDay));
+  }
+
+  return {
+    issueDay: clampedDay,
+    scheduledIssueDate,
+    isBilled,
+    billedDate,
+    isPaid,
+    isDueOrToday,
+    isOverdueIssue,
+    overdueIssueDays,
+    awaitingMonthEndPayment: isBilled && !isPaid,
+  };
+}

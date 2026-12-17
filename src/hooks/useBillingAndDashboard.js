@@ -1,0 +1,795 @@
+import { useState, useMemo, useCallback, useRef } from 'react';
+import { supabase, APP_NAME } from '../lib/supabase';
+import {
+  formatYearMonth,
+  getUnitBillingSummary,
+  compareUnitNo,
+  extractPhoneCandidate,
+  getPaymentScheduleInfo,
+  getLeaseRenewalInfo,
+  getPreBillingInfo,
+  getActiveTaxEventsForDate,
+} from '../utils/leaseHelpers';
+
+export default function useBillingAndDashboard({
+  session,
+  selectedYear,
+  selectedMonth,
+  currentYearMonth,
+  currentMonthLabel,
+  todayStr,
+  notificationSettings,
+  showToast,
+}) {
+  const currentUserId = session?.user?.id || null;
+
+  const [buildings, setBuildings] = useState([]);
+  const [memberships, setMemberships] = useState([]);
+  const [selectedBuildingId, setSelectedBuildingId] = useState('all');
+  const [unitsData, setUnitsData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+
+  const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [paymentModalItem, setPaymentModalItem] = useState(null);
+  const [paidDateInput, setPaidDateInput] = useState('');
+  const [paidAmountInput, setPaidAmountInput] = useState('');
+  const [savingPayment, setSavingPayment] = useState(false);
+
+  const [selectedInvoiceItem, setSelectedInvoiceItem] = useState(null);
+  const [editableTaxEmail, setEditableTaxEmail] = useState('');
+  const [issuedDateInput, setIssuedDateInput] = useState(todayStr);
+  const [copiedField, setCopiedField] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const fetchSeqRef = useRef(0);
+
+  const resetDashboardState = useCallback(() => {
+    setBuildings([]);
+    setMemberships([]);
+    setUnitsData([]);
+    setSelectedBuildingId('all');
+    setPaymentModalItem(null);
+    setSelectedInvoiceItem(null);
+    setHasLoadedOnce(false);
+  }, []);
+
+  const fetchDashboardData = useCallback(async () => {
+    if (!session?.user?.id) return [];
+    const reqId = ++fetchSeqRef.current;
+    setLoading(true);
+    const targetYm = formatYearMonth(selectedYear, selectedMonth);
+
+    const [buildingsRes, membersRes, unitsRes] = await Promise.all([
+      supabase
+        .from('buildings')
+        .select('id, user_id, name, address')
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('building_members')
+        .select('id, building_id, owner_user_id, member_user_id, member_email, role, created_at')
+        .order('created_at', { ascending: true }),
+      supabase
+        .from('units')
+        .select(`
+          id,
+          user_id,
+          building_id,
+          unit_no,
+          status,
+          memo,
+          buildings ( id, user_id, name, address ),
+          leases (
+            id,
+            status,
+            contract_date,
+            end_date,
+            move_in_date,
+            payment_day,
+            deposit,
+            tenant_phone,
+            monthly_rent,
+            maintenance_fee,
+            vat_mode,
+            is_prepaid,
+            invoice_timing,
+            invoice_issue_day,
+            next_rent_amount,
+            next_rent_effective_date,
+            next_rent_agreed,
+            special_terms,
+            tenants (
+              id,
+              tenant_name,
+              contact_note,
+              company_name,
+              business_reg_no,
+              ceo_name,
+              tax_email,
+              business_type,
+              business_item
+            ),
+            rent_invoices_payments (
+              id,
+              year_month,
+              is_paid,
+              paid_date,
+              paid_amount,
+              supply_amount,
+              vat_amount,
+              maintenance_fee,
+              total_amount,
+              tax_invoice_status,
+              tax_invoice_issued_date,
+              tax_invoice_billed_date
+            )
+          )
+        `),
+    ]);
+
+    if (reqId !== fetchSeqRef.current) return [];
+
+    let formatted = [];
+    if (!buildingsRes.error && buildingsRes.data) {
+      const nextBuildings = buildingsRes.data;
+      setBuildings(nextBuildings);
+      setSelectedBuildingId((prev) => {
+        if (nextBuildings.length === 0) return 'all';
+        if (prev !== 'all' && nextBuildings.some((b) => b.id === prev)) return prev;
+        return nextBuildings.length === 1 ? nextBuildings[0].id : 'all';
+      });
+    }
+
+    if (!membersRes.error && membersRes.data) {
+      setMemberships(membersRes.data);
+    }
+
+    if (!unitsRes.error && unitsRes.data) {
+      formatted = [...unitsRes.data]
+        .sort((a, b) => compareUnitNo(a.unit_no, b.unit_no))
+        .map((unit) => {
+          const activeLease = unit.leases?.find((l) => l.status === 'active') || null;
+          const currentPayment =
+            activeLease?.rent_invoices_payments?.find((p) => p.year_month === targetYm) || null;
+          const resolvedPhone = extractPhoneCandidate(
+            activeLease?.tenant_phone,
+            activeLease?.tenants?.contact_note
+          );
+          const preBillingInfo = getPreBillingInfo(
+            activeLease,
+            currentPayment,
+            selectedYear,
+            selectedMonth,
+            todayStr
+          );
+          return {
+            ...unit,
+            activeLease,
+            tenant: activeLease?.tenants || null,
+            currentPayment,
+            resolvedPhone,
+            preBillingInfo,
+          };
+        });
+      setUnitsData(formatted);
+    }
+
+    setHasLoadedOnce(true);
+    setLoading(false);
+    return formatted;
+  }, [session?.user?.id, selectedYear, selectedMonth, todayStr]);
+
+  const activeBuilding = useMemo(() => {
+    if (buildings.length === 0) return null;
+    if (selectedBuildingId === 'all') {
+      return buildings.length === 1 ? buildings[0] : null;
+    }
+    return buildings.find((b) => b.id === selectedBuildingId) || buildings[0];
+  }, [buildings, selectedBuildingId]);
+
+  const ownedBuildings = useMemo(() => {
+    if (!currentUserId) return [];
+    return buildings.filter((b) => b.user_id === currentUserId);
+  }, [buildings, currentUserId]);
+
+  const delegatedBuildings = useMemo(() => {
+    if (!currentUserId) return [];
+    return buildings.filter((b) => b.user_id !== currentUserId);
+  }, [buildings, currentUserId]);
+
+  const isDelegatedActiveBuilding = useMemo(() => {
+    if (!currentUserId || buildings.length === 0) return false;
+    if (activeBuilding) return activeBuilding.user_id !== currentUserId;
+    return buildings.some((b) => b.user_id !== currentUserId);
+  }, [activeBuilding, buildings, currentUserId]);
+
+  const currentRole = useMemo(() => {
+    if (!currentUserId) return 'viewer';
+    if (activeBuilding) {
+      if (activeBuilding.user_id === currentUserId) return 'owner';
+      const found = memberships.find(
+        (m) => m.building_id === activeBuilding.id && m.member_user_id === currentUserId
+      );
+      return found?.role || 'viewer';
+    }
+    if (ownedBuildings.length > 0) return 'owner';
+    const anyStaff = memberships.some(
+      (m) => m.member_user_id === currentUserId && m.role === 'staff'
+    );
+    return anyStaff ? 'staff' : 'viewer';
+  }, [activeBuilding, currentUserId, memberships, ownedBuildings.length]);
+
+  const canEditData = currentRole === 'owner' || currentRole === 'staff';
+  const isViewerOnly =
+    currentRole === 'viewer' &&
+    buildings.length > 0 &&
+    ownedBuildings.length === 0 &&
+    memberships.some((m) => m.member_user_id === currentUserId && m.role === 'viewer');
+
+  const buildingScopedUnits = useMemo(() => {
+    if (selectedBuildingId === 'all') return unitsData;
+    return unitsData.filter((u) => u.building_id === selectedBuildingId);
+  }, [unitsData, selectedBuildingId]);
+
+  const summary = useMemo(() => {
+    let leasedCount = 0;
+    let vacantCount = 0;
+    let totalDeposit = 0;
+    let currentTotalRent = 0;
+    let currentTotalMaint = 0;
+    let paidAmountSum = 0;
+    let overdueAmountSum = 0;
+    let scheduledAmountSum = 0;
+    let paidCount = 0;
+    let unpaidCount = 0;
+    let overdueCount = 0;
+    let unissuedTaxCount = 0;
+    let preBillingDueCount = 0;
+    let expiring90Count = 0;
+    let autoRenewedCount = 0;
+    let missingScheduleCount = 0;
+
+    buildingScopedUnits.forEach((item) => {
+      if (item.status === 'leased' && item.activeLease) {
+        leasedCount += 1;
+        const lease = item.activeLease;
+        const { displayedRent, displayedMaint, totalAmount: totalBilled } = getUnitBillingSummary(
+          lease,
+          item.currentPayment,
+          currentYearMonth
+        );
+
+        totalDeposit += Number(lease.deposit || 0);
+        currentTotalRent += displayedRent;
+        currentTotalMaint += displayedMaint;
+
+        const scheduleInfo = getPaymentScheduleInfo(
+          lease,
+          item.currentPayment,
+          selectedYear,
+          selectedMonth,
+          todayStr
+        );
+        const preBilling =
+          item.preBillingInfo ||
+          getPreBillingInfo(lease, item.currentPayment, selectedYear, selectedMonth, todayStr);
+
+        if (preBilling?.isDueOrToday) {
+          preBillingDueCount += 1;
+        }
+
+        const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
+        if (renewalInfo?.isAutoRenewed) autoRenewedCount += 1;
+        if (renewalInfo && renewalInfo.diffDays <= 90) expiring90Count += 1;
+
+        const isPaid = item.currentPayment
+          ? Boolean(item.currentPayment.is_paid)
+          : Boolean(lease.is_prepaid);
+        if (!item.currentPayment) missingScheduleCount += 1;
+
+        if (isPaid) {
+          paidCount += 1;
+          paidAmountSum +=
+            item.currentPayment?.paid_amount != null
+              ? Number(item.currentPayment.paid_amount)
+              : totalBilled;
+        } else {
+          unpaidCount += 1;
+          if (scheduleInfo?.isOverdue) {
+            overdueCount += 1;
+            overdueAmountSum += totalBilled;
+          } else {
+            scheduledAmountSum += totalBilled;
+          }
+        }
+
+        if (
+          item.currentPayment?.is_paid &&
+          item.currentPayment?.tax_invoice_status === 'unissued'
+        ) {
+          unissuedTaxCount += 1;
+        }
+      } else {
+        vacantCount += 1;
+      }
+    });
+
+    const grandBilled = paidAmountSum + overdueAmountSum + scheduledAmountSum;
+    const paidPct = grandBilled > 0 ? Math.round((paidAmountSum / grandBilled) * 100) : 0;
+    const overduePct = grandBilled > 0 ? Math.round((overdueAmountSum / grandBilled) * 100) : 0;
+    const scheduledPct = Math.max(0, 100 - paidPct - overduePct);
+
+    return {
+      leasedCount,
+      vacantCount,
+      totalDeposit,
+      currentTotalRent,
+      currentTotalMaint,
+      paidAmountSum,
+      overdueAmountSum,
+      scheduledAmountSum,
+      paidPct,
+      overduePct,
+      scheduledPct,
+      paidCount,
+      unpaidCount,
+      overdueCount,
+      unissuedTaxCount,
+      preBillingDueCount,
+      expiring90Count,
+      autoRenewedCount,
+      missingScheduleCount,
+    };
+  }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr]);
+
+  const activeTaxAlerts = useMemo(() => {
+    const rawAlerts = getActiveTaxEventsForDate(todayStr);
+    return rawAlerts.filter((ev) =>
+      ev.category === 'property' ? notificationSettings.propertyTax : notificationSettings.filingTax
+    );
+  }, [todayStr, notificationSettings.propertyTax, notificationSettings.filingTax]);
+
+  const notificationItems = useMemo(() => {
+    const items = [];
+
+    if (notificationSettings.monthlyBilling) {
+      items.push(
+        {
+          key: 'overdue',
+          filterKey: 'overdue',
+          title: '납부일 경과 (연체 확인)',
+          subtitle: '약정 납부일이 지난 미납 호실',
+          count: summary.overdueCount,
+        },
+        {
+          key: 'tax_needed',
+          filterKey: 'tax_needed',
+          title: '세금계산서 발행 필요',
+          subtitle: '입금 완료 후 계산서 미발행 건',
+          count: summary.unissuedTaxCount,
+        },
+        {
+          key: 'pre_billing_due',
+          filterKey: 'pre_billing_due',
+          title: '선청구 계산서 발행 도래',
+          subtitle: `${currentMonthLabel} 청구 발행일 대상`,
+          count: summary.preBillingDueCount,
+        }
+      );
+    }
+
+    if (notificationSettings.leaseExpiry) {
+      items.push({
+        key: 'expiring_90',
+        filterKey: 'expiring_90',
+        title: '계약 만기 90일 이내',
+        subtitle: '갱신·협의 안내가 필요한 계약',
+        count: summary.expiring90Count,
+      });
+    }
+
+    activeTaxAlerts.forEach((ev) => {
+      items.push({
+        key: `tax_${ev.code}`,
+        actionType: 'tax_settings',
+        title: `${ev.title} (${ev.dueDateStr.slice(5)})`,
+        subtitle: `${ev.agency} · ${ev.periodLabel}`,
+        count: 1,
+      });
+    });
+
+    return items;
+  }, [
+    notificationSettings.monthlyBilling,
+    notificationSettings.leaseExpiry,
+    summary.overdueCount,
+    summary.unissuedTaxCount,
+    summary.preBillingDueCount,
+    summary.expiring90Count,
+    currentMonthLabel,
+    activeTaxAlerts,
+  ]);
+
+  const unreadNotificationCount = useMemo(
+    () => notificationItems.reduce((acc, item) => acc + Number(item.count || 0), 0),
+    [notificationItems]
+  );
+
+  const preBillingDueItems = useMemo(() => {
+    if (!notificationSettings.monthlyBilling) return [];
+    return buildingScopedUnits.filter((u) => u.activeLease && u.preBillingInfo?.isDueOrToday);
+  }, [buildingScopedUnits, notificationSettings.monthlyBilling]);
+
+  const ensurePaymentRecord = useCallback(
+    async (item) => {
+      if (item.currentPayment) return item.currentPayment;
+      if (!item.activeLease?.id || !session?.user?.id) return null;
+
+      const ownerUserId = item.user_id || item.buildings?.user_id || session.user.id;
+      const lease = item.activeLease;
+      const { displayedMaint, supplyAmount, vatAmount, totalAmount } = getUnitBillingSummary(
+        lease,
+        null,
+        currentYearMonth
+      );
+
+      const { data, error } = await supabase
+        .from('rent_invoices_payments')
+        .insert({
+          user_id: ownerUserId,
+          lease_id: lease.id,
+          year_month: currentYearMonth,
+          is_paid: Boolean(lease.is_prepaid),
+          paid_date: lease.is_prepaid ? lease.move_in_date || todayStr : null,
+          paid_amount: lease.is_prepaid ? totalAmount : null,
+          supply_amount: supplyAmount,
+          vat_amount: vatAmount,
+          maintenance_fee: displayedMaint,
+          total_amount: totalAmount,
+          tax_invoice_status: lease.is_prepaid ? 'prepaid_skip' : 'unissued',
+        })
+        .select()
+        .single();
+
+      if (error || !data) return null;
+      return data;
+    },
+    [session?.user?.id, currentYearMonth, todayStr]
+  );
+
+  const handleBulkGenerateSchedule = useCallback(async () => {
+    if (!canEditData || !session?.user?.id) return;
+    const targets = buildingScopedUnits.filter(
+      (u) => u.status === 'leased' && u.activeLease && !u.currentPayment
+    );
+    if (targets.length === 0) {
+      alert(`${currentMonthLabel} 청구 스케줄을 새로 만들 임대 호실이 없습니다.`);
+      return;
+    }
+    if (
+      !window.confirm(
+        `${currentMonthLabel} 기준으로 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 한 번에 생성할까요?`
+      )
+    ) {
+      return;
+    }
+
+    setBulkProcessing(true);
+    const rows = targets.map((item) => {
+      const lease = item.activeLease;
+      const ownerUserId = item.user_id || item.buildings?.user_id || session.user.id;
+      const { displayedMaint, supplyAmount, vatAmount, totalAmount } = getUnitBillingSummary(
+        lease,
+        null,
+        currentYearMonth
+      );
+      return {
+        user_id: ownerUserId,
+        lease_id: lease.id,
+        year_month: currentYearMonth,
+        is_paid: Boolean(lease.is_prepaid),
+        paid_date: lease.is_prepaid ? lease.move_in_date || todayStr : null,
+        paid_amount: lease.is_prepaid ? totalAmount : null,
+        supply_amount: supplyAmount,
+        vat_amount: vatAmount,
+        maintenance_fee: displayedMaint,
+        total_amount: totalAmount,
+        tax_invoice_status: lease.is_prepaid ? 'prepaid_skip' : 'unissued',
+      };
+    });
+
+    const { error } = await supabase.from('rent_invoices_payments').insert(rows);
+    setBulkProcessing(false);
+    if (error) {
+      alert('청구 스케줄을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    await fetchDashboardData();
+    showToast(`${currentMonthLabel} 청구 스케줄 ${targets.length}건이 생성되었습니다.`);
+  }, [
+    canEditData,
+    session?.user?.id,
+    buildingScopedUnits,
+    currentMonthLabel,
+    currentYearMonth,
+    todayStr,
+    fetchDashboardData,
+    showToast,
+  ]);
+
+  const handleBulkMarkPaid = useCallback(async () => {
+    if (!canEditData || !session?.user?.id) return;
+    const unpaidItems = buildingScopedUnits.filter(
+      (u) => u.status === 'leased' && u.activeLease && (!u.currentPayment || !u.currentPayment.is_paid)
+    );
+    if (unpaidItems.length === 0) {
+      alert(`${currentMonthLabel} 미납 호실이 없습니다.`);
+      return;
+    }
+    if (
+      !window.confirm(
+        `${currentMonthLabel} 미납 ${unpaidItems.length}개 호실을 오늘(${todayStr}) 입금완료로 일괄 처리할까요?`
+      )
+    ) {
+      return;
+    }
+
+    setBulkProcessing(true);
+    for (const item of unpaidItems) {
+      const payment = await ensurePaymentRecord(item);
+      if (payment) {
+        await supabase
+          .from('rent_invoices_payments')
+          .update({ is_paid: true, paid_date: todayStr, paid_amount: payment.total_amount })
+          .eq('id', payment.id);
+      }
+    }
+    setBulkProcessing(false);
+    await fetchDashboardData();
+    showToast(`${unpaidItems.length}개 호실이 입금완료 처리되었습니다.`);
+  }, [
+    canEditData,
+    session?.user?.id,
+    buildingScopedUnits,
+    currentMonthLabel,
+    todayStr,
+    ensurePaymentRecord,
+    fetchDashboardData,
+    showToast,
+  ]);
+
+  const handleOpenPaymentModal = useCallback(
+    async (item) => {
+      if (!canEditData) return;
+      const payment = await ensurePaymentRecord(item);
+      if (!payment) return;
+      const preBilling = getPreBillingInfo(
+        item.activeLease,
+        payment,
+        selectedYear,
+        selectedMonth,
+        todayStr
+      );
+      setPaymentModalItem({ ...item, currentPayment: payment, preBillingInfo: preBilling });
+      setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
+      setPaidAmountInput(
+        payment.paid_amount != null ? String(payment.paid_amount) : String(payment.total_amount || 0)
+      );
+    },
+    [canEditData, ensurePaymentRecord, selectedYear, selectedMonth, todayStr]
+  );
+
+  const openTaxModal = useCallback(
+    async (item) => {
+      const payment = await ensurePaymentRecord(item);
+      const preBilling = getPreBillingInfo(
+        item.activeLease,
+        payment,
+        selectedYear,
+        selectedMonth,
+        todayStr
+      );
+      setSelectedInvoiceItem({ ...item, currentPayment: payment, preBillingInfo: preBilling });
+      setEditableTaxEmail(item.tenant?.tax_email || '');
+      setIssuedDateInput(
+        payment?.tax_invoice_billed_date || payment?.tax_invoice_issued_date || todayStr
+      );
+      setCopiedField('');
+    },
+    [ensurePaymentRecord, selectedYear, selectedMonth, todayStr]
+  );
+
+  const handleConfirmPayment = useCallback(
+    async (e) => {
+      e.preventDefault();
+      if (!paymentModalItem?.currentPayment || !paidDateInput) return;
+      setSavingPayment(true);
+
+      const finalPaidAmount =
+        paidAmountInput !== '' && !Number.isNaN(Number(paidAmountInput))
+          ? Number(paidAmountInput)
+          : Number(paymentModalItem.currentPayment.total_amount || 0);
+
+      const alreadyBilled = paymentModalItem.currentPayment.tax_invoice_status === 'issued';
+      const shouldOpenTax =
+        !alreadyBilled && paymentModalItem.currentPayment.tax_invoice_status === 'unissued';
+      const targetUnitId = paymentModalItem.id;
+      const targetUnitNo = paymentModalItem.unit_no;
+
+      const { error } = await supabase
+        .from('rent_invoices_payments')
+        .update({ is_paid: true, paid_date: paidDateInput, paid_amount: finalPaidAmount })
+        .eq('id', paymentModalItem.currentPayment.id);
+
+      setSavingPayment(false);
+      if (!error) {
+        setPaymentModalItem(null);
+        const refreshedUnits = await fetchDashboardData();
+        showToast(`${targetUnitNo} 입금이 확인되었습니다.`);
+        if (shouldOpenTax) {
+          const latestItem =
+            refreshedUnits.find((u) => u.id === targetUnitId) || {
+              ...paymentModalItem,
+              currentPayment: {
+                ...paymentModalItem.currentPayment,
+                is_paid: true,
+                paid_date: paidDateInput,
+                paid_amount: finalPaidAmount,
+              },
+            };
+          openTaxModal(latestItem);
+        }
+      }
+    },
+    [paymentModalItem, paidDateInput, paidAmountInput, fetchDashboardData, showToast, openTaxModal]
+  );
+
+  const handleCancelPayment = useCallback(async () => {
+    if (!paymentModalItem?.currentPayment) return;
+    setSavingPayment(true);
+    const targetUnitNo = paymentModalItem.unit_no;
+    const { error } = await supabase
+      .from('rent_invoices_payments')
+      .update({ is_paid: false, paid_date: null, paid_amount: null })
+      .eq('id', paymentModalItem.currentPayment.id);
+    setSavingPayment(false);
+    if (!error) {
+      setPaymentModalItem(null);
+      await fetchDashboardData();
+      showToast(`${targetUnitNo} 입금 처리가 취소되었습니다.`);
+    }
+  }, [paymentModalItem, fetchDashboardData, showToast]);
+
+  const copyText = useCallback(
+    (label, text) => {
+      if (!text) return;
+      navigator.clipboard.writeText(String(text));
+      setCopiedField(label);
+      if (label !== 'all') {
+        showToast('클립보드에 복사되었습니다.');
+      }
+      setTimeout(() => setCopiedField(''), 1500);
+    },
+    [showToast]
+  );
+
+  const copyAllTaxPayload = useCallback(
+    (item) => {
+      const t = item.tenant;
+      const p = item.currentPayment;
+      const isPreBilling = item.activeLease?.invoice_timing === 'pre_billing';
+      const buildingLabel = item.buildings?.name ? `[${item.buildings.name}] ` : '';
+      const summaryText = [
+        `[${APP_NAME} 전자세금계산서 발행정보 - ${buildingLabel}${item.unit_no}]`,
+        `발행방식: ${isPreBilling ? '청구 (선발행 후 입금)' : '영수 (입금 후 발행)'}`,
+        `상호: ${t?.company_name || ''}`,
+        `사업자등록번호: ${t?.business_reg_no || ''}`,
+        `성명(대표/담당): ${t?.ceo_name || t?.tenant_name || ''}`,
+        `이메일: ${editableTaxEmail || '(미입력)'}`,
+        `품목: 부동산 임대료·관리비 (${currentYearMonth}분)`,
+        `공급가액: ${Number(p?.supply_amount || 0).toLocaleString()}원`,
+        `세액(VAT): ${Number(p?.vat_amount || 0).toLocaleString()}원`,
+        `합계금액: ${Number(p?.total_amount || 0).toLocaleString()}원`,
+      ].join('\n');
+      copyText('all', summaryText);
+      showToast(`${item.unit_no} 세금계산서 발행 정보가 복사되었습니다.`);
+    },
+    [editableTaxEmail, currentYearMonth, copyText, showToast]
+  );
+
+  const handleConfirmTaxIssued = useCallback(async () => {
+    if (!selectedInvoiceItem?.currentPayment || !canEditData) return;
+    setSubmitting(true);
+    const targetUnitNo = selectedInvoiceItem.unit_no;
+
+    if (
+      selectedInvoiceItem.tenant?.id &&
+      editableTaxEmail.trim() !== (selectedInvoiceItem.tenant.tax_email || '')
+    ) {
+      await supabase
+        .from('tenants')
+        .update({ tax_email: editableTaxEmail.trim() || null })
+        .eq('id', selectedInvoiceItem.tenant.id);
+    }
+
+    const finalIssuedDate = issuedDateInput || todayStr;
+    const isPreBilling = selectedInvoiceItem.activeLease?.invoice_timing === 'pre_billing';
+
+    const { error } = await supabase
+      .from('rent_invoices_payments')
+      .update({
+        tax_invoice_status: 'issued',
+        tax_invoice_issued_date: finalIssuedDate,
+        tax_invoice_billed_date: isPreBilling
+          ? selectedInvoiceItem.currentPayment.tax_invoice_billed_date || finalIssuedDate
+          : selectedInvoiceItem.currentPayment.tax_invoice_billed_date || null,
+      })
+      .eq('id', selectedInvoiceItem.currentPayment.id);
+
+    setSubmitting(false);
+    if (!error) {
+      setSelectedInvoiceItem(null);
+      await fetchDashboardData();
+      showToast(`${targetUnitNo} 세금계산서 발행이 기록되었습니다.`);
+    }
+  }, [
+    selectedInvoiceItem,
+    canEditData,
+    editableTaxEmail,
+    issuedDateInput,
+    todayStr,
+    fetchDashboardData,
+    showToast,
+  ]);
+
+  return {
+    currentUserId,
+    buildings,
+    memberships,
+    selectedBuildingId,
+    setSelectedBuildingId,
+    unitsData,
+    loading,
+    setLoading,
+    hasLoadedOnce,
+    fetchDashboardData,
+    resetDashboardState,
+    activeBuilding,
+    ownedBuildings,
+    delegatedBuildings,
+    isDelegatedActiveBuilding,
+    currentRole,
+    canEditData,
+    isViewerOnly,
+    buildingScopedUnits,
+    summary,
+    notificationItems,
+    unreadNotificationCount,
+    preBillingDueItems,
+    bulkProcessing,
+    handleBulkGenerateSchedule,
+    handleBulkMarkPaid,
+    paymentModalItem,
+    setPaymentModalItem,
+    paidDateInput,
+    setPaidDateInput,
+    paidAmountInput,
+    setPaidAmountInput,
+    savingPayment,
+    handleOpenPaymentModal,
+    handleConfirmPayment,
+    handleCancelPayment,
+    selectedInvoiceItem,
+    setSelectedInvoiceItem,
+    editableTaxEmail,
+    setEditableTaxEmail,
+    issuedDateInput,
+    setIssuedDateInput,
+    copiedField,
+    submitting,
+    openTaxModal,
+    copyText,
+    copyAllTaxPayload,
+    handleConfirmTaxIssued,
+  };
+}

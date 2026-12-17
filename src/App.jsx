@@ -15,13 +15,20 @@ import {
   calcBillingAmounts,
   getUnitBillingSummary,
   compareUnitNo,
-  extractPhoneCandidate,
-  formatPhoneInput,
-  formatBusinessRegNoInput,
   getPaymentScheduleInfo,
   getLeaseRenewalInfo,
   SMS_TEMPLATES,
+  NOTIFICATION_SETTINGS_KEY,
+  NOTIFICATION_LABELS,
+  createInitialNewUnitForm,
+  loadNotificationSettings,
+  detectEmailVerifiedFromUrl,
+  detectPasswordResetFromUrl,
+  getFriendlyAuthError,
+  getPreBillingInfo,
 } from './utils/leaseHelpers';
+import useBillingAndDashboard from './hooks/useBillingAndDashboard';
+import useUnitDetailModal from './hooks/useUnitDetailModal';
 import LandingAuthView from './components/LandingAuthView';
 import HeaderBar from './components/HeaderBar';
 import BuildingToolbar from './components/BuildingToolbar';
@@ -39,231 +46,8 @@ import PaymentModal from './components/modals/PaymentModal';
 import TaxInvoiceModal from './components/modals/TaxInvoiceModal';
 import UnitDetailModal from './components/modals/UnitDetailModal';
 
-const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30분
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const LAST_ACTIVITY_KEY = 'imdaecheck_last_activity_at';
-const NOTIFICATION_SETTINGS_KEY = 'imdaecheck_notification_settings_v1';
-
-const DEFAULT_NOTIFICATION_SETTINGS = {
-  propertyTax: true,    // 보유세 (재산세 7·9월, 종합부동산세 11·12월)
-  filingTax: true,      // 신고·납부 세금 (부가가치세 1·7월, 종합소득세 5월)
-  monthlyBilling: true, // 월세 입금·연체·선청구 계산서 발행 알림
-  leaseExpiry: true,    // 계약 만기 90일 이내 알림
-};
-
-const NOTIFICATION_LABELS = {
-  propertyTax: '보유세 알림',
-  filingTax: '신고·납부 세금 알림',
-  monthlyBilling: '월세·선청구 발행 알림',
-  leaseExpiry: '계약 만기 알림',
-};
-
-// 매년 돌아오는 주요 세금 시즌 (실제 과세 대상·세법 개정에 따라 지자체/홈택스 안내 확인 필요)
-const ANNUAL_TAX_EVENTS = [
-  {
-    code: 'vat_2',
-    category: 'filing', // 'property' | 'filing'
-    title: '부가가치세 (제2기 확정)',
-    periodLabel: '매년 1월 1일 ~ 1월 25일',
-    alertStartMmDd: '01-05',
-    dueMmDd: '01-25',
-    agency: '국세 · 홈택스',
-  },
-  {
-    code: 'income_tax',
-    category: 'filing',
-    title: '종합소득세',
-    periodLabel: '매년 5월 1일 ~ 5월 31일',
-    alertStartMmDd: '05-01',
-    dueMmDd: '05-31',
-    agency: '국세 · 홈택스',
-  },
-  {
-    code: 'vat_1',
-    category: 'filing',
-    title: '부가가치세 (제1기 확정)',
-    periodLabel: '매년 7월 1일 ~ 7월 25일',
-    alertStartMmDd: '07-05',
-    dueMmDd: '07-25',
-    agency: '국세 · 홈택스',
-  },
-  {
-    code: 'prop_tax_7',
-    category: 'property',
-    title: '재산세 (건축물·주택 1기)',
-    periodLabel: '매년 7월 16일 ~ 7월 31일',
-    alertStartMmDd: '07-05',
-    dueMmDd: '07-31',
-    agency: '지방세 · 위택스',
-  },
-  {
-    code: 'prop_tax_9',
-    category: 'property',
-    title: '재산세 (토지·주택 2기)',
-    periodLabel: '매년 9월 16일 ~ 9월 30일',
-    alertStartMmDd: '09-05',
-    dueMmDd: '09-30',
-    agency: '지방세 · 위택스',
-  },
-  {
-    code: 'comp_real_estate',
-    category: 'property',
-    title: '종합부동산세',
-    periodLabel: '매년 12월 1일 ~ 12월 15일',
-    alertStartMmDd: '11-20',
-    dueMmDd: '12-15',
-    agency: '국세 · 홈택스',
-  },
-];
-
-const INITIAL_NEW_UNIT_FORM = (todayStr) => ({
-  building_id: '',
-  unit_no: '',
-  unit_status: 'leased',
-  unit_memo: '',
-  company_name: '',
-  tenant_name: '',
-  tenant_phone: '',
-  business_reg_no: '',
-  tax_email: '',
-  contact_note: '',
-  contract_date: todayStr,
-  end_date: addYearsToDateStr(todayStr, 1) || '',
-  move_in_date: '',
-  payment_day: '',
-  deposit: '',
-  monthly_rent: '',
-  maintenance_fee: '',
-  direct_maintenance_fee: false,
-  vat_mode: 'separate',
-  is_prepaid: false,
-  invoice_timing: 'after_payment',
-  invoice_issue_day: '10',
-});
-
-const INITIAL_BROKER_FORM = {
-  listing_type: 'lease',
-  broker_name: '',
-  broker_contact: '',
-  asking_deposit: '',
-  asking_rent: '',
-  asking_price: '',
-  memo: '',
-};
-
-function loadNotificationSettings() {
-  if (typeof window === 'undefined') return { ...DEFAULT_NOTIFICATION_SETTINGS };
-  try {
-    const raw = window.localStorage.getItem(NOTIFICATION_SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_NOTIFICATION_SETTINGS };
-    const parsed = JSON.parse(raw);
-    return {
-      propertyTax:
-        typeof parsed?.propertyTax === 'boolean'
-          ? parsed.propertyTax
-          : DEFAULT_NOTIFICATION_SETTINGS.propertyTax,
-      filingTax:
-        typeof parsed?.filingTax === 'boolean'
-          ? parsed.filingTax
-          : DEFAULT_NOTIFICATION_SETTINGS.filingTax,
-      monthlyBilling:
-        typeof parsed?.monthlyBilling === 'boolean'
-          ? parsed.monthlyBilling
-          : DEFAULT_NOTIFICATION_SETTINGS.monthlyBilling,
-      leaseExpiry:
-        typeof parsed?.leaseExpiry === 'boolean'
-          ? parsed.leaseExpiry
-          : DEFAULT_NOTIFICATION_SETTINGS.leaseExpiry,
-    };
-  } catch (_) {
-    return { ...DEFAULT_NOTIFICATION_SETTINGS };
-  }
-}
-
-function getActiveTaxEventsForDate(todayStr) {
-  if (!todayStr || todayStr.length < 10) return [];
-  const year = Number(todayStr.slice(0, 4));
-  const mmDd = todayStr.slice(5, 10);
-
-  return ANNUAL_TAX_EVENTS.filter(
-    (ev) => mmDd >= ev.alertStartMmDd && mmDd <= ev.dueMmDd
-  ).map((ev) => ({
-    ...ev,
-    year,
-    dueDateStr: `${year}-${ev.dueMmDd}`,
-  }));
-}
-
-function detectEmailVerifiedFromUrl() {
-  if (typeof window === 'undefined') return false;
-  const searchParams = new URLSearchParams(window.location.search);
-  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  return (
-    searchParams.get('verified') === '1' ||
-    hashParams.get('type') === 'signup' ||
-    hashParams.get('type') === 'email'
-  );
-}
-
-function detectPasswordResetFromUrl() {
-  if (typeof window === 'undefined') return false;
-  const searchParams = new URLSearchParams(window.location.search);
-  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  return searchParams.get('reset') === '1' || hashParams.get('type') === 'recovery';
-}
-
-function getFriendlyAuthError(rawMessage = '', mode = 'login') {
-  const msg = String(rawMessage || '').toLowerCase();
-
-  if (msg.includes('rate limit')) {
-    return '짧은 시간에 요청이 많아 인증 메일 발송이 일시 제한되었습니다. 잠시 후 다시 시도하거나, 이미 가입된 계정이라면 로그인 탭을 이용해 주세요.';
-  }
-  if (msg.includes('already registered') || msg.includes('already exists')) {
-    return '이미 가입된 이메일 계정입니다. 로그인 탭에서 이메일과 비밀번호로 로그인해 주세요.';
-  }
-  if (msg.includes('email not confirmed')) {
-    return '이메일 인증이 아직 완료되지 않았습니다. 받은편지함(또는 스팸함)의 인증 링크를 먼저 눌러 주세요.';
-  }
-  if (msg.includes('invalid login credentials') || mode === 'login') {
-    return '이메일 또는 비밀번호가 일치하지 않습니다. 입력 내용을 다시 확인해 주세요.';
-  }
-  return '처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.';
-}
-
-function getPreBillingInfo(lease, payment, year, month, todayStr) {
-  if (!lease || lease.invoice_timing !== 'pre_billing') return null;
-
-  const issueDay = Number(lease.invoice_issue_day || 10);
-  const lastDayOfMonth = new Date(year, month, 0).getDate();
-  const clampedDay = Math.min(Math.max(issueDay, 1), lastDayOfMonth);
-  const scheduledIssueDate = formatDateYmd(new Date(year, month - 1, clampedDay));
-
-  const isBilled = payment?.tax_invoice_status === 'issued';
-  const billedDate = payment?.tax_invoice_billed_date || payment?.tax_invoice_issued_date || null;
-  const isPaid = Boolean(payment?.is_paid);
-
-  const isDueOrToday = !isBilled && todayStr >= scheduledIssueDate;
-  const isOverdueIssue = !isBilled && todayStr > scheduledIssueDate;
-
-  let overdueIssueDays = 0;
-  if (isOverdueIssue) {
-    const msPerDay = 1000 * 60 * 60 * 24;
-    const dueMs = new Date(`${scheduledIssueDate}T00:00:00`).getTime();
-    const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
-    overdueIssueDays = Math.max(1, Math.floor((todayMs - dueMs) / msPerDay));
-  }
-
-  return {
-    issueDay: clampedDay,
-    scheduledIssueDate,
-    isBilled,
-    billedDate,
-    isPaid,
-    isDueOrToday,
-    isOverdueIssue,
-    overdueIssueDays,
-    awaitingMonthEndPayment: isBilled && !isPaid,
-  };
-}
 
 export default function App() {
   const now = useMemo(() => new Date(), []);
@@ -307,7 +91,6 @@ export default function App() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [accountMessage, setAccountMessage] = useState({ type: '', text: '' });
 
-  // 알림 설정(개별 ON/OFF)
   const [notificationSettings, setNotificationSettings] = useState(() => loadNotificationSettings());
 
   const [selectedYear, setSelectedYear] = useState(todayYear);
@@ -316,15 +99,8 @@ export default function App() {
   const [pickerYear, setPickerYear] = useState(todayYear);
   const [isBuildingMenuOpen, setIsBuildingMenuOpen] = useState(false);
 
-  const [buildings, setBuildings] = useState([]);
-  const [memberships, setMemberships] = useState([]);
-  const [selectedBuildingId, setSelectedBuildingId] = useState('all');
-  const [unitsData, setUnitsData] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const [filter, setFilter] = useState('all');
   const [sortBy, setSortBy] = useState('unit_no');
-  const [bulkProcessing, setBulkProcessing] = useState(false);
   const [copiedBroadcast, setCopiedBroadcast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
@@ -348,62 +124,8 @@ export default function App() {
   const [showAddUnitModal, setShowAddUnitModal] = useState(false);
   const [isOnboardingUnitFlow, setIsOnboardingUnitFlow] = useState(false);
   const [savingNewUnit, setSavingNewUnit] = useState(false);
-  const [newUnitForm, setNewUnitForm] = useState(() => INITIAL_NEW_UNIT_FORM(todayStr));
+  const [newUnitForm, setNewUnitForm] = useState(() => createInitialNewUnitForm(todayStr));
 
-  const [paymentModalItem, setPaymentModalItem] = useState(null);
-  const [paidDateInput, setPaidDateInput] = useState('');
-  const [paidAmountInput, setPaidAmountInput] = useState('');
-  const [savingPayment, setSavingPayment] = useState(false);
-
-  const [selectedInvoiceItem, setSelectedInvoiceItem] = useState(null);
-  const [editableTaxEmail, setEditableTaxEmail] = useState('');
-  const [issuedDateInput, setIssuedDateInput] = useState(todayStr);
-  const [copiedField, setCopiedField] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const [detailUnit, setDetailUnit] = useState(null);
-  const [detailTab, setDetailTab] = useState('info');
-  const [savingDetail, setSavingDetail] = useState(false);
-  const [endingLease, setEndingLease] = useState(false);
-  const [editForm, setEditForm] = useState({
-    company_name: '',
-    tenant_name: '',
-    tenant_phone: '',
-    business_reg_no: '',
-    tax_email: '',
-    contact_note: '',
-    payment_day: '',
-    deposit: 0,
-    monthly_rent: 0,
-    maintenance_fee: 0,
-    direct_maintenance_fee: false,
-    vat_mode: 'separate',
-    invoice_timing: 'after_payment',
-    invoice_issue_day: '10',
-    contract_date: '',
-    end_date: '',
-    special_terms: '',
-    unit_memo: '',
-  });
-
-  const [inspections, setInspections] = useState([]);
-  const [photoStage, setPhotoStage] = useState('move_in');
-  const [photoTitle, setPhotoTitle] = useState('');
-  const [photoMemo, setPhotoMemo] = useState('');
-  const [photoFiles, setPhotoFiles] = useState([]);
-  const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [editingInspection, setEditingInspection] = useState(null);
-  const [editInspForm, setEditInspForm] = useState({
-    stage: 'move_in',
-    title: '',
-    memo: '',
-    newFile: null,
-  });
-  const [savingInspectionEdit, setSavingInspectionEdit] = useState(false);
-  const [listings, setListings] = useState([]);
-  const [brokerForm, setBrokerForm] = useState(INITIAL_BROKER_FORM);
-
-  const fetchSeqRef = useRef(0);
   const prevUserIdRef = useRef(null);
   const toastTimerRef = useRef(null);
   const isLoggingOutIdleRef = useRef(false);
@@ -411,34 +133,23 @@ export default function App() {
   const currentYearMonth = formatYearMonth(selectedYear, selectedMonth);
   const currentMonthLabel = `${selectedYear}년 ${selectedMonth}월`;
   const shortMonthLabel = `${selectedMonth}월분`;
-  const currentUserId = session?.user?.id || null;
 
   const showToast = useCallback((message) => {
     if (!message) return;
     setToastMessage(message);
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = setTimeout(() => {
-      setToastMessage('');
-    }, 2400);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMessage(''), 2400);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
   }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(NOTIFICATION_SETTINGS_KEY, JSON.stringify(notificationSettings));
-    } catch (_) {
-      // 스토리지 오류 무시
-    }
+    } catch (_) {}
   }, [notificationSettings]);
 
   const handleToggleNotificationSetting = useCallback(
@@ -446,32 +157,117 @@ export default function App() {
       setNotificationSettings((prev) => {
         const nextVal = !prev[key];
         const label = NOTIFICATION_LABELS[key];
-        if (label) {
-          showToast(`${label} ${nextVal ? '켜짐' : '꺼짐'}`);
-        }
-        return {
-          ...prev,
-          [key]: nextVal,
-        };
+        if (label) showToast(`${label} ${nextVal ? '켜짐' : '꺼짐'}`);
+        return { ...prev, [key]: nextVal };
       });
     },
     [showToast]
   );
 
+  const dashboard = useBillingAndDashboard({
+    session,
+    selectedYear,
+    selectedMonth,
+    currentYearMonth,
+    currentMonthLabel,
+    todayStr,
+    canEditData: true,
+    notificationSettings,
+    showToast,
+  });
+
+  const {
+    currentUserId,
+    buildings,
+    memberships,
+    selectedBuildingId,
+    setSelectedBuildingId,
+    unitsData,
+    loading,
+    setLoading,
+    hasLoadedOnce,
+    fetchDashboardData,
+    resetDashboardState,
+    activeBuilding,
+    ownedBuildings,
+    delegatedBuildings,
+    isDelegatedActiveBuilding,
+    canEditData,
+    isViewerOnly,
+    buildingScopedUnits,
+    summary,
+    notificationItems,
+    unreadNotificationCount,
+    preBillingDueItems,
+    bulkProcessing,
+    handleBulkGenerateSchedule,
+    handleBulkMarkPaid,
+    paymentModalItem,
+    setPaymentModalItem,
+    paidDateInput,
+    setPaidDateInput,
+    paidAmountInput,
+    setPaidAmountInput,
+    savingPayment,
+    handleOpenPaymentModal,
+    handleConfirmPayment,
+    handleCancelPayment,
+    selectedInvoiceItem,
+    setSelectedInvoiceItem,
+    editableTaxEmail,
+    setEditableTaxEmail,
+    issuedDateInput,
+    setIssuedDateInput,
+    copiedField,
+    submitting,
+    openTaxModal,
+    copyText,
+    copyAllTaxPayload,
+    handleConfirmTaxIssued,
+  } = dashboard;
+
+  const detailModal = useUnitDetailModal({
+    session,
+    currentUserId,
+    canEditData,
+    todayStr,
+    fetchDashboardData,
+    showToast,
+  });
+
+  const { resetDetailModalState, openDetailModal, detailRenewalInfo } = detailModal;
+
+  const guardedOpenPaymentModal = useCallback(
+    (item) => {
+      if (!canEditData) return;
+      return handleOpenPaymentModal(item);
+    },
+    [canEditData, handleOpenPaymentModal]
+  );
+
+  const guardedBulkGenerateSchedule = useCallback(() => {
+    if (!canEditData) return;
+    return handleBulkGenerateSchedule();
+  }, [canEditData, handleBulkGenerateSchedule]);
+
+  const guardedBulkMarkPaid = useCallback(() => {
+    if (!canEditData) return;
+    return handleBulkMarkPaid();
+  }, [canEditData, handleBulkMarkPaid]);
+
+  const guardedConfirmTaxIssued = useCallback(() => {
+    if (!canEditData) return;
+    return handleConfirmTaxIssued();
+  }, [canEditData, handleConfirmTaxIssued]);
+
   const resetAccountScopedState = useCallback(() => {
-    setBuildings([]);
-    setMemberships([]);
-    setUnitsData([]);
-    setSelectedBuildingId('all');
+    resetDashboardState();
+    resetDetailModalState();
     setFilter('all');
-    setDetailUnit(null);
-    setPaymentModalItem(null);
-    setSelectedInvoiceItem(null);
     setSmsModalItem(null);
     setShowAddUnitModal(false);
     setIsOnboardingUnitFlow(false);
-    setHasLoadedOnce(false);
-  }, []);
+  }, [resetDashboardState, resetDetailModalState]);
 
   const clearPasswordResetState = useCallback(() => {
     setIsPasswordResetLanding(false);
@@ -493,12 +289,10 @@ export default function App() {
       const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
       const hasResetParam =
         searchParams.get('reset') === '1' || hashParams.get('type') === 'recovery';
-
       if (!hasResetParam && isPasswordResetLanding) {
         clearPasswordResetState();
       }
     };
-
     window.addEventListener('focus', handleReturnToTab);
     document.addEventListener('visibilitychange', handleReturnToTab);
     return () => {
@@ -506,53 +300,6 @@ export default function App() {
       document.removeEventListener('visibilitychange', handleReturnToTab);
     };
   }, [isPasswordResetLanding, clearPasswordResetState]);
-
-  const activeBuilding = useMemo(() => {
-    if (buildings.length === 0) return null;
-    if (selectedBuildingId === 'all') {
-      return buildings.length === 1 ? buildings[0] : null;
-    }
-    return buildings.find((b) => b.id === selectedBuildingId) || buildings[0];
-  }, [buildings, selectedBuildingId]);
-
-  const ownedBuildings = useMemo(() => {
-    if (!currentUserId) return [];
-    return buildings.filter((b) => b.user_id === currentUserId);
-  }, [buildings, currentUserId]);
-
-  const delegatedBuildings = useMemo(() => {
-    if (!currentUserId) return [];
-    return buildings.filter((b) => b.user_id !== currentUserId);
-  }, [buildings, currentUserId]);
-
-  const isDelegatedActiveBuilding = useMemo(() => {
-    if (!currentUserId || buildings.length === 0) return false;
-    if (activeBuilding) return activeBuilding.user_id !== currentUserId;
-    return buildings.some((b) => b.user_id !== currentUserId);
-  }, [activeBuilding, buildings, currentUserId]);
-
-  const currentRole = useMemo(() => {
-    if (!currentUserId) return 'viewer';
-    if (activeBuilding) {
-      if (activeBuilding.user_id === currentUserId) return 'owner';
-      const found = memberships.find(
-        (m) => m.building_id === activeBuilding.id && m.member_user_id === currentUserId
-      );
-      return found?.role || 'viewer';
-    }
-    if (ownedBuildings.length > 0) return 'owner';
-    const anyStaff = memberships.some(
-      (m) => m.member_user_id === currentUserId && m.role === 'staff'
-    );
-    return anyStaff ? 'staff' : 'viewer';
-  }, [activeBuilding, currentUserId, memberships, ownedBuildings.length]);
-
-  const canEditData = currentRole === 'owner' || currentRole === 'staff';
-  const isViewerOnly =
-    currentRole === 'viewer' &&
-    buildings.length > 0 &&
-    ownedBuildings.length === 0 &&
-    memberships.some((m) => m.member_user_id === currentUserId && m.role === 'viewer');
 
   useEffect(() => {
     document.title = activeBuilding
@@ -564,7 +311,6 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-
     if (isEmailVerifiedLanding) {
       supabase.auth.signOut().finally(() => {
         if (!active) return;
@@ -588,9 +334,7 @@ export default function App() {
       }
       prevUserIdRef.current = nextUserId;
       setSession(initialSession);
-      if (isPasswordResetLanding && initialSession) {
-        setLoading(false);
-      }
+      if (isPasswordResetLanding && initialSession) setLoading(false);
     });
 
     const {
@@ -617,9 +361,8 @@ export default function App() {
       active = false;
       subscription.unsubscribe();
     };
-  }, [isEmailVerifiedLanding, isPasswordResetLanding, resetAccountScopedState]);
+  }, [isEmailVerifiedLanding, isPasswordResetLanding, resetAccountScopedState, setLoading]);
 
-  // 30분 유휴 시간(Idle Timeout) 자동 로그아웃
   useEffect(() => {
     const userId = session?.user?.id;
     if (!userId) {
@@ -662,31 +405,22 @@ export default function App() {
     };
 
     const events = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
-    events.forEach((eventName) => {
-      window.addEventListener(eventName, recordActivity, { passive: true });
-    });
+    events.forEach((ev) => window.addEventListener(ev, recordActivity, { passive: true }));
 
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        checkIdleTimeout();
-      }
+      if (document.visibilityState === 'visible') checkIdleTimeout();
     };
+    const handleStorageSync = (e) => {
+      if (e.key === LAST_ACTIVITY_KEY && !e.newValue) checkIdleTimeout();
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
     window.addEventListener('focus', handleVisibilityOrFocus);
-
-    const handleStorageSync = (e) => {
-      if (e.key === LAST_ACTIVITY_KEY && !e.newValue) {
-        checkIdleTimeout();
-      }
-    };
     window.addEventListener('storage', handleStorageSync);
-
     const intervalId = window.setInterval(checkIdleTimeout, 30 * 1000);
 
     return () => {
-      events.forEach((eventName) => {
-        window.removeEventListener(eventName, recordActivity);
-      });
+      events.forEach((ev) => window.removeEventListener(ev, recordActivity));
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       window.removeEventListener('focus', handleVisibilityOrFocus);
       window.removeEventListener('storage', handleStorageSync);
@@ -701,137 +435,11 @@ export default function App() {
       .select('display_name, phone')
       .eq('id', userId)
       .maybeSingle();
-
     setProfileForm({
       display_name: data?.display_name || '',
       phone: data?.phone || '',
     });
   }, []);
-
-  const fetchDashboardData = useCallback(async () => {
-    if (!session?.user?.id) return [];
-    const reqId = ++fetchSeqRef.current;
-    setLoading(true);
-    const targetYm = formatYearMonth(selectedYear, selectedMonth);
-
-    const [buildingsRes, membersRes, unitsRes] = await Promise.all([
-      supabase
-        .from('buildings')
-        .select('id, user_id, name, address')
-        .order('created_at', { ascending: true }),
-      supabase
-        .from('building_members')
-        .select('id, building_id, owner_user_id, member_user_id, member_email, role, created_at')
-        .order('created_at', { ascending: true }),
-      supabase
-        .from('units')
-        .select(`
-          id,
-          user_id,
-          building_id,
-          unit_no,
-          status,
-          memo,
-          buildings ( id, user_id, name, address ),
-          leases (
-            id,
-            status,
-            contract_date,
-            end_date,
-            move_in_date,
-            payment_day,
-            deposit,
-            tenant_phone,
-            monthly_rent,
-            maintenance_fee,
-            vat_mode,
-            is_prepaid,
-            invoice_timing,
-            invoice_issue_day,
-            next_rent_amount,
-            next_rent_effective_date,
-            next_rent_agreed,
-            special_terms,
-            tenants (
-              id,
-              tenant_name,
-              contact_note,
-              company_name,
-              business_reg_no,
-              ceo_name,
-              tax_email,
-              business_type,
-              business_item
-            ),
-            rent_invoices_payments (
-              id,
-              year_month,
-              is_paid,
-              paid_date,
-              paid_amount,
-              supply_amount,
-              vat_amount,
-              maintenance_fee,
-              total_amount,
-              tax_invoice_status,
-              tax_invoice_issued_date,
-              tax_invoice_billed_date
-            )
-          )
-        `),
-    ]);
-
-    if (reqId !== fetchSeqRef.current) return [];
-
-    let formatted = [];
-    if (!buildingsRes.error && buildingsRes.data) {
-      const nextBuildings = buildingsRes.data;
-      setBuildings(nextBuildings);
-      setSelectedBuildingId((prev) => {
-        if (nextBuildings.length === 0) return 'all';
-        if (prev !== 'all' && nextBuildings.some((b) => b.id === prev)) return prev;
-        return nextBuildings.length === 1 ? nextBuildings[0].id : 'all';
-      });
-    }
-
-    if (!membersRes.error && membersRes.data) {
-      setMemberships(membersRes.data);
-    }
-
-    if (!unitsRes.error && unitsRes.data) {
-      formatted = [...unitsRes.data]
-        .sort((a, b) => compareUnitNo(a.unit_no, b.unit_no))
-        .map((unit) => {
-          const activeLease = unit.leases?.find((l) => l.status === 'active') || null;
-          const currentPayment =
-            activeLease?.rent_invoices_payments?.find((p) => p.year_month === targetYm) || null;
-          const resolvedPhone = extractPhoneCandidate(
-            activeLease?.tenant_phone,
-            activeLease?.tenants?.contact_note
-          );
-          const preBillingInfo = getPreBillingInfo(
-            activeLease,
-            currentPayment,
-            selectedYear,
-            selectedMonth,
-            todayStr
-          );
-          return {
-            ...unit,
-            activeLease,
-            tenant: activeLease?.tenants || null,
-            currentPayment,
-            resolvedPhone,
-            preBillingInfo,
-          };
-        });
-      setUnitsData(formatted);
-    }
-
-    setHasLoadedOnce(true);
-    setLoading(false);
-    return formatted;
-  }, [session?.user?.id, selectedYear, selectedMonth, todayStr]);
 
   useEffect(() => {
     if (isPasswordResetLanding) {
@@ -851,12 +459,12 @@ export default function App() {
     fetchProfile,
     fetchDashboardData,
     resetAccountScopedState,
+    setLoading,
   ]);
 
   async function handleCompletePasswordRecovery(e) {
     e.preventDefault();
     setRecoveryMessage({ type: '', text: '' });
-
     if (recoveryPassword.length < 6) {
       setRecoveryMessage({ type: 'error', text: '새 비밀번호는 6자 이상으로 입력해 주세요.' });
       return;
@@ -865,11 +473,9 @@ export default function App() {
       setRecoveryMessage({ type: 'error', text: '새 비밀번호 확인이 일치하지 않습니다.' });
       return;
     }
-
     setSavingRecoveryPassword(true);
     const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
     setSavingRecoveryPassword(false);
-
     if (error) {
       setRecoveryMessage({
         type: 'error',
@@ -877,7 +483,6 @@ export default function App() {
       });
       return;
     }
-
     await supabase.auth.signOut();
     if (window.location.search || window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname);
@@ -888,12 +493,9 @@ export default function App() {
     setRecoveryPasswordConfirm('');
     setRecoveryMessage({ type: '', text: '' });
     setIsPasswordResetDone(true);
-
     try {
       window.close();
-    } catch (_) {
-      // 브라우저 보안 정책으로 닫히지 않는 경우 안내 화면을 유지합니다.
-    }
+    } catch (_) {}
   }
 
   async function handleOpenMyPage() {
@@ -912,14 +514,12 @@ export default function App() {
     if (!session?.user?.id) return;
     setSavingProfile(true);
     setProfileMessage({ type: '', text: '' });
-
     const { error } = await supabase.from('profiles').upsert({
       id: session.user.id,
       display_name: profileForm.display_name.trim() || null,
       phone: profileForm.phone.trim() || null,
       updated_at: new Date().toISOString(),
     });
-
     setSavingProfile(false);
     setProfileMessage(
       error
@@ -931,7 +531,6 @@ export default function App() {
   async function handleChangePassword(e) {
     e.preventDefault();
     setPasswordMessage({ type: '', text: '' });
-
     if (newPassword.length < 6) {
       setPasswordMessage({ type: 'error', text: '새 비밀번호는 6자 이상으로 입력해 주세요.' });
       return;
@@ -940,11 +539,9 @@ export default function App() {
       setPasswordMessage({ type: 'error', text: '새 비밀번호 확인이 일치하지 않습니다.' });
       return;
     }
-
     setSavingPassword(true);
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     setSavingPassword(false);
-
     if (error) {
       setPasswordMessage({
         type: 'error',
@@ -960,12 +557,10 @@ export default function App() {
   async function handleDeleteAccount() {
     if (!session?.user?.id) return;
     setAccountMessage({ type: '', text: '' });
-
     const roleSummary =
       ownedBuildings.length > 0
         ? `현재 보유 중인 건물(${ownedBuildings.length}개)과 연결된 호실·계약·수납·사진·중개 기록이 함께 삭제되며 복구할 수 없습니다.`
         : '연결된 업무 대행 권한이 해제되며, 임대인의 건물·호실·수납 데이터는 그대로 유지됩니다.';
-
     if (!window.confirm(`정말 회원탈퇴를 진행하시겠습니까?\n\n${roleSummary}`)) return;
 
     const typed = window.prompt('탈퇴를 확정하려면 아래에 "회원탈퇴"를 정확히 입력해 주세요.');
@@ -989,7 +584,6 @@ export default function App() {
       });
       return;
     }
-
     await supabase.auth.signOut();
     setDeletingAccount(false);
     setShowMyPageModal(false);
@@ -1022,8 +616,7 @@ export default function App() {
     if (buildings.length > 1) setSelectedBuildingId('all');
     setIsMonthPickerOpen(false);
     setIsBuildingMenuOpen(false);
-    setDetailUnit(null);
-    setEditingInspection(null);
+    resetDetailModalState();
     setSelectedInvoiceItem(null);
     setPaymentModalItem(null);
     setSmsModalItem(null);
@@ -1049,7 +642,6 @@ export default function App() {
         setAuthError('비밀번호 확인이 일치하지 않습니다.');
         return;
       }
-
       setAuthSubmitting(true);
       const emailRedirectTo = `${window.location.origin}${window.location.pathname}?verified=1`;
       const { data, error } = await supabase.auth.signUp({
@@ -1058,17 +650,14 @@ export default function App() {
         options: { emailRedirectTo },
       });
       setAuthSubmitting(false);
-
       if (error) {
         setAuthError(getFriendlyAuthError(error.message, 'signup'));
         return;
       }
-
       if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
         setAuthError(getFriendlyAuthError('already registered', 'signup'));
         return;
       }
-
       if (data?.session) {
         resetAccountScopedState();
         setLoading(true);
@@ -1089,18 +678,14 @@ export default function App() {
       setAuthError(getFriendlyAuthError(error.message, 'login'));
       return;
     }
-
     resetAccountScopedState();
     setLoading(true);
-    if (data?.session) {
-      setSession(data.session);
-    }
+    if (data?.session) setSession(data.session);
   }
 
   async function handleCreateBuilding(e) {
     e.preventDefault();
     if (!newBuildingName.trim() || !session?.user?.id) return;
-
     const wasFirstBuilding = buildings.length === 0;
     setSavingBuilding(true);
 
@@ -1122,12 +707,8 @@ export default function App() {
       await fetchDashboardData();
       setSelectedBuildingId(data.id);
       showToast(`"${data.name}" 건물이 등록되었습니다.`);
-
       if (wasFirstBuilding) {
-        setNewUnitForm({
-          ...INITIAL_NEW_UNIT_FORM(todayStr),
-          building_id: data.id,
-        });
+        setNewUnitForm({ ...createInitialNewUnitForm(todayStr), building_id: data.id });
         setIsOnboardingUnitFlow(true);
         setShowAddUnitModal(true);
       }
@@ -1149,7 +730,6 @@ export default function App() {
       .delete()
       .eq('id', building.id)
       .eq('user_id', currentUserId);
-
     if (error) {
       alert('건물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       return;
@@ -1178,13 +758,11 @@ export default function App() {
     if (!memberBuildingId || !memberEmailInput.trim()) return;
     setSavingMember(true);
     setMemberError('');
-
     const { error } = await supabase.rpc('add_building_member_by_email', {
       p_building_id: memberBuildingId,
       p_member_email: memberEmailInput.trim(),
       p_role: memberRoleInput,
     });
-
     setSavingMember(false);
     if (error) {
       setMemberError('대리인 연결에 실패했습니다. 가입된 이메일인지 확인 후 다시 시도해 주세요.');
@@ -1294,7 +872,7 @@ export default function App() {
         ? selectedBuildingId
         : editableBuildings[0]?.id || buildings[0].id;
 
-    setNewUnitForm({ ...INITIAL_NEW_UNIT_FORM(todayStr), building_id: defaultBuildingId });
+    setNewUnitForm({ ...createInitialNewUnitForm(todayStr), building_id: defaultBuildingId });
     setIsOnboardingUnitFlow(false);
     setShowAddUnitModal(true);
   }
@@ -1419,196 +997,6 @@ export default function App() {
     );
   }
 
-  const buildingScopedUnits = useMemo(() => {
-    if (selectedBuildingId === 'all') return unitsData;
-    return unitsData.filter((u) => u.building_id === selectedBuildingId);
-  }, [unitsData, selectedBuildingId]);
-
-  const summary = useMemo(() => {
-    let leasedCount = 0;
-    let vacantCount = 0;
-    let totalDeposit = 0;
-    let currentTotalRent = 0;
-    let currentTotalMaint = 0;
-    let paidAmountSum = 0;
-    let overdueAmountSum = 0;
-    let scheduledAmountSum = 0;
-    let paidCount = 0;
-    let unpaidCount = 0;
-    let overdueCount = 0;
-    let unissuedTaxCount = 0;
-    let preBillingDueCount = 0;
-    let expiring90Count = 0;
-    let autoRenewedCount = 0;
-    let missingScheduleCount = 0;
-
-    buildingScopedUnits.forEach((item) => {
-      if (item.status === 'leased' && item.activeLease) {
-        leasedCount += 1;
-        const lease = item.activeLease;
-        const { displayedRent, displayedMaint, totalAmount: totalBilled } = getUnitBillingSummary(
-          lease,
-          item.currentPayment,
-          currentYearMonth
-        );
-
-        totalDeposit += Number(lease.deposit || 0);
-        currentTotalRent += displayedRent;
-        currentTotalMaint += displayedMaint;
-
-        const scheduleInfo = getPaymentScheduleInfo(
-          lease,
-          item.currentPayment,
-          selectedYear,
-          selectedMonth,
-          todayStr
-        );
-        const preBilling =
-          item.preBillingInfo ||
-          getPreBillingInfo(lease, item.currentPayment, selectedYear, selectedMonth, todayStr);
-
-        if (preBilling?.isDueOrToday) {
-          preBillingDueCount += 1;
-        }
-
-        const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
-        if (renewalInfo?.isAutoRenewed) autoRenewedCount += 1;
-        if (renewalInfo && renewalInfo.diffDays <= 90) expiring90Count += 1;
-
-        const isPaid = item.currentPayment
-          ? Boolean(item.currentPayment.is_paid)
-          : Boolean(lease.is_prepaid);
-        if (!item.currentPayment) missingScheduleCount += 1;
-
-        if (isPaid) {
-          paidCount += 1;
-          paidAmountSum +=
-            item.currentPayment?.paid_amount != null
-              ? Number(item.currentPayment.paid_amount)
-              : totalBilled;
-        } else {
-          unpaidCount += 1;
-          if (scheduleInfo?.isOverdue) {
-            overdueCount += 1;
-            overdueAmountSum += totalBilled;
-          } else {
-            scheduledAmountSum += totalBilled;
-          }
-        }
-
-        if (
-          item.currentPayment?.is_paid &&
-          item.currentPayment?.tax_invoice_status === 'unissued'
-        ) {
-          unissuedTaxCount += 1;
-        }
-      } else {
-        vacantCount += 1;
-      }
-    });
-
-    const grandBilled = paidAmountSum + overdueAmountSum + scheduledAmountSum;
-    const paidPct = grandBilled > 0 ? Math.round((paidAmountSum / grandBilled) * 100) : 0;
-    const overduePct = grandBilled > 0 ? Math.round((overdueAmountSum / grandBilled) * 100) : 0;
-    const scheduledPct = Math.max(0, 100 - paidPct - overduePct);
-
-    return {
-      leasedCount,
-      vacantCount,
-      totalDeposit,
-      currentTotalRent,
-      currentTotalMaint,
-      paidAmountSum,
-      overdueAmountSum,
-      scheduledAmountSum,
-      paidPct,
-      overduePct,
-      scheduledPct,
-      paidCount,
-      unpaidCount,
-      overdueCount,
-      unissuedTaxCount,
-      preBillingDueCount,
-      expiring90Count,
-      autoRenewedCount,
-      missingScheduleCount,
-    };
-  }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr]);
-
-  // 올해 기준 시즌 세무 알림 (알림 설정 ON/OFF 반영)
-  const activeTaxAlerts = useMemo(() => {
-    const rawAlerts = getActiveTaxEventsForDate(todayStr);
-    return rawAlerts.filter((ev) =>
-      ev.category === 'property' ? notificationSettings.propertyTax : notificationSettings.filingTax
-    );
-  }, [todayStr, notificationSettings.propertyTax, notificationSettings.filingTax]);
-
-  const notificationItems = useMemo(() => {
-    const items = [];
-
-    if (notificationSettings.monthlyBilling) {
-      items.push(
-        {
-          key: 'overdue',
-          filterKey: 'overdue',
-          title: '납부일 경과 (연체 확인)',
-          subtitle: '약정 납부일이 지난 미납 호실',
-          count: summary.overdueCount,
-        },
-        {
-          key: 'tax_needed',
-          filterKey: 'tax_needed',
-          title: '세금계산서 발행 필요',
-          subtitle: '입금 완료 후 계산서 미발행 건',
-          count: summary.unissuedTaxCount,
-        },
-        {
-          key: 'pre_billing_due',
-          filterKey: 'pre_billing_due',
-          title: '선청구 계산서 발행 도래',
-          subtitle: `${currentMonthLabel} 청구 발행일 대상`,
-          count: summary.preBillingDueCount,
-        }
-      );
-    }
-
-    if (notificationSettings.leaseExpiry) {
-      items.push({
-        key: 'expiring_90',
-        filterKey: 'expiring_90',
-        title: '계약 만기 90일 이내',
-        subtitle: '갱신·협의 안내가 필요한 계약',
-        count: summary.expiring90Count,
-      });
-    }
-
-    activeTaxAlerts.forEach((ev) => {
-      items.push({
-        key: `tax_${ev.code}`,
-        actionType: 'tax_settings',
-        title: `${ev.title} (${ev.dueDateStr.slice(5)})`,
-        subtitle: `${ev.agency} · ${ev.periodLabel}`,
-        count: 1,
-      });
-    });
-
-    return items;
-  }, [
-    notificationSettings.monthlyBilling,
-    notificationSettings.leaseExpiry,
-    summary.overdueCount,
-    summary.unissuedTaxCount,
-    summary.preBillingDueCount,
-    summary.expiring90Count,
-    currentMonthLabel,
-    activeTaxAlerts,
-  ]);
-
-  const unreadNotificationCount = useMemo(
-    () => notificationItems.reduce((acc, item) => acc + Number(item.count || 0), 0),
-    [notificationItems]
-  );
-
   const filteredAndSortedUnits = useMemo(() => {
     const filtered = buildingScopedUnits.filter((item) => {
       if (filter === 'pre_billing_due') {
@@ -1711,719 +1099,10 @@ export default function App() {
     setTimeout(() => setCopiedBroadcast(false), 1800);
   }
 
-  async function ensurePaymentRecord(item) {
-    if (item.currentPayment) return item.currentPayment;
-    if (!item.activeLease?.id || !session?.user?.id) return null;
-
-    const ownerUserId = item.user_id || item.buildings?.user_id || session.user.id;
-    const lease = item.activeLease;
-    const { displayedMaint, supplyAmount, vatAmount, totalAmount } = getUnitBillingSummary(
-      lease,
-      null,
-      currentYearMonth
-    );
-
-    const { data, error } = await supabase
-      .from('rent_invoices_payments')
-      .insert({
-        user_id: ownerUserId,
-        lease_id: lease.id,
-        year_month: currentYearMonth,
-        is_paid: Boolean(lease.is_prepaid),
-        paid_date: lease.is_prepaid ? lease.move_in_date || todayStr : null,
-        paid_amount: lease.is_prepaid ? totalAmount : null,
-        supply_amount: supplyAmount,
-        vat_amount: vatAmount,
-        maintenance_fee: displayedMaint,
-        total_amount: totalAmount,
-        tax_invoice_status: lease.is_prepaid ? 'prepaid_skip' : 'unissued',
-      })
-      .select()
-      .single();
-
-    if (error || !data) return null;
-    return data;
-  }
-
-  async function handleBulkGenerateSchedule() {
-    if (!canEditData || !session?.user?.id) return;
-    const targets = buildingScopedUnits.filter(
-      (u) => u.status === 'leased' && u.activeLease && !u.currentPayment
-    );
-    if (targets.length === 0) {
-      alert(`${currentMonthLabel} 청구 스케줄을 새로 만들 임대 호실이 없습니다.`);
-      return;
-    }
-    if (
-      !window.confirm(
-        `${currentMonthLabel} 기준으로 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 한 번에 생성할까요?`
-      )
-    ) {
-      return;
-    }
-
-    setBulkProcessing(true);
-    const rows = targets.map((item) => {
-      const lease = item.activeLease;
-      const ownerUserId = item.user_id || item.buildings?.user_id || session.user.id;
-      const { displayedMaint, supplyAmount, vatAmount, totalAmount } = getUnitBillingSummary(
-        lease,
-        null,
-        currentYearMonth
-      );
-      return {
-        user_id: ownerUserId,
-        lease_id: lease.id,
-        year_month: currentYearMonth,
-        is_paid: Boolean(lease.is_prepaid),
-        paid_date: lease.is_prepaid ? lease.move_in_date || todayStr : null,
-        paid_amount: lease.is_prepaid ? totalAmount : null,
-        supply_amount: supplyAmount,
-        vat_amount: vatAmount,
-        maintenance_fee: displayedMaint,
-        total_amount: totalAmount,
-        tax_invoice_status: lease.is_prepaid ? 'prepaid_skip' : 'unissued',
-      };
-    });
-
-    const { error } = await supabase.from('rent_invoices_payments').insert(rows);
-    setBulkProcessing(false);
-    if (error) {
-      alert('청구 스케줄을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      return;
-    }
-    await fetchDashboardData();
-    showToast(`${currentMonthLabel} 청구 스케줄 ${targets.length}건이 생성되었습니다.`);
-  }
-
-  async function handleBulkMarkPaid() {
-    if (!canEditData || !session?.user?.id) return;
-    const unpaidItems = buildingScopedUnits.filter(
-      (u) => u.status === 'leased' && u.activeLease && (!u.currentPayment || !u.currentPayment.is_paid)
-    );
-    if (unpaidItems.length === 0) {
-      alert(`${currentMonthLabel} 미납 호실이 없습니다.`);
-      return;
-    }
-    if (
-      !window.confirm(
-        `${currentMonthLabel} 미납 ${unpaidItems.length}개 호실을 오늘(${todayStr}) 입금완료로 일괄 처리할까요?`
-      )
-    ) {
-      return;
-    }
-
-    setBulkProcessing(true);
-    for (const item of unpaidItems) {
-      const payment = await ensurePaymentRecord(item);
-      if (payment) {
-        await supabase
-          .from('rent_invoices_payments')
-          .update({ is_paid: true, paid_date: todayStr, paid_amount: payment.total_amount })
-          .eq('id', payment.id);
-      }
-    }
-    setBulkProcessing(false);
-    await fetchDashboardData();
-    showToast(`${unpaidItems.length}개 호실이 입금완료 처리되었습니다.`);
-  }
-
-  async function handleOpenPaymentModal(item) {
-    if (!canEditData) return;
-    const payment = await ensurePaymentRecord(item);
-    if (!payment) return;
-    const preBilling = getPreBillingInfo(
-      item.activeLease,
-      payment,
-      selectedYear,
-      selectedMonth,
-      todayStr
-    );
-    setPaymentModalItem({ ...item, currentPayment: payment, preBillingInfo: preBilling });
-    setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
-    setPaidAmountInput(
-      payment.paid_amount != null ? String(payment.paid_amount) : String(payment.total_amount || 0)
-    );
-  }
-
-  async function handleConfirmPayment(e) {
-    e.preventDefault();
-    if (!paymentModalItem?.currentPayment || !paidDateInput) return;
-    setSavingPayment(true);
-
-    const finalPaidAmount =
-      paidAmountInput !== '' && !Number.isNaN(Number(paidAmountInput))
-        ? Number(paidAmountInput)
-        : Number(paymentModalItem.currentPayment.total_amount || 0);
-
-    const alreadyBilled = paymentModalItem.currentPayment.tax_invoice_status === 'issued';
-    const shouldOpenTax =
-      !alreadyBilled && paymentModalItem.currentPayment.tax_invoice_status === 'unissued';
-    const targetUnitId = paymentModalItem.id;
-    const targetUnitNo = paymentModalItem.unit_no;
-
-    const { error } = await supabase
-      .from('rent_invoices_payments')
-      .update({ is_paid: true, paid_date: paidDateInput, paid_amount: finalPaidAmount })
-      .eq('id', paymentModalItem.currentPayment.id);
-
-    setSavingPayment(false);
-    if (!error) {
-      setPaymentModalItem(null);
-      const refreshedUnits = await fetchDashboardData();
-      showToast(`${targetUnitNo} 입금이 확인되었습니다.`);
-      if (shouldOpenTax) {
-        const latestItem =
-          refreshedUnits.find((u) => u.id === targetUnitId) || {
-            ...paymentModalItem,
-            currentPayment: {
-              ...paymentModalItem.currentPayment,
-              is_paid: true,
-              paid_date: paidDateInput,
-              paid_amount: finalPaidAmount,
-            },
-          };
-        openTaxModal(latestItem);
-      }
-    }
-  }
-
-  async function handleCancelPayment() {
-    if (!paymentModalItem?.currentPayment) return;
-    setSavingPayment(true);
-    const targetUnitNo = paymentModalItem.unit_no;
-    const { error } = await supabase
-      .from('rent_invoices_payments')
-      .update({ is_paid: false, paid_date: null, paid_amount: null })
-      .eq('id', paymentModalItem.currentPayment.id);
-    setSavingPayment(false);
-    if (!error) {
-      setPaymentModalItem(null);
-      await fetchDashboardData();
-      showToast(`${targetUnitNo} 입금 처리가 취소되었습니다.`);
-    }
-  }
-
-  async function openTaxModal(item) {
-    const payment = await ensurePaymentRecord(item);
-    const preBilling = getPreBillingInfo(
-      item.activeLease,
-      payment,
-      selectedYear,
-      selectedMonth,
-      todayStr
-    );
-    setSelectedInvoiceItem({ ...item, currentPayment: payment, preBillingInfo: preBilling });
-    setEditableTaxEmail(item.tenant?.tax_email || '');
-    setIssuedDateInput(
-      payment?.tax_invoice_billed_date || payment?.tax_invoice_issued_date || todayStr
-    );
-    setCopiedField('');
-  }
-
-  function copyText(label, text) {
-    if (!text) return;
-    navigator.clipboard.writeText(String(text));
-    setCopiedField(label);
-    if (label !== 'all') {
-      showToast('클립보드에 복사되었습니다.');
-    }
-    setTimeout(() => setCopiedField(''), 1500);
-  }
-
-  function copyAllTaxPayload(item) {
-    const t = item.tenant;
-    const p = item.currentPayment;
-    const isPreBilling = item.activeLease?.invoice_timing === 'pre_billing';
-    const buildingLabel = item.buildings?.name ? `[${item.buildings.name}] ` : '';
-    const summaryText = [
-      `[${APP_NAME} 전자세금계산서 발행정보 - ${buildingLabel}${item.unit_no}]`,
-      `발행방식: ${isPreBilling ? '청구 (선발행 후 입금)' : '영수 (입금 후 발행)'}`,
-      `상호: ${t?.company_name || ''}`,
-      `사업자등록번호: ${t?.business_reg_no || ''}`,
-      `성명(대표/담당): ${t?.ceo_name || t?.tenant_name || ''}`,
-      `이메일: ${editableTaxEmail || '(미입력)'}`,
-      `품목: 부동산 임대료·관리비 (${currentYearMonth}분)`,
-      `공급가액: ${Number(p?.supply_amount || 0).toLocaleString()}원`,
-      `세액(VAT): ${Number(p?.vat_amount || 0).toLocaleString()}원`,
-      `합계금액: ${Number(p?.total_amount || 0).toLocaleString()}원`,
-    ].join('\n');
-    copyText('all', summaryText);
-    showToast(`${item.unit_no} 세금계산서 발행 정보가 복사되었습니다.`);
-  }
-
-  async function handleConfirmTaxIssued() {
-    if (!selectedInvoiceItem?.currentPayment || !canEditData) return;
-    setSubmitting(true);
-    const targetUnitNo = selectedInvoiceItem.unit_no;
-
-    if (
-      selectedInvoiceItem.tenant?.id &&
-      editableTaxEmail.trim() !== (selectedInvoiceItem.tenant.tax_email || '')
-    ) {
-      await supabase
-        .from('tenants')
-        .update({ tax_email: editableTaxEmail.trim() || null })
-        .eq('id', selectedInvoiceItem.tenant.id);
-    }
-
-    const finalIssuedDate = issuedDateInput || todayStr;
-    const isPreBilling = selectedInvoiceItem.activeLease?.invoice_timing === 'pre_billing';
-
-    const { error } = await supabase
-      .from('rent_invoices_payments')
-      .update({
-        tax_invoice_status: 'issued',
-        tax_invoice_issued_date: finalIssuedDate,
-        tax_invoice_billed_date: isPreBilling
-          ? selectedInvoiceItem.currentPayment.tax_invoice_billed_date || finalIssuedDate
-          : selectedInvoiceItem.currentPayment.tax_invoice_billed_date || null,
-      })
-      .eq('id', selectedInvoiceItem.currentPayment.id);
-
-    setSubmitting(false);
-    if (!error) {
-      setSelectedInvoiceItem(null);
-      await fetchDashboardData();
-      showToast(`${targetUnitNo} 세금계산서 발행이 기록되었습니다.`);
-    }
-  }
-
-  async function openDetailModal(item, initialTab = 'info') {
-    setDetailUnit(item);
-    setDetailTab(initialTab);
-    setEditingInspection(null);
-    const currentMaint = Number(item.activeLease?.maintenance_fee || 0);
-    setEditForm({
-      company_name: item.tenant?.company_name || '',
-      tenant_name: item.tenant?.tenant_name || '',
-      tenant_phone: formatPhoneInput(item.resolvedPhone || item.activeLease?.tenant_phone || ''),
-      business_reg_no: formatBusinessRegNoInput(item.tenant?.business_reg_no || ''),
-      tax_email: item.tenant?.tax_email || '',
-      contact_note: item.tenant?.contact_note || '',
-      payment_day: item.activeLease?.payment_day ? String(item.activeLease.payment_day) : '',
-      deposit: item.activeLease?.deposit || 0,
-      monthly_rent: item.activeLease?.monthly_rent || 0,
-      maintenance_fee: currentMaint,
-      direct_maintenance_fee: currentMaint === 0,
-      vat_mode: item.activeLease?.vat_mode || 'separate',
-      invoice_timing: item.activeLease?.invoice_timing || 'after_payment',
-      invoice_issue_day: item.activeLease?.invoice_issue_day
-        ? String(item.activeLease.invoice_issue_day)
-        : '10',
-      contract_date: item.activeLease?.contract_date || '',
-      end_date: item.activeLease?.end_date || '',
-      special_terms: item.activeLease?.special_terms || '',
-      unit_memo: item.memo || '',
-    });
-    setPhotoTitle('');
-    setPhotoMemo('');
-    setPhotoFiles([]);
-    await Promise.all([fetchInspections(item.id), fetchBrokerListings(item.id)]);
-  }
-
-  async function fetchInspections(unitId) {
-    const { data } = await supabase
-      .from('unit_inspections')
-      .select('*')
-      .eq('unit_id', unitId)
-      .order('created_at', { ascending: false });
-    setInspections(data || []);
-  }
-
-  async function fetchBrokerListings(unitId) {
-    const { data } = await supabase
-      .from('broker_listings')
-      .select('*')
-      .eq('unit_id', unitId)
-      .order('updated_at', { ascending: false });
-    setListings(data || []);
-  }
-
-  async function handleSaveUnitDetail(e) {
-    e.preventDefault();
-    if (!detailUnit || !canEditData) return false;
-    setSavingDetail(true);
-
-    try {
-      const { error: unitErr } = await supabase
-        .from('units')
-        .update({ memo: editForm.unit_memo.trim() || null })
-        .eq('id', detailUnit.id);
-      if (unitErr) {
-        alert('호실 메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-        return false;
-      }
-
-      if (detailUnit.tenant?.id) {
-        const { error: tenantErr } = await supabase
-          .from('tenants')
-          .update({
-            company_name: editForm.company_name.trim(),
-            tenant_name: editForm.tenant_name.trim(),
-            business_reg_no: editForm.business_reg_no.trim() || null,
-            tax_email: editForm.tax_email.trim() || null,
-            contact_note: editForm.contact_note.trim() || null,
-          })
-          .eq('id', detailUnit.tenant.id);
-        if (tenantErr) {
-          alert('임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-          return false;
-        }
-      }
-
-      if (detailUnit.activeLease?.id) {
-        const newRent = Number(editForm.monthly_rent || 0);
-        const newMaint = editForm.direct_maintenance_fee
-          ? 0
-          : Number(editForm.maintenance_fee || 0);
-        const newVatMode = editForm.vat_mode || 'separate';
-        const newInvoiceTiming =
-          editForm.invoice_timing === 'pre_billing' ? 'pre_billing' : 'after_payment';
-        const newInvoiceIssueDay =
-          newInvoiceTiming === 'pre_billing' && editForm.invoice_issue_day
-            ? Math.min(Math.max(Number(editForm.invoice_issue_day), 1), 31)
-            : null;
-
-        const { error: leaseErr } = await supabase
-          .from('leases')
-          .update({
-            payment_day: editForm.payment_day ? Number(editForm.payment_day) : null,
-            deposit: Number(editForm.deposit || 0),
-            tenant_phone: editForm.tenant_phone.trim() || null,
-            monthly_rent: newRent,
-            maintenance_fee: newMaint,
-            vat_mode: newVatMode,
-            invoice_timing: newInvoiceTiming,
-            invoice_issue_day: newInvoiceIssueDay,
-            contract_date: editForm.contract_date || detailUnit.activeLease.contract_date,
-            end_date: editForm.end_date || null,
-            special_terms: editForm.special_terms.trim() || null,
-          })
-          .eq('id', detailUnit.activeLease.id);
-        if (leaseErr) {
-          alert('계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-          return false;
-        }
-
-        if (detailUnit.currentPayment && !detailUnit.currentPayment.is_paid) {
-          const billed = calcBillingAmounts({
-            rent: newRent,
-            maintenanceFee: newMaint,
-            vatMode: newVatMode,
-          });
-          const { error: payErr } = await supabase
-            .from('rent_invoices_payments')
-            .update({
-              supply_amount: billed.supplyAmount,
-              vat_amount: billed.vatAmount,
-              maintenance_fee: newMaint,
-              total_amount: billed.totalAmount,
-            })
-            .eq('id', detailUnit.currentPayment.id);
-          if (payErr) {
-            alert('청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-            return false;
-          }
-        }
-      }
-
-      const refreshedUnits = await fetchDashboardData();
-      const updatedUnit = refreshedUnits.find((u) => u.id === detailUnit.id);
-      if (updatedUnit) {
-        setDetailUnit(updatedUnit);
-      }
-      showToast(`${detailUnit.unit_no} 정보가 저장되었습니다.`);
-      return true;
-    } finally {
-      setSavingDetail(false);
-    }
-  }
-
-  async function handleEndLeaseToVacant() {
-    if (!detailUnit?.activeLease?.id || !canEditData) return;
-    if (
-      !window.confirm(
-        `${detailUnit.unit_no} (${detailUnit.tenant?.company_name || '임차인'}) 계약을 종료하고 공실로 전환할까요?\n\n과거 계약·수납·점검·중개 기록은 그대로 보존되며, 추후 새 계약을 바로 등록할 수 있습니다.`
-      )
-    ) {
-      return;
-    }
-
-    const targetUnitNo = detailUnit.unit_no;
-    setEndingLease(true);
-    await supabase
-      .from('leases')
-      .update({ status: 'ended', end_date: editForm.end_date || todayStr })
-      .eq('id', detailUnit.activeLease.id);
-    await supabase.from('units').update({ status: 'vacant' }).eq('id', detailUnit.id);
-    setEndingLease(false);
-    setDetailUnit(null);
-    await fetchDashboardData();
-    showToast(`${targetUnitNo} 계약이 종료되고 공실로 전환되었습니다.`);
-  }
-
-  async function handleUploadInspection(e) {
-    e.preventDefault();
-    if (!detailUnit || photoFiles.length === 0 || !session?.user?.id || !canEditData) return false;
-    setUploadingPhoto(true);
-
-    try {
-      const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
-      const baseTitle =
-        photoTitle.trim() || (photoStage === 'contract' ? '임대차 계약서·특약' : '현장 점검 사진');
-      const rowsToInsert = [];
-      let hadUploadError = false;
-
-      for (let i = 0; i < photoFiles.length; i += 1) {
-        const file = photoFiles[i];
-        const ext = file.name.split('.').pop() || 'jpg';
-        const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}_${i}.${ext}`;
-        const { error: uploadError } = await supabase.storage
-          .from('unit-inspections')
-          .upload(filePath, file);
-
-        if (uploadError) {
-          hadUploadError = true;
-          alert(`사진(${file.name})을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.`);
-          continue;
-        }
-
-        const { data: publicData } = supabase.storage
-          .from('unit-inspections')
-          .getPublicUrl(filePath);
-
-        rowsToInsert.push({
-          user_id: ownerUserId,
-          unit_id: detailUnit.id,
-          lease_id: detailUnit.activeLease?.id || null,
-          stage: photoStage,
-          title: photoFiles.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle,
-          memo: photoMemo.trim() || null,
-          photo_url: publicData.publicUrl,
-        });
-      }
-
-      if (rowsToInsert.length === 0) {
-        return false;
-      }
-
-      const { error: insertError } = await supabase.from('unit_inspections').insert(rowsToInsert);
-      if (insertError) {
-        alert('사진 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-        return false;
-      }
-
-      setPhotoTitle('');
-      setPhotoMemo('');
-      setPhotoFiles([]);
-      await fetchInspections(detailUnit.id);
-      if (!hadUploadError) {
-        showToast(`사진 ${rowsToInsert.length}장이 저장되었습니다.`);
-      }
-      return !hadUploadError;
-    } finally {
-      setUploadingPhoto(false);
-    }
-  }
-
-  function startEditInspection(insp) {
-    setEditingInspection(insp);
-    setEditInspForm({
-      stage: insp.stage || 'move_in',
-      title: insp.title || '',
-      memo: insp.memo || '',
-      newFile: null,
-    });
-  }
-
-  async function handleUpdateInspection(e) {
-    e.preventDefault();
-    if (!detailUnit || !editingInspection || !session?.user?.id || !canEditData) return false;
-    setSavingInspectionEdit(true);
-
-    try {
-      let nextPhotoUrl = editingInspection.photo_url;
-      if (editInspForm.newFile) {
-        const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
-        const ext = editInspForm.newFile.name.split('.').pop() || 'jpg';
-        const filePath = `${ownerUserId}/${detailUnit.id}/${editInspForm.stage}_${Date.now()}_edit.${ext}`;
-        const { error: uploadError } = await supabase.storage
-          .from('unit-inspections')
-          .upload(filePath, editInspForm.newFile);
-
-        if (uploadError) {
-          alert('새 사진을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-          return false;
-        }
-        const { data: publicData } = supabase.storage
-          .from('unit-inspections')
-          .getPublicUrl(filePath);
-        nextPhotoUrl = publicData.publicUrl;
-      }
-
-      const { error: updateError } = await supabase
-        .from('unit_inspections')
-        .update({
-          stage: editInspForm.stage,
-          title: editInspForm.title.trim() || '현장 점검 사진',
-          memo: editInspForm.memo.trim() || null,
-          photo_url: nextPhotoUrl,
-        })
-        .eq('id', editingInspection.id);
-
-      if (updateError) {
-        alert('사진 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-        return false;
-      }
-      setEditingInspection(null);
-      await fetchInspections(detailUnit.id);
-      showToast('사진 정보가 수정되었습니다.');
-      return true;
-    } finally {
-      setSavingInspectionEdit(false);
-    }
-  }
-
-  async function handleDeleteInspection(inspId) {
-    if (!detailUnit || !canEditData) return false;
-    const { error } = await supabase.from('unit_inspections').delete().eq('id', inspId);
-    if (error) {
-      alert('사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      return false;
-    }
-    if (editingInspection?.id === inspId) setEditingInspection(null);
-    await fetchInspections(detailUnit.id);
-    showToast('사진이 삭제되었습니다.');
-    return true;
-  }
-
-  async function handleAddBrokerListing(e) {
-    e.preventDefault();
-    if (!detailUnit || !brokerForm.broker_name.trim() || !session?.user?.id || !canEditData) {
-      return false;
-    }
-    const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
-
-    const { error } = await supabase.from('broker_listings').insert({
-      user_id: ownerUserId,
-      unit_id: detailUnit.id,
-      listing_type: brokerForm.listing_type,
-      broker_name: brokerForm.broker_name.trim(),
-      broker_contact: brokerForm.broker_contact.trim() || null,
-      asking_deposit:
-        brokerForm.listing_type === 'lease' && brokerForm.asking_deposit !== ''
-          ? Number(brokerForm.asking_deposit)
-          : null,
-      asking_rent:
-        brokerForm.listing_type === 'lease' && brokerForm.asking_rent !== ''
-          ? Number(brokerForm.asking_rent)
-          : null,
-      asking_price:
-        brokerForm.listing_type === 'sale' && brokerForm.asking_price !== ''
-          ? Number(brokerForm.asking_price)
-          : null,
-      status: 'active',
-      memo: brokerForm.memo.trim() || null,
-    });
-
-    if (error) {
-      alert('중개 매물을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      return false;
-    }
-
-    setBrokerForm(INITIAL_BROKER_FORM);
-    await fetchBrokerListings(detailUnit.id);
-    showToast('중개 매물 기록이 추가되었습니다.');
-    return true;
-  }
-
-  async function handleUpdateBrokerListing(listingId, payload) {
-    if (!detailUnit || !canEditData || !payload.broker_name?.trim()) return false;
-
-    const { error } = await supabase
-      .from('broker_listings')
-      .update({
-        listing_type: payload.listing_type,
-        broker_name: payload.broker_name.trim(),
-        broker_contact: payload.broker_contact?.trim() || null,
-        asking_deposit:
-          payload.listing_type === 'lease' && payload.asking_deposit !== ''
-            ? Number(payload.asking_deposit)
-            : null,
-        asking_rent:
-          payload.listing_type === 'lease' && payload.asking_rent !== ''
-            ? Number(payload.asking_rent)
-            : null,
-        asking_price:
-          payload.listing_type === 'sale' && payload.asking_price !== ''
-            ? Number(payload.asking_price)
-            : null,
-        memo: payload.memo?.trim() || null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', listingId);
-
-    if (error) {
-      alert('중개 매물 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      return false;
-    }
-
-    await fetchBrokerListings(detailUnit.id);
-    showToast('중개 매물 정보가 수정되었습니다.');
-    return true;
-  }
-
-  async function handleDeleteBrokerListing(listingId) {
-    if (!detailUnit || !canEditData) return false;
-
-    const { error } = await supabase
-      .from('broker_listings')
-      .delete()
-      .eq('id', listingId);
-
-    if (error) {
-      alert('중개 매물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      return false;
-    }
-
-    await fetchBrokerListings(detailUnit.id);
-    showToast('중개 매물 기록이 삭제되었습니다.');
-    return true;
-  }
-
-  async function handleToggleListingStatus(listing) {
-    if (!canEditData) return;
-    const nextStatus = listing.status === 'active' ? 'closed' : 'active';
-    const { error } = await supabase
-      .from('broker_listings')
-      .update({ status: nextStatus, updated_at: new Date().toISOString() })
-      .eq('id', listing.id);
-
-    if (error) {
-      alert('매물 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      return;
-    }
-    if (detailUnit) await fetchBrokerListings(detailUnit.id);
-    showToast(
-      `중개 매물 상태가 "${nextStatus === 'active' ? '진행중' : '종료됨'}"으로 변경되었습니다.`
-    );
-  }
-
   const currentBuildingMembers = useMemo(
     () => memberships.filter((m) => m.building_id === memberBuildingId),
     [memberships, memberBuildingId]
   );
-
-  const detailRenewalInfo = useMemo(
-    () => getLeaseRenewalInfo(detailUnit?.activeLease, todayStr),
-    [detailUnit?.activeLease, todayStr]
-  );
-
-  const preBillingDueItems = useMemo(() => {
-    if (!notificationSettings.monthlyBilling) return [];
-    return buildingScopedUnits.filter((u) => u.activeLease && u.preBillingInfo?.isDueOrToday);
-  }, [buildingScopedUnits, notificationSettings.monthlyBilling]);
 
   if (isEmailVerifiedLanding) {
     return (
@@ -2463,9 +1142,7 @@ export default function App() {
                 ✓
               </div>
               <div className="space-y-1.5">
-                <h1 className="text-lg font-extrabold text-slate-900">
-                  비밀번호가 변경되었습니다
-                </h1>
+                <h1 className="text-lg font-extrabold text-slate-900">비밀번호가 변경되었습니다</h1>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                   이 창은 닫으시고, 기존에 열어두셨던 <strong>{APP_NAME}</strong> 창에서 새 비밀번호로 로그인해 주세요.
                 </p>
@@ -2493,13 +1170,11 @@ export default function App() {
                   변경 완료 후 기존에 열어두신 창에서 로그인해 주세요.
                 </p>
               </div>
-
               {recoveryMessage.text && (
                 <div className="text-xs text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
                   {recoveryMessage.text}
                 </div>
               )}
-
               <input
                 type="password"
                 autoComplete="new-password"
@@ -2518,7 +1193,6 @@ export default function App() {
                 required
                 className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-
               <button
                 type="submit"
                 disabled={savingRecoveryPassword}
@@ -2711,8 +1385,8 @@ export default function App() {
               sortBy={sortBy}
               setSortBy={setSortBy}
               onCopyAllNoticeList={handleCopyAllNoticeList}
-              onBulkGenerateSchedule={handleBulkGenerateSchedule}
-              onBulkMarkPaid={handleBulkMarkPaid}
+              onBulkGenerateSchedule={guardedBulkGenerateSchedule}
+              onBulkMarkPaid={guardedBulkMarkPaid}
             />
 
             {filteredAndSortedUnits.length === 0 ? (
@@ -2748,7 +1422,7 @@ export default function App() {
                     canEditData={canEditData}
                     onOpenDetailModal={openDetailModal}
                     onOpenSmsModal={openSmsModal}
-                    onOpenPaymentModal={handleOpenPaymentModal}
+                    onOpenPaymentModal={guardedOpenPaymentModal}
                     onOpenTaxModal={openTaxModal}
                   />
                 ))}
@@ -2775,7 +1449,6 @@ export default function App() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-
             {recoveryMessage.text && (
               <div
                 className={`text-xs p-2.5 rounded-xl border ${
@@ -2787,7 +1460,6 @@ export default function App() {
                 {recoveryMessage.text}
               </div>
             )}
-
             <input
               type="password"
               autoComplete="new-password"
@@ -2806,7 +1478,6 @@ export default function App() {
               required
               className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-
             <button
               type="submit"
               disabled={savingRecoveryPassword}
@@ -2841,7 +1512,7 @@ export default function App() {
         newPassword={newPassword}
         setNewPassword={setNewPassword}
         newPasswordConfirm={newPasswordConfirm}
-        setNewPasswordConfirm={setNewPasswordConfirm}
+        setNewPasswordConfirm={newPasswordConfirm}
         savingPassword={savingPassword}
         passwordMessage={passwordMessage}
         deletingAccount={deletingAccount}
@@ -2932,49 +1603,49 @@ export default function App() {
         onClose={() => setSelectedInvoiceItem(null)}
         onCopyField={copyText}
         onCopyAllPayload={copyAllTaxPayload}
-        onConfirmTaxIssued={handleConfirmTaxIssued}
+        onConfirmTaxIssued={guardedConfirmTaxIssued}
       />
 
       <UnitDetailModal
-        detailUnit={detailUnit}
+        detailUnit={detailModal.detailUnit}
         currentUserId={currentUserId}
         canEditData={canEditData}
-        detailTab={detailTab}
-        setDetailTab={setDetailTab}
+        detailTab={detailModal.detailTab}
+        setDetailTab={detailModal.setDetailTab}
         detailRenewalInfo={detailRenewalInfo}
-        editForm={editForm}
-        setEditForm={setEditForm}
-        savingDetail={savingDetail}
-        endingLease={endingLease}
-        inspections={inspections}
-        photoStage={photoStage}
-        setPhotoStage={setPhotoStage}
-        photoTitle={photoTitle}
-        setPhotoTitle={setPhotoTitle}
-        photoMemo={photoMemo}
-        setPhotoMemo={setPhotoMemo}
-        photoFiles={photoFiles}
-        setPhotoFiles={setPhotoFiles}
-        uploadingPhoto={uploadingPhoto}
-        editingInspection={editingInspection}
-        setEditingInspection={setEditingInspection}
-        editInspForm={editInspForm}
-        setEditInspForm={setEditInspForm}
-        savingInspectionEdit={savingInspectionEdit}
-        listings={listings}
-        brokerForm={brokerForm}
-        setBrokerForm={setBrokerForm}
-        onClose={() => setDetailUnit(null)}
-        onSaveDetail={handleSaveUnitDetail}
-        onEndLeaseToVacant={handleEndLeaseToVacant}
-        onUploadInspection={handleUploadInspection}
-        onStartEditInspection={startEditInspection}
-        onUpdateInspection={handleUpdateInspection}
-        onDeleteInspection={handleDeleteInspection}
-        onAddBrokerListing={handleAddBrokerListing}
-        onUpdateBrokerListing={handleUpdateBrokerListing}
-        onDeleteBrokerListing={handleDeleteBrokerListing}
-        onToggleListingStatus={handleToggleListingStatus}
+        editForm={detailModal.editForm}
+        setEditForm={detailModal.setEditForm}
+        savingDetail={detailModal.savingDetail}
+        endingLease={detailModal.endingLease}
+        inspections={detailModal.inspections}
+        photoStage={detailModal.photoStage}
+        setPhotoStage={detailModal.setPhotoStage}
+        photoTitle={detailModal.photoTitle}
+        setPhotoTitle={detailModal.setPhotoTitle}
+        photoMemo={detailModal.photoMemo}
+        setPhotoMemo={detailModal.setPhotoMemo}
+        photoFiles={detailModal.photoFiles}
+        setPhotoFiles={detailModal.setPhotoFiles}
+        uploadingPhoto={detailModal.uploadingPhoto}
+        editingInspection={detailModal.editingInspection}
+        setEditingInspection={detailModal.setEditingInspection}
+        editInspForm={detailModal.editInspForm}
+        setEditInspForm={detailModal.setEditInspForm}
+        savingInspectionEdit={detailModal.savingInspectionEdit}
+        listings={detailModal.listings}
+        brokerForm={detailModal.brokerForm}
+        setBrokerForm={detailModal.setBrokerForm}
+        onClose={() => detailModal.setDetailUnit(null)}
+        onSaveDetail={detailModal.handleSaveUnitDetail}
+        onEndLeaseToVacant={detailModal.handleEndLeaseToVacant}
+        onUploadInspection={detailModal.handleUploadInspection}
+        onStartEditInspection={detailModal.startEditInspection}
+        onUpdateInspection={detailModal.handleUpdateInspection}
+        onDeleteInspection={detailModal.handleDeleteInspection}
+        onAddBrokerListing={detailModal.handleAddBrokerListing}
+        onUpdateBrokerListing={detailModal.handleUpdateBrokerListing}
+        onDeleteBrokerListing={detailModal.handleDeleteBrokerListing}
+        onToggleListingStatus={detailModal.handleToggleListingStatus}
       />
 
       {toastMessage && (
