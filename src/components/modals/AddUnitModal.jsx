@@ -434,7 +434,7 @@ export default function AddUnitModal({
                   <input
                     type="text"
                     autoFocus
-                    placeholder="예: (주)동탄테크"
+                    placeholder="예: (주)샘플오피스"
                     value={newUnitForm.company_name}
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, company_name: e.target.value })

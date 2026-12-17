@@ -85,7 +85,7 @@ export default function BuildingModal({
             <input
               type="text"
               autoFocus
-              placeholder="예: 판교 테크노밸리 타워"
+              placeholder="예: 하늘타워 (예시)"
               value={newBuildingName}
               onChange={(e) => setNewBuildingName(e.target.value)}
               required
