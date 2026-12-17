@@ -10,27 +10,123 @@ import {
   X,
   KeyRound,
   BellRing,
+  DoorOpen,
+  FileCheck2,
+  Wrench,
   FileClock,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
 
 const FEATURES = [
   {
+    key: 'payment',
     icon: CheckCircle2,
     title: '월세 수납·납부일 체크',
     desc: '월별 입금 현황과 미납·선입금·특약 여부를 빠르게 확인합니다.',
   },
   {
+    key: 'tax',
     icon: FileText,
     title: '세금계산서 정보 정리',
     desc: '사업자 정보·공급가액·이메일을 복사하고 발행 이력을 기록합니다.',
   },
   {
+    key: 'photo',
     icon: Camera,
     title: '입·퇴실 사진 & 중개 기록',
     desc: '현장 점검 사진과 매물 진행 내역을 호실별로 모아 보관합니다.',
   },
 ];
+
+function FeaturePreview({ type }) {
+  if (type === 'payment') {
+    return (
+      <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[11px]">
+        <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-slate-200/70">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="font-extrabold text-slate-800 shrink-0">901호</span>
+            <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px] inline-flex items-center gap-0.5 shrink-0">
+              <Check className="w-2.5 h-2.5" />
+              완납
+            </span>
+          </div>
+          <span className="font-bold text-slate-900 tabular-nums shrink-0">385,000원</span>
+        </div>
+        <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-amber-200/80">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="font-extrabold text-slate-800 shrink-0">526호</span>
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-[10px] shrink-0">
+              입금대기
+            </span>
+          </div>
+          <span className="font-semibold text-slate-500 tabular-nums shrink-0">매월 25일</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (type === 'tax') {
+    return (
+      <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[11px]">
+        <div className="flex items-center justify-between text-slate-500">
+          <span className="font-medium">공급가액 (VAT 별도)</span>
+          <span className="font-extrabold text-slate-900 tabular-nums">350,000원</span>
+        </div>
+        <div className="flex items-center gap-1.5 pt-0.5">
+          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[10px] group-hover:border-blue-300 group-hover:text-blue-700 transition">
+            <Copy className="w-3 h-3" />
+            정보 복사
+          </span>
+          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[10px]">
+            <CheckCircle2 className="w-3 h-3" />
+            발행완료
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[11px]">
+      <div className="flex items-center gap-1.5">
+        <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white font-bold text-[10px]">
+          입실 시
+        </span>
+        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[10px]">
+          퇴실 점검
+        </span>
+        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[10px]">
+          중개 기록
+        </span>
+      </div>
+      <div className="grid grid-cols-4 gap-1.5">
+        <div
+          title="입실 점검"
+          className="h-9 rounded-lg bg-blue-50/90 border border-blue-100 flex items-center justify-center text-blue-600"
+        >
+          <DoorOpen className="w-4 h-4" />
+        </div>
+        <div
+          title="계약·특약"
+          className="h-9 rounded-lg bg-indigo-50/90 border border-indigo-100 flex items-center justify-center text-indigo-600"
+        >
+          <FileCheck2 className="w-4 h-4" />
+        </div>
+        <div
+          title="수리·점검"
+          className="h-9 rounded-lg bg-amber-50/90 border border-amber-100 flex items-center justify-center text-amber-600"
+        >
+          <Wrench className="w-4 h-4" />
+        </div>
+        <div className="h-9 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-400">
+          +3
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function LandingAuthView({
   authMode = 'login',
@@ -141,7 +237,10 @@ export default function LandingAuthView({
   }, [isAuthOpen]);
 
   return (
-    <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div
+      translate="no"
+      className="min-h-screen bg-slate-50 bg-[radial-gradient(ellipse_at_top_right,_rgba(219,234,254,0.65),_transparent_52%)] text-slate-900 flex flex-col"
+    >
       <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
           <a
@@ -183,7 +282,7 @@ export default function LandingAuthView({
         className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-14"
       >
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          <div className="lg:col-span-7 space-y-4">
+          <div className="lg:col-span-7 space-y-4 animate-fade-up">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold">
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span>{APP_TAGLINE}</span>
@@ -203,7 +302,7 @@ export default function LandingAuthView({
               <button
                 type="button"
                 onClick={() => openAuthModal('signup')}
-                className="min-h-[46px] inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer"
+                className="min-h-[46px] inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer"
               >
                 <span>무료로 시작하기</span>
                 <ArrowRight className="w-4 h-4" />
@@ -218,9 +317,12 @@ export default function LandingAuthView({
           </div>
 
           {/* 벤치마킹 플로팅 알림 프리뷰 카드 */}
-          <div className="lg:col-span-5 relative pt-3 pb-4">
+          <div
+            className="lg:col-span-5 relative pt-3 pb-4 animate-fade-up"
+            style={{ animationDelay: '0.1s' }}
+          >
             {/* 상단 우측 플로팅 알림 뱃지 */}
-            <div className="sm:ml-auto sm:max-w-[270px] mb-2.5 bg-white border border-amber-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-start gap-2.5">
+            <div className="sm:ml-auto sm:max-w-[270px] mb-2.5 bg-white border border-amber-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-start gap-2.5 animate-float-gentle transition hover:-translate-y-0.5">
               <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
                 <BellRing className="w-4 h-4" />
               </div>
@@ -233,7 +335,7 @@ export default function LandingAuthView({
             </div>
 
             {/* 샘플 청구 요약 카드 */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3">
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-3 transition hover:shadow-md">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <span className="text-[11px] font-bold text-blue-600">판교 테크노타워</span>
@@ -260,7 +362,10 @@ export default function LandingAuthView({
             </div>
 
             {/* 하단 좌측 세금계산서 알림 뱃지 */}
-            <div className="max-w-[280px] -mt-2 ml-2 bg-white border border-indigo-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-center gap-2.5 relative z-10">
+            <div
+              className="max-w-[280px] -mt-2 ml-2 bg-white border border-indigo-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-center gap-2.5 relative z-10 animate-float-gentle transition hover:-translate-y-0.5"
+              style={{ animationDelay: '1.2s' }}
+            >
               <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                 <FileClock className="w-4 h-4" />
               </div>
@@ -276,21 +381,26 @@ export default function LandingAuthView({
 
         <section
           id="features"
-          className="scroll-mt-20 space-y-4 pt-8 border-t border-slate-200/80"
+          className="scroll-mt-20 space-y-4 pt-8 border-t border-slate-200/80 animate-fade-up"
+          style={{ animationDelay: '0.18s' }}
         >
           <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">주요 기능</h2>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {FEATURES.map(({ icon: Icon, title, desc }) => (
+            {FEATURES.map(({ key, icon: Icon, title, desc }) => (
               <div
-                key={title}
-                className="bg-white rounded-2xl border border-slate-200 p-5 space-y-2"
+                key={key}
+                className="group bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between transition hover:border-blue-200 hover:shadow-xs hover:-translate-y-0.5"
               >
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <Icon className="w-5 h-5" />
+                <div className="space-y-2">
+                  <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">{title}</h3>
+                  <p className="text-xs sm:text-sm text-slate-500">{desc}</p>
                 </div>
-                <h3 className="text-sm sm:text-base font-bold text-slate-900">{title}</h3>
-                <p className="text-xs sm:text-sm text-slate-500">{desc}</p>
+
+                <FeaturePreview type={key} />
               </div>
             ))}
           </div>
