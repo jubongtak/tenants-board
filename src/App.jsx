@@ -30,6 +30,7 @@ import {
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUnitDetailModal from './hooks/useUnitDetailModal';
 import LandingAuthView from './components/LandingAuthView';
+import LoginLoadingScreen from './components/LoginLoadingScreen';
 import HeaderBar from './components/HeaderBar';
 import BuildingToolbar from './components/BuildingToolbar';
 import SummarySection from './components/SummarySection';
@@ -1281,6 +1282,14 @@ export default function App() {
         setAuthNotice={setAuthNotice}
         authSubmitting={authSubmitting}
         onSubmit={handleAuthSubmit}
+      />
+    );
+  }
+
+  if (session && !hasLoadedOnce && loading) {
+    return (
+      <LoginLoadingScreen
+        statusText={`${currentMonthLabel} 임대·수납 및 세금계산서 현황을 동기화하고 있습니다.`}
       />
     );
   }
