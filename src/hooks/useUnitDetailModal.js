@@ -28,6 +28,9 @@ const INITIAL_EDIT_FORM = {
   end_date: '',
   special_terms: '',
   unit_memo: '',
+  next_rent_agreed: false,
+  next_rent_amount: '',
+  next_rent_effective_date: '',
 };
 
 const INITIAL_EDIT_INSP_FORM = {
@@ -124,6 +127,10 @@ export default function useUnitDetailModal({
         end_date: item.activeLease?.end_date || '',
         special_terms: item.activeLease?.special_terms || '',
         unit_memo: item.memo || '',
+        next_rent_agreed: Boolean(item.activeLease?.next_rent_agreed),
+        next_rent_amount:
+          item.activeLease?.next_rent_amount != null ? item.activeLease.next_rent_amount : '',
+        next_rent_effective_date: item.activeLease?.next_rent_effective_date || '',
       });
       setPhotoTitle('');
       setPhotoMemo('');
@@ -137,6 +144,19 @@ export default function useUnitDetailModal({
     async (e) => {
       e.preventDefault();
       if (!detailUnit || !canEditData) return false;
+
+      // 임대료 인상 합의 ON이면 금액(0 초과)·기준일 필수
+      if (detailUnit.activeLease?.id && editForm.next_rent_agreed) {
+        if (!(Number(editForm.next_rent_amount) > 0)) {
+          alert('인상 합의 시 인상 후 월 임대료를 0원보다 크게 입력해 주세요.');
+          return false;
+        }
+        if (!editForm.next_rent_effective_date) {
+          alert('인상 합의 시 적용 기준일을 입력해 주세요.');
+          return false;
+        }
+      }
+
       setSavingDetail(true);
 
       try {
@@ -193,6 +213,13 @@ export default function useUnitDetailModal({
               contract_date: editForm.contract_date || detailUnit.activeLease.contract_date,
               end_date: editForm.end_date || null,
               special_terms: editForm.special_terms.trim() || null,
+              next_rent_agreed: Boolean(editForm.next_rent_agreed),
+              next_rent_amount: editForm.next_rent_agreed
+                ? Number(editForm.next_rent_amount)
+                : null,
+              next_rent_effective_date: editForm.next_rent_agreed
+                ? editForm.next_rent_effective_date
+                : null,
             })
             .eq('id', detailUnit.activeLease.id);
           if (leaseErr) {
@@ -202,9 +229,19 @@ export default function useUnitDetailModal({
 
           if (detailUnit.currentPayment && !detailUnit.currentPayment.is_paid) {
             // 인상 적용 월이면 인상 금액 기준으로 청구액을 다시 계산
+            const billingYearMonth = detailUnit.currentPayment.year_month || currentYearMonth;
+            // 이번 저장에서 인상 합의를 해제한 경우: 이번 달 이후 미납 청구만 기본 임대료로 되돌림
+            const isReleasingScheduledRent =
+              Boolean(detailUnit.activeLease.next_rent_agreed) &&
+              !editForm.next_rent_agreed &&
+              billingYearMonth >= String(todayStr || '').slice(0, 7);
             const billedRent = getEffectiveRent(
-              { ...detailUnit.activeLease, monthly_rent: newRent },
-              detailUnit.currentPayment.year_month || currentYearMonth
+              {
+                ...detailUnit.activeLease,
+                monthly_rent: newRent,
+                ...(isReleasingScheduledRent ? { next_rent_agreed: false } : {}),
+              },
+              billingYearMonth
             );
             const billed = calcBillingAmounts({
               rent: billedRent,
@@ -238,7 +275,7 @@ export default function useUnitDetailModal({
         setSavingDetail(false);
       }
     },
-    [detailUnit, canEditData, editForm, currentYearMonth, fetchDashboardData, showToast]
+    [detailUnit, canEditData, editForm, currentYearMonth, todayStr, fetchDashboardData, showToast]
   );
 
   const handleEndLeaseToVacant = useCallback(async () => {

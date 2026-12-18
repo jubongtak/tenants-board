@@ -853,6 +853,69 @@ export default function UnitDetailModal({
               </div>
             </div>
 
+            {detailUnit.activeLease && (
+              <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-700">임대료 인상 합의</span>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editForm.next_rent_agreed)}
+                      onChange={(e) =>
+                        setEditForm({ ...editForm, next_rent_agreed: e.target.checked })
+                      }
+                      disabled={!canEditData}
+                      className="w-4 h-4 accent-blue-600"
+                    />
+                    <span>{editForm.next_rent_agreed ? '인상 합의됨' : '합의 없음'}</span>
+                  </label>
+                </div>
+
+                {editForm.next_rent_agreed && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <label className="block text-slate-500">인상 후 월 임대료 (원)</label>
+                        <span className="text-[11px] font-bold text-blue-700 tabular-nums">
+                          {formatKoreanAmountPreview(editForm.next_rent_amount)}
+                        </span>
+                      </div>
+                      <input
+                        type="number"
+                        min="1"
+                        step="10000"
+                        value={editForm.next_rent_amount}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, next_rent_amount: e.target.value })
+                        }
+                        disabled={!canEditData}
+                        required={canEditData}
+                        className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-500 mb-1">적용 기준일</label>
+                      <input
+                        type="date"
+                        value={editForm.next_rent_effective_date}
+                        onChange={(e) =>
+                          setEditForm({ ...editForm, next_rent_effective_date: e.target.value })
+                        }
+                        disabled={!canEditData}
+                        required={canEditData}
+                        className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <p className="text-[11px] text-slate-400">
+                  VAT 계산 기준은 위 월 임대료와 동일하게 적용됩니다. 기준일이 월 중간이면 다음 달
+                  청구부터 인상 금액이 반영됩니다.
+                </p>
+              </div>
+            )}
+
             <div>
               <label className="block text-slate-500 mb-1">세금계산서 수신 이메일</label>
               <input
