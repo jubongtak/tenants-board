@@ -1,5 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
-import { supabase, APP_NAME } from '../lib/supabase';
+import { APP_NAME } from '../lib/supabase';
+import { db } from '../lib/dataClient';
 import {
   formatYearMonth,
   getUnitBillingSummary,
@@ -62,15 +63,15 @@ export default function useBillingAndDashboard({
     const targetYm = formatYearMonth(selectedYear, selectedMonth);
 
     const [buildingsRes, membersRes, unitsRes] = await Promise.all([
-      supabase
+      db
         .from('buildings')
         .select('id, user_id, name, address')
         .order('created_at', { ascending: true }),
-      supabase
+      db
         .from('building_members')
         .select('id, building_id, owner_user_id, member_user_id, member_email, role, created_at')
         .order('created_at', { ascending: true }),
-      supabase
+      db
         .from('units')
         .select(`
           id,
@@ -434,7 +435,7 @@ export default function useBillingAndDashboard({
         currentYearMonth
       );
 
-      const { data, error } = await supabase
+      const { data, error } = await db
         .from('rent_invoices_payments')
         .insert({
           user_id: ownerUserId,
@@ -499,7 +500,7 @@ export default function useBillingAndDashboard({
       };
     });
 
-    const { error } = await supabase.from('rent_invoices_payments').insert(rows);
+    const { error } = await db.from('rent_invoices_payments').insert(rows);
     setBulkProcessing(false);
     if (error) {
       alert('청구 스케줄을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.');
@@ -537,7 +538,7 @@ export default function useBillingAndDashboard({
         return;
       }
 
-      const { error } = await supabase
+      const { error } = await db
         .from('rent_invoices_payments')
         .update({
           supply_amount: syncInfo.expectedSupplyAmount,
@@ -576,7 +577,7 @@ export default function useBillingAndDashboard({
     for (const item of unpaidItems) {
       const payment = await ensurePaymentRecord(item);
       if (payment) {
-        await supabase
+        await db
           .from('rent_invoices_payments')
           .update({ is_paid: true, paid_date: todayStr, paid_amount: payment.total_amount })
           .eq('id', payment.id);
@@ -654,7 +655,7 @@ export default function useBillingAndDashboard({
       const targetUnitId = paymentModalItem.id;
       const targetUnitNo = paymentModalItem.unit_no;
 
-      const { error } = await supabase
+      const { error } = await db
         .from('rent_invoices_payments')
         .update({ is_paid: true, paid_date: paidDateInput, paid_amount: finalPaidAmount })
         .eq('id', paymentModalItem.currentPayment.id);
@@ -686,7 +687,7 @@ export default function useBillingAndDashboard({
     if (!paymentModalItem?.currentPayment) return;
     setSavingPayment(true);
     const targetUnitNo = paymentModalItem.unit_no;
-    const { error } = await supabase
+    const { error } = await db
       .from('rent_invoices_payments')
       .update({ is_paid: false, paid_date: null, paid_amount: null })
       .eq('id', paymentModalItem.currentPayment.id);
@@ -744,7 +745,7 @@ export default function useBillingAndDashboard({
       selectedInvoiceItem.tenant?.id &&
       editableTaxEmail.trim() !== (selectedInvoiceItem.tenant.tax_email || '')
     ) {
-      await supabase
+      await db
         .from('tenants')
         .update({ tax_email: editableTaxEmail.trim() || null })
         .eq('id', selectedInvoiceItem.tenant.id);
@@ -753,7 +754,7 @@ export default function useBillingAndDashboard({
     const finalIssuedDate = issuedDateInput || todayStr;
     const isPreBilling = selectedInvoiceItem.activeLease?.invoice_timing === 'pre_billing';
 
-    const { error } = await supabase
+    const { error } = await db
       .from('rent_invoices_payments')
       .update({
         tax_invoice_status: 'issued',

@@ -1,0 +1,228 @@
+// 체험(데모) 모드 전용 인메모리 데이터 클라이언트
+// - 앱이 사용하는 Supabase 쿼리 빌더의 일부(from/select/insert/update/upsert/delete/eq/order/single/maybeSingle,
+//   storage.upload/getPublicUrl, rpc)만 흉내 내며, 네트워크 요청은 절대 보내지 않습니다.
+// - 모든 변경은 브라우저 메모리에만 반영되고 새로고침·나가기 시 사라집니다.
+import { createDemoTables } from './demoSampleData';
+
+const UNSUPPORTED_MESSAGE = '체험 모드에서는 지원되지 않는 기능입니다.';
+
+function clone(value) {
+  return value == null ? value : JSON.parse(JSON.stringify(value));
+}
+
+function makeId(table) {
+  const rand =
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return `demo-${table}-${rand}`;
+}
+
+// units 조회 시 Supabase 중첩 select(buildings, leases → tenants, rent_invoices_payments)를 재현
+function joinUnits(tables, rows) {
+  return rows.map((unit) => ({
+    ...unit,
+    buildings: tables.buildings.find((b) => b.id === unit.building_id) || null,
+    leases: tables.leases
+      .filter((l) => l.unit_id === unit.id)
+      .map((lease) => ({
+        ...lease,
+        tenants: tables.tenants.find((t) => t.id === lease.tenant_id) || null,
+        rent_invoices_payments: tables.rent_invoices_payments.filter((p) => p.lease_id === lease.id),
+      })),
+  }));
+}
+
+// 실제 DB의 외래키 연쇄 삭제를 단순 재현
+function cascadeDelete(tables, table, removedRows) {
+  const ids = new Set(removedRows.map((r) => r.id));
+  if (ids.size === 0) return;
+  const removeWhere = (t, pred) => {
+    const removed = tables[t].filter(pred);
+    tables[t] = tables[t].filter((r) => !pred(r));
+    cascadeDelete(tables, t, removed);
+  };
+  if (table === 'buildings') {
+    removeWhere('units', (u) => ids.has(u.building_id));
+    removeWhere('building_members', (m) => ids.has(m.building_id));
+  } else if (table === 'units') {
+    removeWhere('leases', (l) => ids.has(l.unit_id));
+    removeWhere('unit_inspections', (i) => ids.has(i.unit_id));
+    removeWhere('broker_listings', (b) => ids.has(b.unit_id));
+  } else if (table === 'leases') {
+    removeWhere('rent_invoices_payments', (p) => ids.has(p.lease_id));
+  }
+}
+
+class DemoQuery {
+  constructor(tables, table) {
+    this.tables = tables;
+    this.table = table;
+    this.action = 'select';
+    this.payload = null;
+    this.filters = [];
+    this.orderBy = null;
+    this.returnRows = false;
+    this.singleMode = null; // 'single' | 'maybeSingle'
+  }
+
+  select() {
+    if (this.action !== 'select') this.returnRows = true;
+    return this;
+  }
+
+  insert(payload) {
+    this.action = 'insert';
+    this.payload = payload;
+    return this;
+  }
+
+  upsert(payload) {
+    this.action = 'upsert';
+    this.payload = payload;
+    return this;
+  }
+
+  update(payload) {
+    this.action = 'update';
+    this.payload = payload;
+    return this;
+  }
+
+  delete() {
+    this.action = 'delete';
+    return this;
+  }
+
+  eq(column, value) {
+    this.filters.push((row) => row[column] === value);
+    return this;
+  }
+
+  order(column, { ascending = true } = {}) {
+    this.orderBy = { column, ascending };
+    return this;
+  }
+
+  single() {
+    this.singleMode = 'single';
+    return this;
+  }
+
+  maybeSingle() {
+    this.singleMode = 'maybeSingle';
+    return this;
+  }
+
+  matches(row) {
+    return this.filters.every((fn) => fn(row));
+  }
+
+  run() {
+    const { tables, table } = this;
+    if (!tables[table]) tables[table] = [];
+    const nowIso = new Date().toISOString();
+    let rows = [];
+
+    if (this.action === 'select') {
+      rows = tables[table].filter((r) => this.matches(r));
+      if (table === 'units') rows = joinUnits(tables, rows);
+    } else if (this.action === 'insert' || this.action === 'upsert') {
+      const list = Array.isArray(this.payload) ? this.payload : [this.payload];
+      for (const item of list) {
+        if (table === 'units') {
+          const dup = tables.units.some(
+            (u) => u.building_id === item.building_id && u.unit_no === item.unit_no
+          );
+          if (dup) return { data: null, error: { message: 'duplicate unit_no' } };
+        }
+        const existingIdx =
+          this.action === 'upsert' && item.id != null
+            ? tables[table].findIndex((r) => r.id === item.id)
+            : -1;
+        if (existingIdx >= 0) {
+          tables[table][existingIdx] = { ...tables[table][existingIdx], ...clone(item) };
+          rows.push(tables[table][existingIdx]);
+        } else {
+          const row = { id: makeId(table), created_at: nowIso, updated_at: nowIso, ...clone(item) };
+          tables[table].push(row);
+          rows.push(row);
+        }
+      }
+    } else if (this.action === 'update') {
+      tables[table] = tables[table].map((r) => {
+        if (!this.matches(r)) return r;
+        const next = { ...r, ...clone(this.payload) };
+        rows.push(next);
+        return next;
+      });
+    } else if (this.action === 'delete') {
+      rows = tables[table].filter((r) => this.matches(r));
+      tables[table] = tables[table].filter((r) => !this.matches(r));
+      cascadeDelete(tables, table, rows);
+    }
+
+    if (this.orderBy) {
+      const { column, ascending } = this.orderBy;
+      rows = [...rows].sort((a, b) => {
+        const av = a[column] ?? '';
+        const bv = b[column] ?? '';
+        if (av === bv) return 0;
+        return (av > bv ? 1 : -1) * (ascending ? 1 : -1);
+      });
+    }
+
+    const shouldReturn = this.action === 'select' || this.returnRows;
+    if (!shouldReturn) return { data: null, error: null };
+
+    if (this.singleMode) {
+      if (rows.length === 0) {
+        return this.singleMode === 'single'
+          ? { data: null, error: { message: 'no rows' } }
+          : { data: null, error: null };
+      }
+      return { data: clone(rows[0]), error: null };
+    }
+    return { data: clone(rows), error: null };
+  }
+
+  then(resolve, reject) {
+    try {
+      return Promise.resolve(this.run()).then(resolve, reject);
+    } catch (err) {
+      return Promise.reject(err).then(resolve, reject);
+    }
+  }
+}
+
+export function createDemoClient(baseDate = new Date()) {
+  const tables = createDemoTables(baseDate);
+  const objectUrls = new Map();
+
+  return {
+    from(table) {
+      return new DemoQuery(tables, table);
+    },
+    rpc() {
+      return Promise.resolve({ data: null, error: { message: UNSUPPORTED_MESSAGE } });
+    },
+    storage: {
+      from() {
+        return {
+          async upload(path, file) {
+            // 사진은 업로드하지 않고 브라우저 메모리의 임시 주소로만 미리보기
+            objectUrls.set(path, URL.createObjectURL(file));
+            return { data: { path }, error: null };
+          },
+          getPublicUrl(path) {
+            return { data: { publicUrl: objectUrls.get(path) || '' } };
+          },
+        };
+      },
+    },
+    dispose() {
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      objectUrls.clear();
+    },
+  };
+}

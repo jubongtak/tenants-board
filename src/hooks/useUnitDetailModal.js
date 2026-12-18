@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { supabase } from '../lib/supabase';
+import { db } from '../lib/dataClient';
 import {
   calcBillingAmounts,
   getEffectiveRent,
@@ -82,7 +82,7 @@ export default function useUnitDetailModal({
   }, []);
 
   const fetchInspections = useCallback(async (unitId) => {
-    const { data } = await supabase
+    const { data } = await db
       .from('unit_inspections')
       .select('*')
       .eq('unit_id', unitId)
@@ -91,7 +91,7 @@ export default function useUnitDetailModal({
   }, []);
 
   const fetchBrokerListings = useCallback(async (unitId) => {
-    const { data } = await supabase
+    const { data } = await db
       .from('broker_listings')
       .select('*')
       .eq('unit_id', unitId)
@@ -160,7 +160,7 @@ export default function useUnitDetailModal({
       setSavingDetail(true);
 
       try {
-        const { error: unitErr } = await supabase
+        const { error: unitErr } = await db
           .from('units')
           .update({ memo: editForm.unit_memo.trim() || null })
           .eq('id', detailUnit.id);
@@ -170,7 +170,7 @@ export default function useUnitDetailModal({
         }
 
         if (detailUnit.tenant?.id) {
-          const { error: tenantErr } = await supabase
+          const { error: tenantErr } = await db
             .from('tenants')
             .update({
               company_name: editForm.company_name.trim(),
@@ -199,7 +199,7 @@ export default function useUnitDetailModal({
               ? Math.min(Math.max(Number(editForm.invoice_issue_day), 1), 31)
               : null;
 
-          const { error: leaseErr } = await supabase
+          const { error: leaseErr } = await db
             .from('leases')
             .update({
               payment_day: editForm.payment_day ? Number(editForm.payment_day) : null,
@@ -248,7 +248,7 @@ export default function useUnitDetailModal({
               maintenanceFee: newMaint,
               vatMode: newVatMode,
             });
-            const { error: payErr } = await supabase
+            const { error: payErr } = await db
               .from('rent_invoices_payments')
               .update({
                 supply_amount: billed.supplyAmount,
@@ -290,11 +290,11 @@ export default function useUnitDetailModal({
 
     const targetUnitNo = detailUnit.unit_no;
     setEndingLease(true);
-    await supabase
+    await db
       .from('leases')
       .update({ status: 'ended', end_date: editForm.end_date || todayStr })
       .eq('id', detailUnit.activeLease.id);
-    await supabase.from('units').update({ status: 'vacant' }).eq('id', detailUnit.id);
+    await db.from('units').update({ status: 'vacant' }).eq('id', detailUnit.id);
     setEndingLease(false);
     setDetailUnit(null);
     await fetchDashboardData();
@@ -318,7 +318,7 @@ export default function useUnitDetailModal({
           const file = photoFiles[i];
           const ext = file.name.split('.').pop() || 'jpg';
           const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}_${i}.${ext}`;
-          const { error: uploadError } = await supabase.storage
+          const { error: uploadError } = await db.storage
             .from('unit-inspections')
             .upload(filePath, file);
 
@@ -328,7 +328,7 @@ export default function useUnitDetailModal({
             continue;
           }
 
-          const { data: publicData } = supabase.storage
+          const { data: publicData } = db.storage
             .from('unit-inspections')
             .getPublicUrl(filePath);
 
@@ -347,7 +347,7 @@ export default function useUnitDetailModal({
           return false;
         }
 
-        const { error: insertError } = await supabase.from('unit_inspections').insert(rowsToInsert);
+        const { error: insertError } = await db.from('unit_inspections').insert(rowsToInsert);
         if (insertError) {
           alert('사진 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           return false;
@@ -400,7 +400,7 @@ export default function useUnitDetailModal({
           const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
           const ext = editInspForm.newFile.name.split('.').pop() || 'jpg';
           const filePath = `${ownerUserId}/${detailUnit.id}/${editInspForm.stage}_${Date.now()}_edit.${ext}`;
-          const { error: uploadError } = await supabase.storage
+          const { error: uploadError } = await db.storage
             .from('unit-inspections')
             .upload(filePath, editInspForm.newFile);
 
@@ -408,13 +408,13 @@ export default function useUnitDetailModal({
             alert('새 사진을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.');
             return false;
           }
-          const { data: publicData } = supabase.storage
+          const { data: publicData } = db.storage
             .from('unit-inspections')
             .getPublicUrl(filePath);
           nextPhotoUrl = publicData.publicUrl;
         }
 
-        const { error: updateError } = await supabase
+        const { error: updateError } = await db
           .from('unit_inspections')
           .update({
             stage: editInspForm.stage,
@@ -442,7 +442,7 @@ export default function useUnitDetailModal({
   const handleDeleteInspection = useCallback(
     async (inspId) => {
       if (!detailUnit || !canEditData) return false;
-      const { error } = await supabase.from('unit_inspections').delete().eq('id', inspId);
+      const { error } = await db.from('unit_inspections').delete().eq('id', inspId);
       if (error) {
         alert('사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
@@ -463,7 +463,7 @@ export default function useUnitDetailModal({
       }
       const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
 
-      const { error } = await supabase.from('broker_listings').insert({
+      const { error } = await db.from('broker_listings').insert({
         user_id: ownerUserId,
         unit_id: detailUnit.id,
         listing_type: brokerForm.listing_type,
@@ -502,7 +502,7 @@ export default function useUnitDetailModal({
     async (listingId, payload) => {
       if (!detailUnit || !canEditData || !payload.broker_name?.trim()) return false;
 
-      const { error } = await supabase
+      const { error } = await db
         .from('broker_listings')
         .update({
           listing_type: payload.listing_type,
@@ -541,7 +541,7 @@ export default function useUnitDetailModal({
     async (listingId) => {
       if (!detailUnit || !canEditData) return false;
 
-      const { error } = await supabase
+      const { error } = await db
         .from('broker_listings')
         .delete()
         .eq('id', listingId);
@@ -562,7 +562,7 @@ export default function useUnitDetailModal({
     async (listing) => {
       if (!canEditData) return;
       const nextStatus = listing.status === 'active' ? 'closed' : 'active';
-      const { error } = await supabase
+      const { error } = await db
         .from('broker_listings')
         .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq('id', listing.id);

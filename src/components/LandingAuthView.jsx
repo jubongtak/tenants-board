@@ -16,6 +16,7 @@ import {
   FileClock,
   Copy,
   Check,
+  PlayCircle,
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
 import PolicyModal from './modals/PolicyModal';
@@ -144,8 +145,11 @@ export default function LandingAuthView({
   setAuthNotice,
   authSubmitting,
   onSubmit,
+  onStartDemo,
+  openAuthOnMount = false,
 }) {
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  // 체험 모드 배너의 [무료로 시작하기]로 돌아온 경우 가입 창을 바로 연 상태로 시작
+  const [isAuthOpen, setIsAuthOpen] = useState(openAuthOnMount);
   const [isResetMode, setIsResetMode] = useState(false);
   const [showEmailHelp, setShowEmailHelp] = useState(false);
   const [sendingReset, setSendingReset] = useState(false);
@@ -332,6 +336,16 @@ export default function LandingAuthView({
                 <span>무료로 시작하기</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
+              {onStartDemo && (
+                <button
+                  type="button"
+                  onClick={onStartDemo}
+                  className="min-h-[46px] inline-flex items-center gap-1.5 px-5 py-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-sm font-bold rounded-xl transition cursor-pointer"
+                >
+                  <PlayCircle className="w-4 h-4" />
+                  <span>샘플 데이터로 둘러보기</span>
+                </button>
+              )}
               <a
                 href="#features"
                 className="min-h-[46px] inline-flex items-center px-5 py-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold rounded-xl transition"

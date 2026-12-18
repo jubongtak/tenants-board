@@ -7,6 +7,8 @@ import {
   X,
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
+import { db, enableDemoMode, disableDemoMode } from './lib/dataClient';
+import { DEMO_SESSION } from './demo/demoSampleData';
 import {
   formatYearMonth,
   shiftYearMonth,
@@ -38,6 +40,7 @@ import FilterBar from './components/FilterBar';
 import EmptyDashboardState from './components/EmptyDashboardState';
 import LoadingDashboardSkeleton from './components/LoadingDashboardSkeleton';
 import UnitCard from './components/UnitCard';
+import DemoModeBanner from './components/DemoModeBanner';
 import SmsModal from './components/modals/SmsModal';
 import MyPageModal from './components/modals/MyPageModal';
 import MembersModal from './components/modals/MembersModal';
@@ -72,6 +75,11 @@ export default function App() {
   const [recoveryMessage, setRecoveryMessage] = useState({ type: '', text: '' });
 
   const [session, setSession] = useState(null);
+  // 체험(데모) 모드: 실제 세션 없이 인메모리 샘플 데이터로만 동작 (Supabase 호출 없음)
+  const [isDemoMode, setIsDemoMode] = useState(false);
+  const [openAuthOnLanding, setOpenAuthOnLanding] = useState(false);
+  // 데이터 훅에는 데모 중에만 가상 세션을 전달. 인증·프로필·계정 기능은 실제 session만 사용
+  const dataSession = isDemoMode ? DEMO_SESSION : session;
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -169,7 +177,7 @@ export default function App() {
   );
 
   const dashboard = useBillingAndDashboard({
-    session,
+    session: dataSession,
     selectedYear,
     selectedMonth,
     currentYearMonth,
@@ -231,7 +239,7 @@ export default function App() {
   } = dashboard;
 
   const detailModal = useUnitDetailModal({
-    session,
+    session: dataSession,
     currentUserId,
     canEditData,
     todayStr,
@@ -444,7 +452,7 @@ export default function App() {
 
   const fetchProfile = useCallback(async (userId) => {
     if (!userId) return;
-    const { data } = await supabase
+    const { data } = await db
       .from('profiles')
       .select('display_name, phone')
       .eq('id', userId)
@@ -456,6 +464,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    // 체험 모드 데이터는 아래 전용 effect에서만 불러옴 (실제 계정 로직과 분리)
+    if (isDemoMode) return;
     if (isPasswordResetLanding) {
       setLoading(false);
       return;
@@ -468,6 +478,7 @@ export default function App() {
       setLoading(false);
     }
   }, [
+    isDemoMode,
     isPasswordResetLanding,
     session?.user?.id,
     fetchProfile,
@@ -475,6 +486,51 @@ export default function App() {
     resetAccountScopedState,
     setLoading,
   ]);
+
+  // 체험 모드: 인메모리 샘플 데이터 조회 (월 이동 시에도 다시 계산)
+  useEffect(() => {
+    if (!isDemoMode) return;
+    fetchDashboardData();
+  }, [isDemoMode, fetchDashboardData]);
+
+  const handleEnterDemo = useCallback(() => {
+    if (session) return;
+    enableDemoMode();
+    resetAccountScopedState();
+    setSelectedYear(todayYear);
+    setSelectedMonth(todayMonth);
+    setOpenAuthOnLanding(false);
+    setIsDemoMode(true);
+    window.scrollTo({ top: 0 });
+  }, [session, resetAccountScopedState, todayYear, todayMonth]);
+
+  // 나가기·가입/로그인 진입·실제 로그인 시 즉시 호출: 데모 데이터와 실제 계정 데이터가 섞이지 않도록 전부 폐기
+  const handleExitDemo = useCallback(
+    (nextAuthMode = null) => {
+      disableDemoMode();
+      resetAccountScopedState();
+      setSmsModalItem(null);
+      setShowBuildingModal(false);
+      setShowMembersModal(false);
+      setIsMonthPickerOpen(false);
+      setSelectedYear(todayYear);
+      setSelectedMonth(todayMonth);
+      setIsDemoMode(false);
+      if (nextAuthMode) {
+        setAuthMode(nextAuthMode);
+        setAuthError('');
+        setAuthNotice('');
+      }
+      setOpenAuthOnLanding(Boolean(nextAuthMode));
+      window.scrollTo({ top: 0 });
+    },
+    [resetAccountScopedState, todayYear, todayMonth]
+  );
+
+  // 다른 탭 로그인 등으로 실제 세션이 생기면 체험 모드를 즉시 종료
+  useEffect(() => {
+    if (session && isDemoMode) handleExitDemo();
+  }, [session, isDemoMode, handleExitDemo]);
 
   async function handleCompletePasswordRecovery(e) {
     e.preventDefault();
@@ -528,7 +584,7 @@ export default function App() {
     if (!session?.user?.id) return;
     setSavingProfile(true);
     setProfileMessage({ type: '', text: '' });
-    const { error } = await supabase.from('profiles').upsert({
+    const { error } = await db.from('profiles').upsert({
       id: session.user.id,
       display_name: profileForm.display_name.trim() || null,
       phone: profileForm.phone.trim() || null,
@@ -589,7 +645,7 @@ export default function App() {
     }
 
     setDeletingAccount(true);
-    const { error } = await supabase.rpc('delete_my_account');
+    const { error } = await db.rpc('delete_my_account');
     if (error) {
       setDeletingAccount(false);
       setAccountMessage({
@@ -645,6 +701,8 @@ export default function App() {
 
   async function handleAuthSubmit(e) {
     e.preventDefault();
+    // 체험 배너에서 열린 가입 창 자동 열기 플래그는 1회용 (이후 로그아웃 시 다시 열리지 않도록)
+    setOpenAuthOnLanding(false);
     setAuthError('');
     setAuthNotice('');
 
@@ -700,14 +758,14 @@ export default function App() {
 
   async function handleCreateBuilding(e) {
     e.preventDefault();
-    if (!newBuildingName.trim() || !session?.user?.id) return;
+    if (!newBuildingName.trim() || !dataSession?.user?.id) return;
     const wasFirstBuilding = buildings.length === 0;
     setSavingBuilding(true);
 
-    const { data, error } = await supabase
+    const { data, error } = await db
       .from('buildings')
       .insert({
-        user_id: session.user.id,
+        user_id: dataSession.user.id,
         name: newBuildingName.trim(),
         address: newBuildingAddress.trim() || null,
       })
@@ -751,7 +809,7 @@ export default function App() {
       return;
     }
 
-    const { error } = await supabase
+    const { error } = await db
       .from('buildings')
       .delete()
       .eq('id', building.id)
@@ -791,7 +849,7 @@ export default function App() {
       return false;
     }
 
-    const { error } = await supabase
+    const { error } = await db
       .from('units')
       .delete()
       .eq('id', unit.id)
@@ -826,7 +884,7 @@ export default function App() {
     if (!memberBuildingId || !memberEmailInput.trim()) return;
     setSavingMember(true);
     setMemberError('');
-    const { error } = await supabase.rpc('add_building_member_by_email', {
+    const { error } = await db.rpc('add_building_member_by_email', {
       p_building_id: memberBuildingId,
       p_member_email: memberEmailInput.trim(),
       p_role: memberRoleInput,
@@ -842,7 +900,7 @@ export default function App() {
   }
 
   async function handleRemoveMember(memberId) {
-    await supabase.from('building_members').delete().eq('id', memberId);
+    await db.from('building_members').delete().eq('id', memberId);
     await fetchDashboardData();
     showToast('대리인 연결이 해제되었습니다.');
   }
@@ -947,15 +1005,15 @@ export default function App() {
 
   async function handleCreateUnitAndLease(e) {
     e.preventDefault();
-    if (!session?.user?.id || !newUnitForm.building_id || !newUnitForm.unit_no.trim()) return;
+    if (!dataSession?.user?.id || !newUnitForm.building_id || !newUnitForm.unit_no.trim()) return;
     setSavingNewUnit(true);
 
     const targetBuilding = buildings.find((b) => b.id === newUnitForm.building_id);
-    const ownerUserId = targetBuilding?.user_id || session.user.id;
+    const ownerUserId = targetBuilding?.user_id || dataSession.user.id;
     const isLeased = newUnitForm.unit_status === 'leased';
     const cleanUnitNo = newUnitForm.unit_no.trim();
 
-    const { data: unitRow, error: unitErr } = await supabase
+    const { data: unitRow, error: unitErr } = await db
       .from('units')
       .insert({
         user_id: ownerUserId,
@@ -974,7 +1032,7 @@ export default function App() {
     }
 
     if (isLeased) {
-      const { data: tenantRow, error: tenantErr } = await supabase
+      const { data: tenantRow, error: tenantErr } = await db
         .from('tenants')
         .insert({
           user_id: ownerUserId,
@@ -1008,7 +1066,7 @@ export default function App() {
           ? Math.min(Math.max(Number(newUnitForm.invoice_issue_day), 1), 31)
           : null;
 
-      const { data: leaseRow, error: leaseErr } = await supabase
+      const { data: leaseRow, error: leaseErr } = await db
         .from('leases')
         .insert({
           user_id: ownerUserId,
@@ -1039,7 +1097,7 @@ export default function App() {
       }
 
       const billed = calcBillingAmounts({ rent: rentAmount, maintenanceFee: maintFee, vatMode });
-      await supabase.from('rent_invoices_payments').insert({
+      await db.from('rent_invoices_payments').insert({
         user_id: ownerUserId,
         lease_id: leaseRow.id,
         year_month: currentYearMonth,
@@ -1275,9 +1333,11 @@ export default function App() {
     );
   }
 
-  if (!session) {
+  if (!session && !isDemoMode) {
     return (
       <LandingAuthView
+        onStartDemo={handleEnterDemo}
+        openAuthOnMount={openAuthOnLanding}
         authMode={authMode}
         setAuthMode={setAuthMode}
         email={email}
@@ -1311,6 +1371,14 @@ export default function App() {
 
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 pb-16">
+      {/* 체험 모드: 배너와 헤더를 함께 상단 고정 */}
+      <div className={isDemoMode ? 'sticky top-0 z-30' : 'contents'}>
+      {isDemoMode && (
+        <DemoModeBanner
+          onStartSignup={() => handleExitDemo('signup')}
+          onExit={() => handleExitDemo()}
+        />
+      )}
       <HeaderBar
         isDelegatedActiveBuilding={isDelegatedActiveBuilding}
         selectedYear={selectedYear}
@@ -1341,9 +1409,14 @@ export default function App() {
         onShiftMonth={handleShiftMonth}
         onSelectPickerMonth={handleSelectPickerMonth}
         onJumpToTodayMonth={handleJumpToTodayMonth}
-        onOpenMyPage={handleOpenMyPage}
-        onSignOut={() => supabase.auth.signOut()}
+        onOpenMyPage={
+          isDemoMode
+            ? () => showToast('체험 모드에서는 마이페이지를 사용할 수 없습니다.')
+            : handleOpenMyPage
+        }
+        onSignOut={isDemoMode ? () => handleExitDemo() : () => supabase.auth.signOut()}
       />
+      </div>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-4 sm:space-y-5">
         {isViewerOnly && (
