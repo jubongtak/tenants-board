@@ -3,6 +3,7 @@ import { supabase, APP_NAME } from '../lib/supabase';
 import {
   formatYearMonth,
   getUnitBillingSummary,
+  getScheduledRentSyncInfo,
   compareUnitNo,
   extractPhoneCandidate,
   getPaymentScheduleInfo,
@@ -517,6 +518,43 @@ export default function useBillingAndDashboard({
     showToast,
   ]);
 
+  // 인상 적용 월의 기존 미납 청구액을 인상 금액으로 갱신 (사용자 확인 후)
+  const handleSyncScheduledRent = useCallback(
+    async (item) => {
+      if (!canEditData || !item?.currentPayment?.id) return;
+      const syncInfo = getScheduledRentSyncInfo(
+        item.activeLease,
+        item.currentPayment,
+        currentYearMonth
+      );
+      if (!syncInfo) return;
+      if (
+        !window.confirm(
+          `${currentMonthLabel} 청구액을 인상 금액 기준으로 갱신할까요?\n` +
+            `현재 ${syncInfo.storedTotal.toLocaleString()}원 → 갱신 ${syncInfo.expectedTotal.toLocaleString()}원`
+        )
+      ) {
+        return;
+      }
+
+      const { error } = await supabase
+        .from('rent_invoices_payments')
+        .update({
+          supply_amount: syncInfo.expectedSupplyAmount,
+          vat_amount: syncInfo.expectedVatAmount,
+          total_amount: syncInfo.expectedTotal,
+        })
+        .eq('id', item.currentPayment.id);
+      if (error) {
+        alert('청구액을 갱신하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        return;
+      }
+      await fetchDashboardData();
+      showToast(`${currentMonthLabel} 청구액이 인상 금액으로 갱신되었습니다.`);
+    },
+    [canEditData, currentYearMonth, currentMonthLabel, fetchDashboardData, showToast]
+  );
+
   const handleBulkMarkPaid = useCallback(async () => {
     if (!canEditData || !session?.user?.id) return;
     const unpaidItems = buildingScopedUnits.filter(
@@ -791,5 +829,6 @@ export default function useBillingAndDashboard({
     copyText,
     copyAllTaxPayload,
     handleConfirmTaxIssued,
+    handleSyncScheduledRent,
   };
 }

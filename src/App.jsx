@@ -227,6 +227,7 @@ export default function App() {
     copyText,
     copyAllTaxPayload,
     handleConfirmTaxIssued,
+    handleSyncScheduledRent,
   } = dashboard;
 
   const detailModal = useUnitDetailModal({
@@ -234,6 +235,7 @@ export default function App() {
     currentUserId,
     canEditData,
     todayStr,
+    currentYearMonth,
     fetchDashboardData,
     showToast,
   });
@@ -246,6 +248,14 @@ export default function App() {
       return handleOpenPaymentModal(item);
     },
     [canEditData, handleOpenPaymentModal]
+  );
+
+  const guardedSyncScheduledRent = useCallback(
+    (item) => {
+      if (!canEditData) return;
+      return handleSyncScheduledRent(item);
+    },
+    [canEditData, handleSyncScheduledRent]
   );
 
   const guardedBulkGenerateSchedule = useCallback(() => {
@@ -1491,6 +1501,7 @@ export default function App() {
                     onOpenSmsModal={openSmsModal}
                     onOpenPaymentModal={guardedOpenPaymentModal}
                     onOpenTaxModal={openTaxModal}
+                    onSyncScheduledRent={guardedSyncScheduledRent}
                   />
                 ))}
               </div>

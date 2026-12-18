@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import {
   calcBillingAmounts,
+  getEffectiveRent,
   formatPhoneInput,
   formatBusinessRegNoInput,
   getLeaseRenewalInfo,
@@ -41,6 +42,7 @@ export default function useUnitDetailModal({
   currentUserId,
   canEditData,
   todayStr,
+  currentYearMonth,
   fetchDashboardData,
   showToast,
 }) {
@@ -199,8 +201,13 @@ export default function useUnitDetailModal({
           }
 
           if (detailUnit.currentPayment && !detailUnit.currentPayment.is_paid) {
+            // 인상 적용 월이면 인상 금액 기준으로 청구액을 다시 계산
+            const billedRent = getEffectiveRent(
+              { ...detailUnit.activeLease, monthly_rent: newRent },
+              detailUnit.currentPayment.year_month || currentYearMonth
+            );
             const billed = calcBillingAmounts({
-              rent: newRent,
+              rent: billedRent,
               maintenanceFee: newMaint,
               vatMode: newVatMode,
             });
@@ -231,7 +238,7 @@ export default function useUnitDetailModal({
         setSavingDetail(false);
       }
     },
-    [detailUnit, canEditData, editForm, fetchDashboardData, showToast]
+    [detailUnit, canEditData, editForm, currentYearMonth, fetchDashboardData, showToast]
   );
 
   const handleEndLeaseToVacant = useCallback(async () => {

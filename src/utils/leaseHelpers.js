@@ -90,6 +90,33 @@ export function getUnitBillingSummary(lease, payment, currentYearMonth) {
   };
 }
 
+// 인상 적용 월인데 이미 생성된 미납 청구 금액이 인상 전 금액으로 남아 있는지 확인
+export function getScheduledRentSyncInfo(lease, payment, currentYearMonth) {
+  if (!lease || !payment) return null;
+  if (payment.is_paid || payment.tax_invoice_status === 'issued') return null;
+  const isScheduledRentActive = Boolean(
+    lease.next_rent_agreed &&
+      lease.next_rent_effective_date &&
+      `${currentYearMonth}-01` >= lease.next_rent_effective_date
+  );
+  if (!isScheduledRentActive) return null;
+
+  const expected = calcBillingAmounts({
+    rent: getEffectiveRent(lease, currentYearMonth),
+    maintenanceFee: Number(payment.maintenance_fee || 0),
+    vatMode: lease.vat_mode || 'separate',
+  });
+  const storedTotal = Number(payment.total_amount || 0);
+  if (expected.totalAmount === storedTotal) return null;
+
+  return {
+    storedTotal,
+    expectedSupplyAmount: expected.supplyAmount,
+    expectedVatAmount: expected.vatAmount,
+    expectedTotal: expected.totalAmount,
+  };
+}
+
 export function compareUnitNo(a, b) {
   return String(a || '').localeCompare(String(b || ''), 'ko', {
     numeric: true,

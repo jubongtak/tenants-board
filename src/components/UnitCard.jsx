@@ -9,7 +9,8 @@ import {
   FileText,
 } from 'lucide-react';
 import {
-  calcBillingAmounts,
+  getUnitBillingSummary,
+  getScheduledRentSyncInfo,
   formatPhoneDisplay,
   getPaymentScheduleInfo,
   getLeaseRenewalInfo,
@@ -67,6 +68,7 @@ export default function UnitCard({
   onOpenSmsModal,
   onOpenPaymentModal,
   onOpenTaxModal,
+  onSyncScheduledRent,
 }) {
   const lease = item.activeLease;
   const tenant = item.tenant;
@@ -83,27 +85,14 @@ export default function UnitCard({
     item.preBillingInfo ||
     getCardPreBillingState(lease, payment, selectedYear, selectedMonth, todayStr);
 
-  const isScheduledRentActive =
-    lease?.next_rent_agreed &&
-    lease?.next_rent_effective_date &&
-    `${currentYearMonth}-01` >= lease.next_rent_effective_date;
-  const displayedRent = Number(
-    isScheduledRentActive
-      ? lease.next_rent_amount || lease.monthly_rent
-      : lease?.monthly_rent || 0
-  );
-  const displayedMaint = Number(
-    payment ? payment.maintenance_fee || 0 : lease?.maintenance_fee || 0
-  );
-  const vatMode = lease?.vat_mode || 'separate';
-  const computedBilling = calcBillingAmounts({
-    rent: displayedRent,
-    maintenanceFee: displayedMaint,
-    vatMode,
-  });
-  const displayedTotalWithVat = payment
-    ? Number(payment.total_amount || 0)
-    : computedBilling.totalAmount;
+  // 인상 기준일 반영 금액은 leaseHelpers 공통 계산을 사용
+  const {
+    isScheduledRentActive,
+    displayedRent,
+    displayedMaint,
+    totalAmount: displayedTotalWithVat,
+  } = getUnitBillingSummary(lease, payment, currentYearMonth);
+  const scheduledRentSync = getScheduledRentSyncInfo(lease, payment, currentYearMonth);
 
   const isPaid = payment ? Boolean(payment.is_paid) : Boolean(lease?.is_prepaid);
   const taxStatus =
@@ -307,6 +296,28 @@ export default function UnitCard({
         ) : (
           <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-500 border border-slate-100">
             현재 진행 중인 임대 계약이 없는 공실입니다. 우측 톱니바퀴 버튼으로 사진·중개 매물을 관리할 수 있습니다.
+          </div>
+        )}
+
+        {/* 인상 적용 월인데 기존 미납 청구액이 인상 전 금액인 경우 갱신 안내 */}
+        {scheduledRentSync && (
+          <div className="bg-blue-50 rounded-xl p-2.5 border border-blue-100 flex items-center justify-between gap-2">
+            <div className="text-[11px] text-blue-800 min-w-0">
+              <div className="font-bold">인상 금액이 청구액에 반영되지 않았습니다</div>
+              <div className="tabular-nums truncate">
+                현재 {scheduledRentSync.storedTotal.toLocaleString()}원 → 인상 반영{' '}
+                {scheduledRentSync.expectedTotal.toLocaleString()}원
+              </div>
+            </div>
+            {canEditData && onSyncScheduledRent && (
+              <button
+                type="button"
+                onClick={() => onSyncScheduledRent(item)}
+                className="min-h-[32px] px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold rounded-lg shrink-0 whitespace-nowrap cursor-pointer transition"
+              >
+                청구액 갱신
+              </button>
+            )}
           </div>
         )}
 
