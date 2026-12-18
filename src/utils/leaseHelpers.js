@@ -321,7 +321,16 @@ function getChargeLabel(maintenanceFee) {
   return Number(maintenanceFee || 0) > 0 ? '임대료·관리비' : '임대료';
 }
 
-export const SMS_TEMPLATES = [
+// 안내 문자 폴백: 치환되지 않은 {변수명} 형태가 본문에 남지 않도록 제거하고 공백 정리
+export function stripUnresolvedPlaceholders(text) {
+  return String(text || '')
+    .replace(/\{[A-Za-z_$][\w$]*\}/g, '')
+    .split('\n')
+    .map((line) => line.replace(/ {2,}/g, ' ').replace(/ +([,.)])/g, '$1'))
+    .join('\n');
+}
+
+const RAW_SMS_TEMPLATES = [
   {
     key: 'upcoming',
     label: '청구·납부 일정 공유',
@@ -388,7 +397,7 @@ export const SMS_TEMPLATES = [
       return [
         `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
         `바쁘신 중에 정산 일정 확인차 연락드립니다.`,
-        `${monthLabel}분 ${chargeLabel} 합계 ${Number(totalAmount || 0).toLocaleString()}원{vatAndDay} 내역 공유드리니 확인 후 편하실 때 처리 부탁드립니다.`,
+        `${monthLabel}분 ${chargeLabel} 합계 ${Number(totalAmount || 0).toLocaleString()}원${vatAndDay} 내역 공유드리니 확인 후 편하실 때 처리 부탁드립니다.`,
         `혹시 이미 입금하셨다면 번거로우시겠지만 짧은 회신 주시면 바로 확인하겠습니다. 감사합니다.`,
       ].join('\n');
     },
@@ -428,6 +437,11 @@ export const SMS_TEMPLATES = [
     },
   },
 ];
+
+export const SMS_TEMPLATES = RAW_SMS_TEMPLATES.map((tmpl) => ({
+  ...tmpl,
+  build: (params) => stripUnresolvedPlaceholders(tmpl.build(params)),
+}));
 
 export const NOTIFICATION_SETTINGS_KEY = 'imdaecheck_notification_settings_v1';
 
