@@ -442,8 +442,9 @@ export default function UnitDetailModal({
       translate="no"
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="bg-white w-full max-w-lg md:max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+      {/* 레이아웃: 헤더(shrink-0) + 본문(flex-1 스크롤) + 푸터(shrink-0). 모바일 주소창 높이 변화에 대응해 dvh 우선 사용 */}
+      <div className="bg-white w-full max-w-lg md:max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[90vh] supports-[max-height:90dvh]:max-h-[90dvh] flex flex-col overflow-hidden">
+      <div className="shrink-0 px-5 pt-5 pb-3 space-y-3 border-b border-slate-100">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-1.5">
@@ -468,21 +469,6 @@ export default function UnitDetailModal({
             <X className="w-5 h-5" />
           </button>
         </div>
-
-        {detailRenewalInfo && (
-          <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-xs text-teal-900 space-y-1">
-            <div className="font-bold">
-              1년 단위 계약 ·{' '}
-              {detailRenewalInfo.isAutoRenewed
-                ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중`
-                : '기본 1년 계약 기간 중'}
-            </div>
-            <div className="text-[11px] text-teal-800">
-              최초 만기일 {detailRenewalInfo.baseEndStr} → 현재 유효 만기일{' '}
-              <strong>{detailRenewalInfo.effectiveEndStr}</strong> ({detailRenewalInfo.ddayLabel})
-            </div>
-          </div>
-        )}
 
         <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
           <button
@@ -515,6 +501,23 @@ export default function UnitDetailModal({
             <span>중개 매물 ({listings.length})</span>
           </button>
         </div>
+      </div>
+
+      <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
+        {detailRenewalInfo && (
+          <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-xs text-teal-900 space-y-1">
+            <div className="font-bold">
+              1년 단위 계약 ·{' '}
+              {detailRenewalInfo.isAutoRenewed
+                ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중`
+                : '기본 1년 계약 기간 중'}
+            </div>
+            <div className="text-[11px] text-teal-800">
+              최초 만기일 {detailRenewalInfo.baseEndStr} → 현재 유효 만기일{' '}
+              <strong>{detailRenewalInfo.effectiveEndStr}</strong> ({detailRenewalInfo.ddayLabel})
+            </div>
+          </div>
+        )}
 
         {detailTab === 'info' && (
           <form id={INFO_FORM_ID} onSubmit={handleSaveInfoSubmit} className="space-y-3 text-xs">
