@@ -62,6 +62,28 @@ const MAINT_STEPS = [
   { label: '-1만', delta: -10000 },
 ];
 
+// 금액 입력칸 표시용: 숫자 → 천 단위 쉼표 문자열 (빈 값은 빈 칸)
+function formatAmountInput(value) {
+  if (value === '' || value === null || value === undefined) return '';
+  const num = Number(String(value).replace(/,/g, ''));
+  if (Number.isNaN(num)) return '';
+  return num.toLocaleString('ko-KR');
+}
+
+// 쉼표·문자 제거 후 숫자만 남김 (빈 값은 '')
+function toAmountDigits(rawValue) {
+  return String(rawValue || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+}
+
+// 계약 금액 상태용: number 유지 (빈 값은 '')
+function parseAmountInput(rawValue) {
+  const digits = toAmountDigits(rawValue);
+  return digits === '' ? '' : Number(digits);
+}
+
+const AMOUNT_INPUT_PROPS = { type: 'text', inputMode: 'numeric', autoComplete: 'off' };
+const INFO_FORM_ID = 'unit-detail-info-form';
+
 export default function UnitDetailModal({
   detailUnit,
   currentUserId,
@@ -114,6 +136,8 @@ export default function UnitDetailModal({
   const [savingBrokerEdit, setSavingBrokerEdit] = useState(false);
   const [addingBroker, setAddingBroker] = useState(false);
 
+  // 정보 탭 안의 하위 탭: 'amount'(금액·인상) | 'memo'(정보·메모). 입력값은 editForm(상위)에 유지
+  const [infoSection, setInfoSection] = useState('amount');
   const [infoFeedback, setInfoFeedback] = useState('');
   const [photoFeedback, setPhotoFeedback] = useState('');
   const [brokerFeedback, setBrokerFeedback] = useState('');
@@ -128,6 +152,7 @@ export default function UnitDetailModal({
     setDragStart(null);
     setEditingListingId(null);
     setEditBrokerForm(null);
+    setInfoSection('amount');
     setInfoFeedback('');
     setPhotoFeedback('');
     setBrokerFeedback('');
@@ -295,6 +320,14 @@ export default function UnitDetailModal({
     e.preventDefault();
     if (savingDetail || !canEditData) return;
     setInfoFeedback('');
+    // 인상 합의 필수값이 비어 있으면 금액·인상 탭으로 이동 (검증 안내는 저장 로직에서 표시)
+    if (
+      detailUnit?.activeLease &&
+      editForm.next_rent_agreed &&
+      (!(Number(editForm.next_rent_amount) > 0) || !editForm.next_rent_effective_date)
+    ) {
+      setInfoSection('amount');
+    }
     const result = await onSaveDetail?.(e);
     if (result !== false) {
       setInfoFeedback('저장되었습니다.');
@@ -409,7 +442,8 @@ export default function UnitDetailModal({
       translate="no"
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div className="bg-white w-full max-w-lg md:max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <div className="flex items-center gap-1.5">
@@ -458,7 +492,7 @@ export default function UnitDetailModal({
               detailTab === 'info' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'
             }`}
           >
-            정보·메모 수정
+            계약 정보 수정
           </button>
           <button
             type="button"
@@ -483,7 +517,7 @@ export default function UnitDetailModal({
         </div>
 
         {detailTab === 'info' && (
-          <form onSubmit={handleSaveInfoSubmit} className="space-y-3 text-xs">
+          <form id={INFO_FORM_ID} onSubmit={handleSaveInfoSubmit} className="space-y-3 text-xs">
             {infoFeedback && (
               <div
                 role="status"
@@ -494,6 +528,34 @@ export default function UnitDetailModal({
               </div>
             )}
 
+            {/* 하위 탭: 입력값은 모두 editForm에 유지되어 탭을 바꿔도 사라지지 않음 */}
+            <div
+              role="tablist"
+              className="grid grid-cols-2 gap-1 border-b border-slate-200 text-xs font-bold"
+            >
+              {[
+                { key: 'amount', label: '금액·인상' },
+                { key: 'memo', label: '정보·메모' },
+              ].map((sec) => (
+                <button
+                  key={sec.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={infoSection === sec.key}
+                  onClick={() => setInfoSection(sec.key)}
+                  className={`py-2 -mb-px border-b-2 transition cursor-pointer ${
+                    infoSection === sec.key
+                      ? 'border-blue-600 text-blue-700'
+                      : 'border-transparent text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  {sec.label}
+                </button>
+              ))}
+            </div>
+
+            {infoSection === 'memo' && (
+            <>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-slate-500 mb-1">상호명</label>
@@ -655,13 +717,18 @@ export default function UnitDetailModal({
                 className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
               />
             </div>
+            </>
+            )}
 
+            {infoSection === 'amount' && (
+            <>
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-800">보증금 · 월세 · 관리비</span>
                 <span className="text-[11px] text-slate-500">단위 버튼 또는 직접 입력</span>
               </div>
 
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="font-semibold text-slate-700">보증금 (원)</label>
@@ -671,11 +738,11 @@ export default function UnitDetailModal({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <input
-                    type="number"
-                    min="0"
-                    step="10000"
-                    value={editForm.deposit}
-                    onChange={(e) => setEditForm({ ...editForm, deposit: e.target.value })}
+                    {...AMOUNT_INPUT_PROPS}
+                    value={formatAmountInput(editForm.deposit)}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, deposit: parseAmountInput(e.target.value) })
+                    }
                     disabled={!canEditData}
                     className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
                   />
@@ -719,11 +786,11 @@ export default function UnitDetailModal({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <input
-                    type="number"
-                    min="0"
-                    step="10000"
-                    value={editForm.monthly_rent}
-                    onChange={(e) => setEditForm({ ...editForm, monthly_rent: e.target.value })}
+                    {...AMOUNT_INPUT_PROPS}
+                    value={formatAmountInput(editForm.monthly_rent)}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, monthly_rent: parseAmountInput(e.target.value) })
+                    }
                     disabled={!canEditData}
                     className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
                   />
@@ -757,6 +824,7 @@ export default function UnitDetailModal({
                   </div>
                 )}
               </div>
+              </div>
 
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
@@ -772,12 +840,13 @@ export default function UnitDetailModal({
                   <>
                     <div className="flex items-center gap-1.5">
                       <input
-                        type="number"
-                        min="0"
-                        step="1000"
-                        value={editForm.maintenance_fee}
+                        {...AMOUNT_INPUT_PROPS}
+                        value={formatAmountInput(editForm.maintenance_fee)}
                         onChange={(e) =>
-                          setEditForm({ ...editForm, maintenance_fee: e.target.value })
+                          setEditForm({
+                            ...editForm,
+                            maintenance_fee: parseAmountInput(e.target.value),
+                          })
                         }
                         disabled={!canEditData}
                         className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
@@ -881,15 +950,15 @@ export default function UnitDetailModal({
                         </span>
                       </div>
                       <input
-                        type="number"
-                        min="1"
-                        step="10000"
-                        value={editForm.next_rent_amount}
+                        {...AMOUNT_INPUT_PROPS}
+                        value={formatAmountInput(editForm.next_rent_amount)}
                         onChange={(e) =>
-                          setEditForm({ ...editForm, next_rent_amount: e.target.value })
+                          setEditForm({
+                            ...editForm,
+                            next_rent_amount: parseAmountInput(e.target.value),
+                          })
                         }
                         disabled={!canEditData}
-                        required={canEditData}
                         className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
                       />
                     </div>
@@ -902,7 +971,6 @@ export default function UnitDetailModal({
                           setEditForm({ ...editForm, next_rent_effective_date: e.target.value })
                         }
                         disabled={!canEditData}
-                        required={canEditData}
                         className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
                       />
                     </div>
@@ -915,7 +983,11 @@ export default function UnitDetailModal({
                 </p>
               </div>
             )}
+            </>
+            )}
 
+            {infoSection === 'memo' && (
+            <>
             <div>
               <label className="block text-slate-500 mb-1">세금계산서 수신 이메일</label>
               <input
@@ -963,31 +1035,24 @@ export default function UnitDetailModal({
               />
             </div>
 
-            {canEditData && (
-              <div className="space-y-2 pt-1">
+            {/* 저장 버튼은 하단 고정 푸터로 이동. 퇴실 처리는 실수 클릭 방지를 위해 푸터와 분리 */}
+            {canEditData && detailUnit.activeLease && (
+              <div className="mt-2 pt-3 border-t border-dashed border-rose-200 space-y-1.5">
+                <p className="text-[11px] text-rose-600 font-semibold">계약 종료 처리</p>
                 <button
-                  type="submit"
-                  disabled={savingDetail}
-                  className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+                  type="button"
+                  onClick={onEndLeaseToVacant}
+                  disabled={endingLease}
+                  className="w-full min-h-[40px] py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
-                  <Save className="w-4 h-4" />
-                  <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
+                  <DoorOpen className="w-4 h-4" />
+                  <span>
+                    {endingLease ? '퇴실 처리 중...' : '임차인 퇴실 · 공실 전환 (이력 보존)'}
+                  </span>
                 </button>
-
-                {detailUnit.activeLease && (
-                  <button
-                    type="button"
-                    onClick={onEndLeaseToVacant}
-                    disabled={endingLease}
-                    className="w-full min-h-[40px] py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
-                  >
-                    <DoorOpen className="w-4 h-4" />
-                    <span>
-                      {endingLease ? '퇴실 처리 중...' : '임차인 퇴실 · 공실 전환 (이력 보존)'}
-                    </span>
-                  </button>
-                )}
               </div>
+            )}
+            </>
             )}
           </form>
         )}
@@ -1333,31 +1398,31 @@ export default function UnitDetailModal({
                 {brokerForm.listing_type === 'lease' ? (
                   <div className="grid grid-cols-2 gap-2">
                     <input
-                      type="number"
+                      {...AMOUNT_INPUT_PROPS}
                       placeholder="제시 보증금 (원)"
-                      value={brokerForm.asking_deposit}
+                      value={formatAmountInput(brokerForm.asking_deposit)}
                       onChange={(e) =>
-                        setBrokerForm({ ...brokerForm, asking_deposit: e.target.value })
+                        setBrokerForm({ ...brokerForm, asking_deposit: toAmountDigits(e.target.value) })
                       }
                       className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
                     />
                     <input
-                      type="number"
+                      {...AMOUNT_INPUT_PROPS}
                       placeholder="제시 월세 (원)"
-                      value={brokerForm.asking_rent}
+                      value={formatAmountInput(brokerForm.asking_rent)}
                       onChange={(e) =>
-                        setBrokerForm({ ...brokerForm, asking_rent: e.target.value })
+                        setBrokerForm({ ...brokerForm, asking_rent: toAmountDigits(e.target.value) })
                       }
                       className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
                     />
                   </div>
                 ) : (
                   <input
-                    type="number"
+                    {...AMOUNT_INPUT_PROPS}
                     placeholder="제시 매매가 (원)"
-                    value={brokerForm.asking_price}
+                    value={formatAmountInput(brokerForm.asking_price)}
                     onChange={(e) =>
-                      setBrokerForm({ ...brokerForm, asking_price: e.target.value })
+                      setBrokerForm({ ...brokerForm, asking_price: toAmountDigits(e.target.value) })
                     }
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
                   />
@@ -1451,24 +1516,24 @@ export default function UnitDetailModal({
                         {editBrokerForm.listing_type === 'lease' ? (
                           <div className="grid grid-cols-2 gap-1.5">
                             <input
-                              type="number"
-                              value={editBrokerForm.asking_deposit}
+                              {...AMOUNT_INPUT_PROPS}
+                              value={formatAmountInput(editBrokerForm.asking_deposit)}
                               onChange={(e) =>
                                 setEditBrokerForm({
                                   ...editBrokerForm,
-                                  asking_deposit: e.target.value,
+                                  asking_deposit: toAmountDigits(e.target.value),
                                 })
                               }
                               placeholder="제시 보증금 (원)"
                               className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                             />
                             <input
-                              type="number"
-                              value={editBrokerForm.asking_rent}
+                              {...AMOUNT_INPUT_PROPS}
+                              value={formatAmountInput(editBrokerForm.asking_rent)}
                               onChange={(e) =>
                                 setEditBrokerForm({
                                   ...editBrokerForm,
-                                  asking_rent: e.target.value,
+                                  asking_rent: toAmountDigits(e.target.value),
                                 })
                               }
                               placeholder="제시 월세 (원)"
@@ -1477,12 +1542,12 @@ export default function UnitDetailModal({
                           </div>
                         ) : (
                           <input
-                            type="number"
-                            value={editBrokerForm.asking_price}
+                            {...AMOUNT_INPUT_PROPS}
+                            value={formatAmountInput(editBrokerForm.asking_price)}
                             onChange={(e) =>
                               setEditBrokerForm({
                                 ...editBrokerForm,
-                                asking_price: e.target.value,
+                                asking_price: toAmountDigits(e.target.value),
                               })
                             }
                             placeholder="제시 매매가 (원)"
@@ -1591,6 +1656,29 @@ export default function UnitDetailModal({
             </div>
           </div>
         )}
+      </div>
+
+      {/* 하단 고정 푸터: [닫기]는 열람 전용 포함 항상 표시, [저장]은 편집 권한 + 정보 탭에서만 */}
+      <div className="shrink-0 border-t border-slate-200 bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex-1 min-h-[44px] py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition cursor-pointer"
+        >
+          닫기
+        </button>
+        {canEditData && detailTab === 'info' && (
+          <button
+            type="submit"
+            form={INFO_FORM_ID}
+            disabled={savingDetail}
+            className="flex-[2] min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Save className="w-4 h-4" />
+            <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
+          </button>
+        )}
+      </div>
       </div>
 
       {/* 사진 확대 보기 라이트박스 */}
