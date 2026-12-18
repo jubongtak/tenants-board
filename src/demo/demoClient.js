@@ -1,6 +1,6 @@
 // 체험(데모) 모드 전용 인메모리 데이터 클라이언트
 // - 앱이 사용하는 Supabase 쿼리 빌더의 일부(from/select/insert/update/upsert/delete/eq/order/single/maybeSingle,
-//   storage.upload/getPublicUrl, rpc)만 흉내 내며, 네트워크 요청은 절대 보내지 않습니다.
+//   storage.upload/getPublicUrl/createSignedUrls/remove, rpc)만 흉내 내며, 네트워크 요청은 절대 보내지 않습니다.
 // - 모든 변경은 브라우저 메모리에만 반영되고 새로고침·나가기 시 사라집니다.
 import { createDemoTables } from './demoSampleData';
 
@@ -216,6 +216,28 @@ export function createDemoClient(baseDate = new Date()) {
           },
           getPublicUrl(path) {
             return { data: { publicUrl: objectUrls.get(path) || '' } };
+          },
+          // 실제 모드의 1시간 서명 URL 대신 메모리 임시 주소를 그대로 반환
+          async createSignedUrls(paths) {
+            return {
+              data: (paths || []).map((path) => {
+                const signedUrl = objectUrls.get(path) || null;
+                return { path, signedUrl, error: signedUrl ? null : 'Object not found' };
+              }),
+              error: null,
+            };
+          },
+          async remove(paths) {
+            const removed = [];
+            (paths || []).forEach((path) => {
+              const url = objectUrls.get(path);
+              if (url) {
+                URL.revokeObjectURL(url);
+                objectUrls.delete(path);
+                removed.push({ name: path });
+              }
+            });
+            return { data: removed, error: null };
           },
         };
       },

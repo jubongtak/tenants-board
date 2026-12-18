@@ -1,6 +1,11 @@
 import { useState, useMemo, useCallback } from 'react';
 import { db } from '../lib/dataClient';
 import {
+  INSPECTION_BUCKET,
+  attachSignedPhotoUrls,
+  removeInspectionFiles,
+} from '../utils/inspectionPhotos';
+import {
   calcBillingAmounts,
   getEffectiveRent,
   formatPhoneInput,
@@ -87,7 +92,8 @@ export default function useUnitDetailModal({
       .select('*')
       .eq('unit_id', unitId)
       .order('created_at', { ascending: false });
-    setInspections(data || []);
+    // 화면에는 1시간짜리 서명 URL로 표시 (DB 원본 경로는 photo_path에 보관)
+    setInspections(await attachSignedPhotoUrls(data || []));
   }, []);
 
   const fetchBrokerListings = useCallback(async (unitId) => {
@@ -319,7 +325,7 @@ export default function useUnitDetailModal({
           const ext = file.name.split('.').pop() || 'jpg';
           const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}_${i}.${ext}`;
           const { error: uploadError } = await db.storage
-            .from('unit-inspections')
+            .from(INSPECTION_BUCKET)
             .upload(filePath, file);
 
           if (uploadError) {
@@ -328,10 +334,6 @@ export default function useUnitDetailModal({
             continue;
           }
 
-          const { data: publicData } = db.storage
-            .from('unit-inspections')
-            .getPublicUrl(filePath);
-
           rowsToInsert.push({
             user_id: ownerUserId,
             unit_id: detailUnit.id,
@@ -339,7 +341,8 @@ export default function useUnitDetailModal({
             stage: photoStage,
             title: photoFiles.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle,
             memo: photoMemo.trim() || null,
-            photo_url: publicData.publicUrl,
+            // 공개 URL이 아닌 Storage 경로만 저장 (조회 시 서명 URL 발급)
+            photo_url: filePath,
           });
         }
 
@@ -395,23 +398,22 @@ export default function useUnitDetailModal({
       setSavingInspectionEdit(true);
 
       try {
-        let nextPhotoUrl = editingInspection.photo_url;
+        // photo_url은 화면용 서명 URL이므로, DB에는 원본 경로(photo_path)를 다시 저장
+        let nextPhotoUrl = editingInspection.photo_path ?? editingInspection.photo_url;
+        const previousPhotoPath = editingInspection.photo_path || null;
         if (editInspForm.newFile) {
           const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
           const ext = editInspForm.newFile.name.split('.').pop() || 'jpg';
           const filePath = `${ownerUserId}/${detailUnit.id}/${editInspForm.stage}_${Date.now()}_edit.${ext}`;
           const { error: uploadError } = await db.storage
-            .from('unit-inspections')
+            .from(INSPECTION_BUCKET)
             .upload(filePath, editInspForm.newFile);
 
           if (uploadError) {
             alert('새 사진을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.');
             return false;
           }
-          const { data: publicData } = db.storage
-            .from('unit-inspections')
-            .getPublicUrl(filePath);
-          nextPhotoUrl = publicData.publicUrl;
+          nextPhotoUrl = filePath;
         }
 
         const { error: updateError } = await db
@@ -425,8 +427,14 @@ export default function useUnitDetailModal({
           .eq('id', editingInspection.id);
 
         if (updateError) {
+          // DB 반영 실패 시 방금 올린 새 파일은 정리
+          if (editInspForm.newFile) await removeInspectionFiles([nextPhotoUrl]);
           alert('사진 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           return false;
+        }
+        // 사진을 교체했다면 이전 파일 삭제 (외부에 남지 않도록)
+        if (editInspForm.newFile && previousPhotoPath && previousPhotoPath !== nextPhotoUrl) {
+          await removeInspectionFiles([previousPhotoPath]);
         }
         setEditingInspection(null);
         await fetchInspections(detailUnit.id);
@@ -442,17 +450,20 @@ export default function useUnitDetailModal({
   const handleDeleteInspection = useCallback(
     async (inspId) => {
       if (!detailUnit || !canEditData) return false;
+      const targetPhotoPath = inspections.find((insp) => insp.id === inspId)?.photo_path || null;
       const { error } = await db.from('unit_inspections').delete().eq('id', inspId);
       if (error) {
         alert('사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
+      // DB 기록 삭제 후 Storage 원본 파일도 삭제
+      await removeInspectionFiles([targetPhotoPath]);
       if (editingInspection?.id === inspId) setEditingInspection(null);
       await fetchInspections(detailUnit.id);
       showToast('사진이 삭제되었습니다.');
       return true;
     },
-    [detailUnit, canEditData, editingInspection, fetchInspections, showToast]
+    [detailUnit, canEditData, editingInspection, inspections, fetchInspections, showToast]
   );
 
   const handleAddBrokerListing = useCallback(
