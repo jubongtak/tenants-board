@@ -767,3 +767,10 @@ export function getPreBillingInfo(lease, payment, year, month, todayStr) {
     awaitingMonthEndPayment: isBilled && !isPaid,
   };
 }
+// 현재 달(YYYY-MM)보다 이전 달인데 해당 월 청구 행(rent_invoices_payments)이 없는 경우.
+// 미납/납부일 경과로 보지 않고 '기록 없음'(중립)으로 표시·집계 제외할 때 사용한다.
+// 청구 행이 존재하는 과거 달(is_paid=false 포함)과 현재·미래 달에는 해당하지 않는다.
+export function isPastMonthWithoutRecord(lease, payment, yearMonth, todayStr) {
+  if (!lease || payment || !yearMonth || !todayStr) return false;
+  return yearMonth < todayStr.slice(0, 7);
+}

@@ -15,6 +15,7 @@ import {
   getPaymentScheduleInfo,
   getLeaseRenewalInfo,
   getTaxInvoiceDisplayStatus,
+  isPastMonthWithoutRecord,
 } from '../utils/leaseHelpers';
 import { getCardPreBillingState } from '../utils/preBilling';
 
@@ -38,16 +39,15 @@ export default function UnitCard({
   const tenant = item.tenant;
   const payment = item.currentPayment;
   const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
-  const scheduleInfo = getPaymentScheduleInfo(
-    lease,
-    payment,
-    selectedYear,
-    selectedMonth,
-    todayStr
-  );
-  const preBilling =
-    item.preBillingInfo ||
-    getCardPreBillingState(lease, payment, selectedYear, selectedMonth, todayStr);
+  // 과거 달 + 청구 행 없음: 미납·납부일 경과·청구 지연 대신 '기록 없음'(중립) 표시
+  const isNoRecord = isPastMonthWithoutRecord(lease, payment, currentYearMonth, todayStr);
+  const scheduleInfo = isNoRecord
+    ? null
+    : getPaymentScheduleInfo(lease, payment, selectedYear, selectedMonth, todayStr);
+  const preBilling = isNoRecord
+    ? null
+    : item.preBillingInfo ||
+      getCardPreBillingState(lease, payment, selectedYear, selectedMonth, todayStr);
 
   // 인상 기준일 반영 금액은 leaseHelpers 공통 계산을 사용
   const {
@@ -230,7 +230,11 @@ export default function UnitCard({
             </div>
 
             <div className="text-right shrink-0 space-y-1">
-              {isPaid ? (
+              {isNoRecord ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
+                  <span>기록 없음</span>
+                </span>
+              ) : isPaid ? (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100/80 text-emerald-800 whitespace-nowrap">
                   <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                   <span>입금완료</span>
@@ -242,7 +246,9 @@ export default function UnitCard({
                 </span>
               )}
               <div className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
-                {taxStatus === 'issued'
+                {isNoRecord
+                  ? '청구 내역 없음'
+                  : taxStatus === 'issued'
                   ? preBilling?.isBilled
                     ? '청구 발행완료'
                     : '계산서 발행완료'

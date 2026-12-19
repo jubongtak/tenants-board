@@ -6,6 +6,7 @@ import {
   getPaymentScheduleInfo,
   getLeaseRenewalInfo,
   getTaxInvoiceDisplayStatus,
+  isPastMonthWithoutRecord,
 } from '../utils/leaseHelpers';
 import { getCardPreBillingState } from '../utils/preBilling';
 
@@ -40,10 +41,15 @@ export default function UnitListRow({
   const payment = item.currentPayment;
   // 금액·상태 계산은 카드 보기와 동일한 공통 함수 사용
   const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
-  const scheduleInfo = getPaymentScheduleInfo(lease, payment, selectedYear, selectedMonth, todayStr);
-  const preBilling =
-    item.preBillingInfo ||
-    getCardPreBillingState(lease, payment, selectedYear, selectedMonth, todayStr);
+  // 과거 달 + 청구 행 없음: 미납·납부일 경과·청구 지연 대신 '기록 없음'(중립) 표시
+  const isNoRecord = isPastMonthWithoutRecord(lease, payment, currentYearMonth, todayStr);
+  const scheduleInfo = isNoRecord
+    ? null
+    : getPaymentScheduleInfo(lease, payment, selectedYear, selectedMonth, todayStr);
+  const preBilling = isNoRecord
+    ? null
+    : item.preBillingInfo ||
+      getCardPreBillingState(lease, payment, selectedYear, selectedMonth, todayStr);
   const { isScheduledRentActive, totalAmount } = getUnitBillingSummary(
     lease,
     payment,
@@ -53,8 +59,9 @@ export default function UnitListRow({
   const isPaid = Boolean(payment?.is_paid);
   const taxStatus = getTaxInvoiceDisplayStatus(payment);
 
-  const taxLabel =
-    taxStatus === 'issued'
+  const taxLabel = isNoRecord
+    ? '청구 내역 없음'
+    : taxStatus === 'issued'
       ? preBilling?.isBilled
         ? '청구 발행완료'
         : '계산서 발행완료'
@@ -160,7 +167,11 @@ export default function UnitListRow({
           <div className="sm:w-28 flex flex-col items-start sm:items-center gap-0.5 min-w-0">
             {lease ? (
               <>
-                {isPaid ? (
+                {isNoRecord ? (
+                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
+                    기록 없음
+                  </span>
+                ) : isPaid ? (
                   <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100/80 text-emerald-800 whitespace-nowrap">
                     <CheckCircle2 className="w-3 h-3 shrink-0" />
                     입금완료

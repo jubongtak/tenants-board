@@ -33,6 +33,7 @@ import {
   DEFAULT_LEASE_TERM_MONTHS,
   LEASE_TERM_OPTIONS,
   isTaxInvoicePending,
+  isPastMonthWithoutRecord,
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
 import { readOAuthReturnError, clearOAuthPending } from './utils/oauth';
@@ -1178,7 +1179,15 @@ export default function App() {
 
   const filteredAndSortedUnits = useMemo(() => {
     const filtered = buildingScopedUnits.filter((item) => {
+      // 과거 달 + 청구 행 없음('기록 없음')은 미납·경과·청구 필요 필터에서 제외
+      const isNoRecord = isPastMonthWithoutRecord(
+        item.activeLease,
+        item.currentPayment,
+        currentYearMonth,
+        todayStr
+      );
       if (filter === 'pre_billing_due') {
+        if (isNoRecord) return false;
         const pb =
           item.preBillingInfo ||
           getPreBillingInfo(
@@ -1191,9 +1200,11 @@ export default function App() {
         return Boolean(item.activeLease && pb?.isDueOrToday);
       }
       if (filter === 'unpaid') {
+        if (isNoRecord) return false;
         return item.activeLease && (!item.currentPayment || !item.currentPayment.is_paid);
       }
       if (filter === 'overdue') {
+        if (isNoRecord) return false;
         const sc = getPaymentScheduleInfo(
           item.activeLease,
           item.currentPayment,
@@ -1243,8 +1254,11 @@ export default function App() {
           selectedMonth,
           todayStr
         );
-        const rankA = !a.activeLease ? 4 : scA?.isOverdue ? 0 : !scA?.isPaid ? 1 : 2;
-        const rankB = !b.activeLease ? 4 : scB?.isOverdue ? 0 : !scB?.isPaid ? 1 : 2;
+        // '기록 없음'(과거 달·청구 행 없음)은 미납보다 뒤, 공실보다 앞
+        const noRecA = isPastMonthWithoutRecord(a.activeLease, a.currentPayment, currentYearMonth, todayStr);
+        const noRecB = isPastMonthWithoutRecord(b.activeLease, b.currentPayment, currentYearMonth, todayStr);
+        const rankA = !a.activeLease ? 4 : noRecA ? 3 : scA?.isOverdue ? 0 : !scA?.isPaid ? 1 : 2;
+        const rankB = !b.activeLease ? 4 : noRecB ? 3 : scB?.isOverdue ? 0 : !scB?.isPaid ? 1 : 2;
         if (rankA !== rankB) return rankA - rankB;
         if (rankA === 0 && scA && scB) return scB.overdueDays - scA.overdueDays;
         const dayA = scA?.payDay || 99;
@@ -1255,7 +1269,7 @@ export default function App() {
     }
 
     return filtered;
-  }, [buildingScopedUnits, filter, sortBy, selectedYear, selectedMonth, todayStr]);
+  }, [buildingScopedUnits, filter, sortBy, selectedYear, selectedMonth, currentYearMonth, todayStr]);
 
   function handleCopyAllNoticeList() {
     const targets = buildingScopedUnits.filter((u) => u.activeLease && u.tenant);

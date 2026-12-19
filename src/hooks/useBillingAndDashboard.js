@@ -13,6 +13,7 @@ import {
   getPreBillingInfo,
   getActiveTaxEventsForDate,
   isTaxInvoicePending,
+  isPastMonthWithoutRecord,
 } from '../utils/leaseHelpers';
 
 export default function useBillingAndDashboard({
@@ -252,6 +253,7 @@ export default function useBillingAndDashboard({
     let expiring90Count = 0;
     let autoRenewedCount = 0;
     let missingScheduleCount = 0;
+    let noRecordCount = 0;
 
     buildingScopedUnits.forEach((item) => {
       if (item.status === 'leased' && item.activeLease) {
@@ -267,6 +269,13 @@ export default function useBillingAndDashboard({
         currentTotalRent += displayedRent;
         currentTotalMaint += displayedMaint;
 
+        // 과거 달 + 청구 행 없음: '기록 없음'으로 보고 미납·경과·청구 지연 집계에서 제외
+        const isNoRecord = isPastMonthWithoutRecord(
+          lease,
+          item.currentPayment,
+          currentYearMonth,
+          todayStr
+        );
         const scheduleInfo = getPaymentScheduleInfo(
           lease,
           item.currentPayment,
@@ -278,7 +287,7 @@ export default function useBillingAndDashboard({
           item.preBillingInfo ||
           getPreBillingInfo(lease, item.currentPayment, selectedYear, selectedMonth, todayStr);
 
-        if (preBilling?.isDueOrToday) {
+        if (!isNoRecord && preBilling?.isDueOrToday) {
           preBillingDueCount += 1;
         }
 
@@ -289,7 +298,9 @@ export default function useBillingAndDashboard({
         const isPaid = Boolean(item.currentPayment?.is_paid);
         if (!item.currentPayment) missingScheduleCount += 1;
 
-        if (isPaid) {
+        if (isNoRecord) {
+          noRecordCount += 1;
+        } else if (isPaid) {
           paidCount += 1;
           paidAmountSum +=
             item.currentPayment?.paid_amount != null
@@ -341,6 +352,7 @@ export default function useBillingAndDashboard({
       expiring90Count,
       autoRenewedCount,
       missingScheduleCount,
+      noRecordCount,
     };
   }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr]);
 
