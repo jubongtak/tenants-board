@@ -14,6 +14,8 @@ import {
   getTermMonthsBetween,
   formatLeaseTermLabel,
   LEASE_TERM_OPTIONS,
+  getEndDateLabel,
+  isPresetTermMonths,
   calcBillingAmounts,
   formatKoreanAmountPreview,
   formatPhoneInput,
@@ -858,7 +860,9 @@ export default function AddUnitModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 mb-1">만기일</label>
+                  <label className="block text-slate-600 mb-1">
+                    {getEndDateLabel(newUnitForm.contract_term)}
+                  </label>
                   <input
                     type="date"
                     value={newUnitForm.end_date}
@@ -888,7 +892,11 @@ export default function AddUnitModal({
 
               <div className="text-[11px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
                 {newTermLabel
-                  ? `${newTermLabel} 계약 · 만기 전 별도 언급이 없으면 ${newTermLabel} 단위로 묵시적 갱신 처리됩니다.`
+                  ? `${
+                      isPresetTermMonths(newTermMonths)
+                        ? `${newTermLabel} 계약`
+                        : `계약 기간 ${newTermLabel} (직접 입력)`
+                    } · 만기 전 별도 언급이 없으면 ${newTermLabel} 단위로 묵시적 갱신 처리됩니다.`
                   : '만기일은 계약 시작일 이후로 입력해 주세요. (미입력 시 1년 계약으로 저장)'}
               </div>
             </>

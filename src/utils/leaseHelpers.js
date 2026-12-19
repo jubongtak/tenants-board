@@ -65,12 +65,35 @@ export function getTermMonthsBetween(startStr, endStr) {
   return months >= 1 ? months : null;
 }
 
-export function getLeaseTermMonths(lease) {
+// 계약 기간 판정
+// 1) start_date ~ end_date (기간을 지정·저장한 계약)
+// 2) start_date 가 없으면 contract_date ~ end_date 가 정확히 1년 또는 2년(전날 만기 포함)일 때만 그 기간으로 인정
+//    (이전 화면에서 만기일만 2년으로 바꾼 계약 대응. 그 밖의 값은 만기일을 현재 기간 끝으로 관리한 것일 수 있어 제외)
+// 3) 그 밖에는 기본 1년
+export function getLeaseTermInfo(lease) {
   if (lease?.start_date && lease?.end_date) {
     const months = getTermMonthsBetween(lease.start_date, lease.end_date);
-    if (months) return months;
+    if (months) return { months, source: 'anchor' };
   }
-  return DEFAULT_LEASE_TERM_MONTHS;
+  if (lease?.contract_date && lease?.end_date) {
+    const months = getTermMonthsBetween(lease.contract_date, lease.end_date);
+    if (months === 12 || months === 24) return { months, source: 'inferred' };
+  }
+  return { months: DEFAULT_LEASE_TERM_MONTHS, source: 'default' };
+}
+
+export function getLeaseTermMonths(lease) {
+  return getLeaseTermInfo(lease).months;
+}
+
+export function isPresetTermMonths(months) {
+  return LEASE_TERM_OPTIONS.some((opt) => opt.months === Number(months));
+}
+
+// 만기일 입력칸 라벨: 1년/2년 선택 시 'N년 만기일', 직접 입력 시 '계약 만기일'
+export function getEndDateLabel(termKey) {
+  const preset = LEASE_TERM_OPTIONS.find((opt) => opt.key === termKey && opt.months);
+  return preset ? `${preset.label} 만기일` : '계약 만기일';
 }
 
 export function formatLeaseTermLabel(months) {
@@ -322,7 +345,7 @@ export function getLeaseRenewalInfo(lease, todayStr) {
   if (!lease) return null;
 
   // 갱신 단위 = 해당 계약 기간 (start_date 없는 기존 계약은 1년)
-  const termMonths = getLeaseTermMonths(lease);
+  const { months: termMonths, source: termSource } = getLeaseTermInfo(lease);
   const baseEndStr =
     lease.end_date ||
     (lease.contract_date ? addMonthsToDateStr(lease.contract_date, termMonths) : null);
@@ -366,6 +389,8 @@ export function getLeaseRenewalInfo(lease, todayStr) {
     renewalCount,
     termMonths,
     termLabel: formatLeaseTermLabel(termMonths),
+    termSource,
+    isPresetTerm: isPresetTermMonths(termMonths),
     isAutoRenewed: renewalCount > 0,
     diffDays,
     tier,

@@ -12,6 +12,7 @@ import {
   formatBusinessRegNoInput,
   getLeaseRenewalInfo,
   getLeaseTermPresetKey,
+  getLeaseTermInfo,
   INITIAL_BROKER_FORM,
 } from '../utils/leaseHelpers';
 
@@ -34,8 +35,11 @@ const INITIAL_EDIT_FORM = {
   end_date: '',
   // 계약 기간(갱신 단위): '12' | '24' | 'custom'
   contract_term: '12',
-  // start_date 가 이미 있는 계약인지 (없으면 기존 1년 기본 계약)
+  // start_date 가 이미 있는 계약인지
   has_term_anchor: false,
+  // 저장된 계약 기준 기간(개월)과 판정 근거('anchor' | 'inferred' | 'default')
+  base_term_months: 12,
+  base_term_source: 'default',
   // 이번 수정에서 기간·만기일을 바꿨는지. true 일 때만 start_date 를 저장
   term_dirty: false,
   special_terms: '',
@@ -140,6 +144,8 @@ export default function useUnitDetailModal({
         end_date: item.activeLease?.end_date || '',
         contract_term: getLeaseTermPresetKey(item.activeLease),
         has_term_anchor: Boolean(item.activeLease?.start_date),
+        base_term_months: getLeaseTermInfo(item.activeLease).months,
+        base_term_source: getLeaseTermInfo(item.activeLease).source,
         term_dirty: false,
         special_terms: item.activeLease?.special_terms || '',
         unit_memo: item.memo || '',

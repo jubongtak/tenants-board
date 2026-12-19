@@ -25,7 +25,8 @@ import {
   getTermMonthsBetween,
   formatLeaseTermLabel,
   LEASE_TERM_OPTIONS,
-  DEFAULT_LEASE_TERM_MONTHS,
+  isPresetTermMonths,
+  getEndDateLabel,
 } from '../../utils/leaseHelpers';
 
 const PHOTO_STAGE_TABS = [
@@ -237,14 +238,30 @@ export default function UnitDetailModal({
   const isPreBilling = editForm.invoice_timing === 'pre_billing';
 
   // 수정 폼 기준 계약 기간(갱신 단위) 미리보기
-  // - 기간 시작일이 없는 기존 계약을 손대지 않았다면 기본 1년
+  // - 기간을 바꾸지 않았다면 저장된 계약 기준 기간(1년/2년 인정 또는 기본 1년)
   const editTermMonths =
     editForm.term_dirty || editForm.has_term_anchor
       ? editForm.contract_date && editForm.end_date
         ? getTermMonthsBetween(editForm.contract_date, editForm.end_date)
         : null
-      : DEFAULT_LEASE_TERM_MONTHS;
+      : editForm.base_term_months;
   const editTermLabel = editTermMonths ? formatLeaseTermLabel(editTermMonths) : '';
+  const isEditTermDefault =
+    !editForm.term_dirty && !editForm.has_term_anchor && editForm.base_term_source === 'default';
+
+  // 상단 안내 박스: 1년/2년은 'N년 단위 계약', 직접 입력 기간은 '계약 기간 …(직접 입력)'
+  const renewalHeadline = detailRenewalInfo
+    ? detailRenewalInfo.isPresetTerm
+      ? `${detailRenewalInfo.termLabel} 단위 계약`
+      : `계약 기간 ${detailRenewalInfo.termLabel} (직접 입력)`
+    : '';
+  const renewalStatus = detailRenewalInfo
+    ? detailRenewalInfo.isAutoRenewed
+      ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중 (${detailRenewalInfo.termLabel} 단위)`
+      : detailRenewalInfo.isPresetTerm
+      ? `기본 ${detailRenewalInfo.termLabel} 계약 기간 중`
+      : '최초 계약 기간 중'
+    : '';
 
   function selectEditTerm(opt) {
     if (!canEditData) return;
@@ -535,10 +552,7 @@ export default function UnitDetailModal({
         {detailRenewalInfo && (
           <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-xs text-teal-900 space-y-1">
             <div className="font-bold">
-              {detailRenewalInfo.termLabel} 단위 계약 ·{' '}
-              {detailRenewalInfo.isAutoRenewed
-                ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중`
-                : `기본 ${detailRenewalInfo.termLabel} 계약 기간 중`}
+              {renewalHeadline} · {renewalStatus}
             </div>
             <div className="text-[11px] text-teal-800">
               최초 만기일 {detailRenewalInfo.baseEndStr} → 현재 유효 만기일{' '}
@@ -757,7 +771,9 @@ export default function UnitDetailModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">만기일</label>
+                <label className="block text-slate-500 mb-1">
+                  {getEndDateLabel(editForm.contract_term)}
+                </label>
                 <input
                   type="date"
                   value={editForm.end_date}
@@ -777,8 +793,12 @@ export default function UnitDetailModal({
             </div>
             <div className="text-[11px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
               {editTermLabel
-                ? `${editTermLabel} 계약 · 만기 후 ${editTermLabel} 단위로 묵시적 갱신 계산${
-                    !editForm.term_dirty && !editForm.has_term_anchor ? ' (기존 계약 기본값)' : ''
+                ? `${
+                    isPresetTermMonths(editTermMonths)
+                      ? `${editTermLabel} 계약`
+                      : `계약 기간 ${editTermLabel} (직접 입력)`
+                  } · 만기 후 ${editTermLabel} 단위로 묵시적 갱신 계산${
+                    isEditTermDefault ? ' (기존 계약 기본값)' : ''
                   }`
                 : '만기일은 계약 시작일 이후로 입력해 주세요.'}
             </div>
