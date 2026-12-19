@@ -1,5 +1,5 @@
 -- =====================================================================
--- [초안 · STEP 1 적용됨(2026-12-19), STEP 2·3 미적용] 계약·현장 사진 버킷(unit-inspections) Private 전환 + 사용자별 경로 RLS
+-- [STEP 1·2·3 적용됨(2026-12-19), STEP 4(선택) 미적용] 계약·현장 사진 버킷(unit-inspections) Private 전환 + 사용자별 경로 RLS
 -- 작성일: 2026-12-18
 --
 -- 전제
@@ -148,3 +148,8 @@ where photo_url ~ '^https?://.*/object/public/unit-inspections/';
 -- drop policy if exists "unit_inspections_delete_owner_or_staff" on storage.objects;
 -- drop function if exists public.can_access_inspection_object(text, boolean);
 -- (STEP 2에서 삭제한 기존 정책은 STEP 0 조회 결과를 보관해 두었다가 그대로 재생성)
+-- STEP 2에서 삭제한 기존 정책 (2026-12-19 삭제 전 조회 결과 그대로):
+-- create policy "authenticated_storage_inspections" on storage.objects
+--   for all to authenticated
+--   using (bucket_id = 'unit-inspections')
+--   with check (bucket_id = 'unit-inspections');
