@@ -1,5 +1,5 @@
 -- =====================================================================
--- [초안 · 미적용] 계약·현장 사진 버킷(unit-inspections) Private 전환 + 사용자별 경로 RLS
+-- [초안 · STEP 1 적용됨(2026-12-19), STEP 2·3 미적용] 계약·현장 사진 버킷(unit-inspections) Private 전환 + 사용자별 경로 RLS
 -- 작성일: 2026-12-18
 --
 -- 전제
@@ -68,6 +68,8 @@ as $$
 $$;
 
 revoke all on function public.can_access_inspection_object(text, boolean) from public;
+-- Supabase는 anon에 실행 권한을 직접 부여하므로 public 회수만으로는 남음 → anon도 명시적으로 회수
+revoke execute on function public.can_access_inspection_object(text, boolean) from anon;
 grant execute on function public.can_access_inspection_object(text, boolean) to authenticated;
 
 -- 조회(서명 URL 발급 포함)
