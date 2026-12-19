@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { APP_NAME } from '../lib/supabase';
 import { db } from '../lib/dataClient';
+import useNotificationAcks from './useNotificationAcks';
 import {
   formatYearMonth,
   getUnitBillingSummary,
@@ -350,6 +351,21 @@ export default function useBillingAndDashboard({
     );
   }, [todayStr, notificationSettings.propertyTax, notificationSettings.filingTax]);
 
+  // 만기 90일 이내 계약별 알림 키 (요약 카드 건수와 같은 조건, 키에 현재 유효 만기일 포함)
+  const expiringNotificationKeys = useMemo(() => {
+    const keys = [];
+    buildingScopedUnits.forEach((item) => {
+      if (item.status !== 'leased' || !item.activeLease) return;
+      const renewalInfo = getLeaseRenewalInfo(item.activeLease, todayStr);
+      if (renewalInfo && renewalInfo.diffDays <= 90) {
+        keys.push(`expiry:${item.activeLease.id}:${renewalInfo.effectiveEndStr}`);
+      }
+    });
+    return keys;
+  }, [buildingScopedUnits, todayStr]);
+
+  const { ackedKeys, acknowledgeKeys } = useNotificationAcks(currentUserId);
+
   const notificationItems = useMemo(() => {
     const items = [];
 
@@ -396,10 +412,27 @@ export default function useBillingAndDashboard({
         title: `${ev.title} (${ev.dueDateStr.slice(5)})`,
         subtitle: `${ev.agency} · ${ev.periodLabel}`,
         count: 1,
+        ackKeys: [`tax:${ev.code}:${ev.dueDateStr}`],
       });
     });
 
-    return items;
+    // 확인(읽음) 처리용 키: 만기는 계약별, 나머지는 '월 + 건수' 단위 (내용이 바뀌면 다시 표시)
+    const acked = new Set(ackedKeys);
+    return items.map((item) => {
+      const ackKeys =
+        item.ackKeys ||
+        (item.key === 'expiring_90'
+          ? expiringNotificationKeys
+          : [`${item.key}:${currentYearMonth}:${Number(item.count || 0)}`]);
+      const count = Number(item.count || 0);
+      const unreadCount =
+        item.key === 'expiring_90'
+          ? ackKeys.filter((k) => !acked.has(k)).length
+          : ackKeys.every((k) => acked.has(k))
+          ? 0
+          : count;
+      return { ...item, ackKeys, unreadCount: count > 0 ? unreadCount : 0 };
+    });
   }, [
     notificationSettings.monthlyBilling,
     notificationSettings.leaseExpiry,
@@ -409,12 +442,30 @@ export default function useBillingAndDashboard({
     summary.expiring90Count,
     currentMonthLabel,
     activeTaxAlerts,
+    ackedKeys,
+    expiringNotificationKeys,
+    currentYearMonth,
   ]);
 
+  // 종 아이콘 배지: 확인하지 않은 알림 건수만 합산
   const unreadNotificationCount = useMemo(
-    () => notificationItems.reduce((acc, item) => acc + Number(item.count || 0), 0),
+    () => notificationItems.reduce((acc, item) => acc + Number(item.unreadCount || 0), 0),
     [notificationItems]
   );
+
+  const acknowledgeNotification = useCallback(
+    (itemKey) => {
+      const target = notificationItems.find((item) => item.key === itemKey);
+      if (target) acknowledgeKeys(target.ackKeys);
+    },
+    [notificationItems, acknowledgeKeys]
+  );
+
+  const acknowledgeAllNotifications = useCallback(() => {
+    acknowledgeKeys(
+      notificationItems.filter((item) => Number(item.count || 0) > 0).flatMap((item) => item.ackKeys)
+    );
+  }, [notificationItems, acknowledgeKeys]);
 
   const preBillingDueItems = useMemo(() => {
     if (!notificationSettings.monthlyBilling) return [];
@@ -803,6 +854,8 @@ export default function useBillingAndDashboard({
     summary,
     notificationItems,
     unreadNotificationCount,
+    acknowledgeNotification,
+    acknowledgeAllNotifications,
     preBillingDueItems,
     bulkProcessing,
     handleBulkGenerateSchedule,

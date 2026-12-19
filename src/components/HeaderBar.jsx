@@ -79,6 +79,8 @@ export default function HeaderBar({
   notificationItems = [],
   unreadNotificationCount,
   onSelectNotificationFilter,
+  onAcknowledgeNotification,
+  onAcknowledgeAllNotifications,
   onCloseBuildingMenu,
   onGoHome,
   onShiftMonth,
@@ -93,10 +95,12 @@ export default function HeaderBar({
   const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
   const [drawerView, setDrawerView] = useState('main'); // 'main' | 'settings' | 'notifications'
 
+  // 배지·'새 알림' 건수: 확인(읽음) 처리하지 않은 알림만
   const totalPendingCount =
     typeof unreadNotificationCount === 'number'
       ? unreadNotificationCount
       : notificationItems.reduce((sum, item) => sum + Number(item.count || 0), 0);
+  const visibleNotificationItems = notificationItems.filter((item) => Number(item.count || 0) > 0);
 
   const closeDrawer = () => {
     setIsNavDrawerOpen(false);
@@ -339,12 +343,23 @@ export default function HeaderBar({
                       {currentMonthLabel} 기준 미처리 항목
                     </div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 tabular-nums">
-                    총 {totalPendingCount}건
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 tabular-nums">
+                      새 알림 {totalPendingCount}건
+                    </span>
+                    {totalPendingCount > 0 && onAcknowledgeAllNotifications && (
+                      <button
+                        type="button"
+                        onClick={onAcknowledgeAllNotifications}
+                        className="px-2 py-1 rounded-lg text-[11px] font-bold text-blue-600 hover:bg-blue-50 transition cursor-pointer whitespace-nowrap"
+                      >
+                        모두 확인
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                {totalPendingCount === 0 ? (
+                {visibleNotificationItems.length === 0 ? (
                   <div className="py-5 text-center space-y-1.5">
                     <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
                     <div className="text-xs font-bold text-slate-700">
@@ -356,11 +371,16 @@ export default function HeaderBar({
                   </div>
                 ) : (
                   <div className="space-y-1.5 max-h-72 overflow-y-auto">
-                    {notificationItems
-                      .filter((item) => Number(item.count || 0) > 0)
-                      .map((item) => (
+                    {visibleNotificationItems.map((item) => {
+                      const isUnread = Number(item.unreadCount ?? item.count ?? 0) > 0;
+                      return (
+                      <div
+                        key={item.key}
+                        className={`flex items-center gap-1 rounded-xl border border-transparent hover:border-slate-200/80 hover:bg-slate-50 transition ${
+                          isUnread ? '' : 'opacity-60'
+                        }`}
+                      >
                         <button
-                          key={item.key}
                           type="button"
                           onClick={() => {
                             setIsBellOpen(false);
@@ -370,7 +390,7 @@ export default function HeaderBar({
                               onSelectNotificationFilter?.(item.filterKey);
                             }
                           }}
-                          className="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 border border-transparent hover:border-slate-200/80 transition flex items-start justify-between gap-2.5 cursor-pointer"
+                          className="flex-1 min-w-0 text-left p-2.5 rounded-xl flex items-start justify-between gap-2.5 cursor-pointer"
                         >
                           <div className="flex items-start gap-2 min-w-0">
                             <div className="mt-0.5">{renderNotificationIcon(item.key)}</div>
@@ -385,11 +405,32 @@ export default function HeaderBar({
                               )}
                             </div>
                           </div>
-                          <span className="px-2 py-0.5 rounded-lg text-[11px] font-extrabold bg-rose-50 text-rose-700 shrink-0 tabular-nums">
+                          <span
+                            className={`px-2 py-0.5 rounded-lg text-[11px] font-extrabold shrink-0 tabular-nums ${
+                              isUnread ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500'
+                            }`}
+                          >
                             {item.count}건
                           </span>
                         </button>
-                      ))}
+                        {onAcknowledgeNotification &&
+                          (isUnread ? (
+                            <button
+                              type="button"
+                              onClick={() => onAcknowledgeNotification(item.key)}
+                              aria-label={`${item.title} 알림 확인`}
+                              className="mr-1.5 px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition cursor-pointer whitespace-nowrap"
+                            >
+                              확인
+                            </button>
+                          ) : (
+                            <span className="mr-2 text-[11px] font-semibold text-slate-400 whitespace-nowrap">
+                              확인됨
+                            </span>
+                          ))}
+                      </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

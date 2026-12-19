@@ -238,6 +238,8 @@ export default function App() {
     summary,
     notificationItems,
     unreadNotificationCount,
+    acknowledgeNotification,
+    acknowledgeAllNotifications,
     preBillingDueItems,
     bulkProcessing,
     handleBulkGenerateSchedule,
@@ -1452,6 +1454,8 @@ export default function App() {
         onToggleNotificationSetting={handleToggleNotificationSetting}
         notificationItems={notificationItems}
         unreadNotificationCount={unreadNotificationCount}
+        onAcknowledgeNotification={acknowledgeNotification}
+        onAcknowledgeAllNotifications={acknowledgeAllNotifications}
         onSelectNotificationFilter={(nextFilter) => setFilter(nextFilter)}
         onCloseBuildingMenu={() => setIsBuildingMenuOpen(false)}
         onGoHome={handleGoHome}
