@@ -73,6 +73,9 @@ export default function MembersModal({
               required
               className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
             />
+            <p className="mt-1 text-[11px] text-slate-500">
+              대리인이 임대체크 로그인에 사용하는 이메일을 입력하세요
+            </p>
           </div>
 
           <div>

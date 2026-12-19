@@ -35,6 +35,7 @@ import {
   isTaxInvoicePending,
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
+import { readOAuthReturnError, clearOAuthPending } from './utils/oauth';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUnitDetailModal from './hooks/useUnitDetailModal';
 import LandingAuthView from './components/LandingAuthView';
@@ -94,14 +95,16 @@ export default function App() {
   const [session, setSession] = useState(null);
   // 체험(데모) 모드: 실제 세션 없이 인메모리 샘플 데이터로만 동작 (Supabase 호출 없음)
   const [isDemoMode, setIsDemoMode] = useState(false);
-  const [openAuthOnLanding, setOpenAuthOnLanding] = useState(false);
+  // 소셜 로그인 실패·취소로 돌아온 경우: 로그인 창을 연 상태로 안내 문구 표시
+  const [oauthReturnError] = useState(readOAuthReturnError);
+  const [openAuthOnLanding, setOpenAuthOnLanding] = useState(Boolean(oauthReturnError));
   // 데이터 훅에는 데모 중에만 가상 세션을 전달. 인증·프로필·계정 기능은 실제 session만 사용
   const dataSession = isDemoMode ? DEMO_SESSION : session;
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');
-  const [authError, setAuthError] = useState('');
+  const [authError, setAuthError] = useState(oauthReturnError);
   const [authNotice, setAuthNotice] = useState('');
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
@@ -348,6 +351,17 @@ export default function App() {
       document.removeEventListener('visibilitychange', handleReturnToTab);
     };
   }, [isPasswordResetLanding, clearPasswordResetState]);
+
+  useEffect(() => {
+    if (!oauthReturnError) return;
+    clearOAuthPending();
+    window.history.replaceState(null, '', window.location.pathname);
+  }, [oauthReturnError]);
+
+  useEffect(() => {
+    // 소셜 로그인 성공(세션 생성) 시 진행 표시 정리
+    if (session?.user?.id) clearOAuthPending();
+  }, [session?.user?.id]);
 
   useEffect(() => {
     document.title = activeBuilding
