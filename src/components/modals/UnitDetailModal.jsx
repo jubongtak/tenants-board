@@ -28,6 +28,11 @@ import {
   isPresetTermMonths,
   getEndDateLabel,
 } from '../../utils/leaseHelpers';
+import {
+  validatePhotoSelection,
+  PHOTO_LIMIT_GUIDE,
+  PHOTO_MAX_PER_UNIT,
+} from '../../utils/photoUpload';
 
 const PHOTO_STAGE_TABS = [
   { value: 'all', label: '전체' },
@@ -1218,10 +1223,26 @@ export default function UnitDetailModal({
                   type="file"
                   accept="image/*"
                   multiple
-                  onChange={(e) => setPhotoFiles(Array.from(e.target.files || []))}
+                  onChange={(e) => {
+                    const picked = Array.from(e.target.files || []);
+                    const { error: limitError } = validatePhotoSelection(
+                      picked,
+                      (inspections || []).length
+                    );
+                    if (limitError) {
+                      alert(limitError);
+                      e.target.value = '';
+                      setPhotoFiles([]);
+                      return;
+                    }
+                    setPhotoFiles(picked);
+                  }}
                   required
                   className="w-full text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold"
                 />
+                <div className="text-[11px] text-slate-500">
+                  {PHOTO_LIMIT_GUIDE} · 현재 {(inspections || []).length}/{PHOTO_MAX_PER_UNIT}장
+                </div>
                 {photoFiles.length > 0 && (
                   <div className="text-[11px] text-blue-600 font-medium break-all">
                     선택된 파일 {photoFiles.length}장 (
@@ -1333,12 +1354,20 @@ export default function UnitDetailModal({
                             <input
                               type="file"
                               accept="image/*"
-                              onChange={(e) =>
-                                setEditInspForm({
-                                  ...editInspForm,
-                                  newFile: e.target.files?.[0] || null,
-                                })
-                              }
+                              onChange={(e) => {
+                                const picked = e.target.files?.[0] || null;
+                                // 교체는 장수가 늘지 않으므로 형식·용량만 확인
+                                const { error: limitError } = picked
+                                  ? validatePhotoSelection([picked], 0)
+                                  : { error: '' };
+                                if (limitError) {
+                                  alert(limitError);
+                                  e.target.value = '';
+                                  setEditInspForm({ ...editInspForm, newFile: null });
+                                  return;
+                                }
+                                setEditInspForm({ ...editInspForm, newFile: picked });
+                              }}
                               className="w-full text-[11px] text-slate-600"
                             />
                           </div>

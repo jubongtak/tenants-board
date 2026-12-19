@@ -6,6 +6,11 @@ import {
   removeInspectionFiles,
 } from '../utils/inspectionPhotos';
 import {
+  validatePhotoSelection,
+  prepareInspectionPhoto,
+  getPhotoExtension,
+} from '../utils/photoUpload';
+import {
   calcBillingAmounts,
   getEffectiveRent,
   formatPhoneInput,
@@ -331,6 +336,12 @@ export default function useUnitDetailModal({
     async (e) => {
       e.preventDefault();
       if (!detailUnit || photoFiles.length === 0 || !session?.user?.id || !canEditData) return false;
+      // 업로드 상한(한 번에 10장 · 호실당 30장 · 원본 15MB) 재확인
+      const { error: limitError } = validatePhotoSelection(photoFiles, inspections.length);
+      if (limitError) {
+        alert(limitError);
+        return false;
+      }
       setUploadingPhoto(true);
 
       try {
@@ -341,8 +352,16 @@ export default function useUnitDetailModal({
         let hadUploadError = false;
 
         for (let i = 0; i < photoFiles.length; i += 1) {
-          const file = photoFiles[i];
-          const ext = file.name.split('.').pop() || 'jpg';
+          let file;
+          try {
+            // 업로드 전 자동 압축 (긴 변 1600px, JPEG)
+            file = await prepareInspectionPhoto(photoFiles[i]);
+          } catch (prepareError) {
+            hadUploadError = true;
+            alert(prepareError.message);
+            continue;
+          }
+          const ext = getPhotoExtension(file);
           const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}_${i}.${ext}`;
           const { error: uploadError } = await db.storage
             .from(INSPECTION_BUCKET)
@@ -350,7 +369,7 @@ export default function useUnitDetailModal({
 
           if (uploadError) {
             hadUploadError = true;
-            alert(`사진(${file.name})을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.`);
+            alert(`사진(${photoFiles[i].name})을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.`);
             continue;
           }
 
@@ -391,6 +410,7 @@ export default function useUnitDetailModal({
     [
       detailUnit,
       photoFiles,
+      inspections.length,
       session?.user?.id,
       canEditData,
       photoTitle,
@@ -423,11 +443,19 @@ export default function useUnitDetailModal({
         const previousPhotoPath = editingInspection.photo_path || null;
         if (editInspForm.newFile) {
           const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
-          const ext = editInspForm.newFile.name.split('.').pop() || 'jpg';
+          let replacementFile;
+          try {
+            // 교체 사진도 같은 상한·자동 압축 적용
+            replacementFile = await prepareInspectionPhoto(editInspForm.newFile);
+          } catch (prepareError) {
+            alert(prepareError.message);
+            return false;
+          }
+          const ext = getPhotoExtension(replacementFile);
           const filePath = `${ownerUserId}/${detailUnit.id}/${editInspForm.stage}_${Date.now()}_edit.${ext}`;
           const { error: uploadError } = await db.storage
             .from(INSPECTION_BUCKET)
-            .upload(filePath, editInspForm.newFile);
+            .upload(filePath, replacementFile);
 
           if (uploadError) {
             alert('새 사진을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.');
