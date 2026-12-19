@@ -1,5 +1,5 @@
 -- =====================================================================
--- [초안 · 미적용] 임대체크 DB 보안 하드닝 (2026-12-19)
+-- [STEP B 적용됨(2026-12-19) · STEP A·C 미적용] 임대체크 DB 보안 하드닝
 -- 각 STEP은 독립적으로 승인·실행합니다. 실행은 STEP 단위로 하나의 트랜잭션.
 --
 -- 사전 조회 결과 (2026-12-19)
@@ -111,7 +111,7 @@ drop policy if exists "owner_leases" on public.leases;
 create policy "leases_select_owner_or_member" on public.leases for select to authenticated
 using ((auth.uid() = user_id) or exists (select 1 from public.units u
   where u.id = leases.unit_id and ((u.user_id = auth.uid()) or exists (select 1 from public.building_members bm
-    where bm.building_id = u.building_id and bm.member_user_id = auth.uid())))));
+    where bm.building_id = u.building_id and bm.member_user_id = auth.uid()))));
 create policy "leases_insert_owner_or_staff" on public.leases for insert to authenticated
 with check ((auth.uid() = user_id) or exists (select 1 from public.units u
   join public.building_members bm on bm.building_id = u.building_id
@@ -150,7 +150,7 @@ drop policy if exists "owner_payments" on public.rent_invoices_payments;
 create policy "payments_select_owner_or_member" on public.rent_invoices_payments for select to authenticated
 using ((auth.uid() = user_id) or exists (select 1 from public.leases l join public.units u on u.id = l.unit_id
   where l.id = rent_invoices_payments.lease_id and ((u.user_id = auth.uid()) or exists (select 1 from public.building_members bm
-    where bm.building_id = u.building_id and bm.member_user_id = auth.uid())))));
+    where bm.building_id = u.building_id and bm.member_user_id = auth.uid()))));
 create policy "payments_insert_owner_or_staff" on public.rent_invoices_payments for insert to authenticated
 with check ((auth.uid() = user_id) or exists (select 1 from public.leases l join public.units u on u.id = l.unit_id
   join public.building_members bm on bm.building_id = u.building_id
@@ -172,7 +172,7 @@ drop policy if exists "owner_inspections" on public.unit_inspections;
 create policy "inspections_select_owner_or_member" on public.unit_inspections for select to authenticated
 using ((auth.uid() = user_id) or exists (select 1 from public.units u
   where u.id = unit_inspections.unit_id and ((u.user_id = auth.uid()) or exists (select 1 from public.building_members bm
-    where bm.building_id = u.building_id and bm.member_user_id = auth.uid())))));
+    where bm.building_id = u.building_id and bm.member_user_id = auth.uid()))));
 create policy "inspections_insert_owner_or_staff" on public.unit_inspections for insert to authenticated
 with check ((auth.uid() = user_id) or exists (select 1 from public.units u
   join public.building_members bm on bm.building_id = u.building_id
