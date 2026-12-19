@@ -32,6 +32,7 @@ import {
   LEASE_TERM_OPTIONS,
   isTaxInvoicePending,
 } from './utils/leaseHelpers';
+import { generateUuid } from './utils/uuid';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUnitDetailModal from './hooks/useUnitDetailModal';
 import LandingAuthView from './components/LandingAuthView';
@@ -1035,20 +1036,23 @@ export default function App() {
     }
 
     if (isLeased) {
-      const { data: tenantRow, error: tenantErr } = await db
+      // 임차인 id를 앱에서 미리 만들어 저장 후 다시 조회(.select())하지 않습니다.
+      // tenants 조회 정책은 "연결된 계약이 있는 임차인"만 대리인(staff)에게 보여 주므로,
+      // 계약 저장 전 단계에서 INSERT ... RETURNING 을 쓰면 staff 계정의 등록이 실패합니다.
+      const tenantId = generateUuid();
+      const { error: tenantErr } = await db
         .from('tenants')
         .insert({
+          id: tenantId,
           user_id: ownerUserId,
           company_name: newUnitForm.company_name.trim() || '상호 미입력',
           tenant_name: newUnitForm.tenant_name.trim() || '담당자 미입력',
           business_reg_no: newUnitForm.business_reg_no.trim() || null,
           tax_email: newUnitForm.tax_email.trim() || null,
           contact_note: newUnitForm.contact_note.trim() || null,
-        })
-        .select()
-        .single();
+        });
 
-      if (tenantErr || !tenantRow) {
+      if (tenantErr) {
         setSavingNewUnit(false);
         alert('임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return;
@@ -1080,7 +1084,7 @@ export default function App() {
         .insert({
           user_id: ownerUserId,
           unit_id: unitRow.id,
-          tenant_id: tenantRow.id,
+          tenant_id: tenantId,
           status: 'active',
           contract_date: contractStart,
           // 현재 계약 기간 시작일: 만기일과 함께 갱신 단위(1년/2년/직접)를 계산하는 기준
