@@ -1,5 +1,5 @@
 -- =====================================================================
--- [STEP A·B 적용됨(2026-12-19) · STEP C 미적용] 임대체크 DB 보안 하드닝
+-- [STEP A·B·C 적용됨(2026-12-19)] 임대체크 DB 보안 하드닝
 -- 각 STEP은 독립적으로 승인·실행합니다. 실행은 STEP 단위로 하나의 트랜잭션.
 --
 -- 사전 조회 결과 (2026-12-19)
@@ -284,9 +284,14 @@ $function$;
 revoke all on all tables in schema public from anon;
 revoke all on all sequences in schema public from anon;
 revoke execute on all functions in schema public from anon;
+-- 함수는 기본으로 PUBLIC(모든 역할)에도 실행 권한이 있어 anon 회수만으로는 남음 → PUBLIC 회수, authenticated는 명시 부여 유지
+revoke execute on all functions in schema public from public;
+grant execute on function public.add_building_member_by_email(uuid, text, text) to authenticated;
+grant execute on function public.delete_my_account() to authenticated;
 alter default privileges for role postgres in schema public revoke all on tables from anon;
 alter default privileges for role postgres in schema public revoke all on sequences from anon;
 alter default privileges for role postgres in schema public revoke execute on functions from anon;
+alter default privileges for role postgres in schema public revoke execute on functions from public;
 
 commit;
 
@@ -296,9 +301,12 @@ commit;
 -- grant all on all tables in schema public to anon;
 -- grant all on all sequences in schema public to anon;
 -- grant execute on all functions in schema public to anon;
+-- grant execute on function public.add_building_member_by_email(uuid, text, text) to public;
+-- grant execute on function public.delete_my_account() to public;
 -- alter default privileges for role postgres in schema public grant all on tables to anon;
 -- alter default privileges for role postgres in schema public grant all on sequences to anon;
 -- alter default privileges for role postgres in schema public grant execute on functions to anon;
+-- alter default privileges for role postgres in schema public grant execute on functions to public;
 -- commit;
 
 
