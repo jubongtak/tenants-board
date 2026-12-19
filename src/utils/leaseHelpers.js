@@ -9,6 +9,31 @@ export function shiftYearMonth(year, month, deltaMonths) {
   return { year: nextYear, month: nextMonth };
 }
 
+// 'YYYY-MM' 또는 'YYYY-MM-DD' 형태 문자열 → 'YYYY-MM'. 해석할 수 없으면 null
+function toYearMonthKey(value) {
+  const m = String(value || '').trim().match(/^(\d{4})-(\d{1,2})/);
+  if (!m) return null;
+  const month = Number(m[2]);
+  if (month < 1 || month > 12) return null;
+  return `${m[1]}-${String(month).padStart(2, '0')}`;
+}
+
+// 선납 계약이 해당 청구월(yearMonth, 'YYYY-MM')까지 완납 처리 대상인지 판단
+// - leases.prepaid_until_month 가 있으면 그 달까지만 선납으로 봅니다.
+// - 값이 비어 있는 과거 계약은 입주월(없으면 계약월) 한 달만 선납으로 봅니다.
+// - 이미 생성된 청구 행(rent_invoices_payments)의 납부 여부는 이 함수로 바꾸지 않습니다.
+export function isLeasePrepaidForMonth(lease, yearMonth) {
+  if (!lease?.is_prepaid) return false;
+  const target = toYearMonthKey(yearMonth);
+  if (!target) return false;
+  const until =
+    toYearMonthKey(lease.prepaid_until_month) ||
+    toYearMonthKey(lease.move_in_date) ||
+    toYearMonthKey(lease.contract_date);
+  if (!until) return false;
+  return target <= until;
+}
+
 export function formatDateYmd(dateObj) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, '0');

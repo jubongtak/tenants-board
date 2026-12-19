@@ -14,6 +14,7 @@ import {
   formatPhoneDisplay,
   getPaymentScheduleInfo,
   getLeaseRenewalInfo,
+  isLeasePrepaidForMonth,
 } from '../utils/leaseHelpers';
 
 function getCardPreBillingState(lease, payment, year, month, todayStr) {
@@ -94,9 +95,11 @@ export default function UnitCard({
   } = getUnitBillingSummary(lease, payment, currentYearMonth);
   const scheduledRentSync = getScheduledRentSyncInfo(lease, payment, currentYearMonth);
 
-  const isPaid = payment ? Boolean(payment.is_paid) : Boolean(lease?.is_prepaid);
+  // 청구 행이 없을 때만 선납 기간(prepaid_until_month)으로 완납 여부를 추정
+  const prepaidThisMonth = isLeasePrepaidForMonth(lease, currentYearMonth);
+  const isPaid = payment ? Boolean(payment.is_paid) : prepaidThisMonth;
   const taxStatus =
-    payment?.tax_invoice_status || (lease?.is_prepaid ? 'prepaid_skip' : 'unissued');
+    payment?.tax_invoice_status || (prepaidThisMonth ? 'prepaid_skip' : 'unissued');
 
   const ddayBadgeClass =
     renewalInfo?.tier === 'd30'

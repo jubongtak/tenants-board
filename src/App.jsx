@@ -1083,6 +1083,8 @@ export default function App() {
           maintenance_fee: maintFee,
           vat_mode: vatMode,
           is_prepaid: newUnitForm.is_prepaid,
+          // 선입금은 등록 청구월까지만 완납 처리 (이후 달은 일반 청구)
+          prepaid_until_month: newUnitForm.is_prepaid ? currentYearMonth : null,
           invoice_timing: invoiceTiming,
           invoice_issue_day: invoiceIssueDay,
           next_rent_agreed: false,

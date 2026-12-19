@@ -100,6 +100,7 @@ export function createDemoTables(baseDate = new Date()) {
     user_id: DEMO_USER_ID,
     status: 'active',
     is_prepaid: false,
+    prepaid_until_month: null,
     next_rent_agreed: false,
     next_rent_amount: null,
     next_rent_effective_date: null,
