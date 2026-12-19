@@ -620,8 +620,13 @@ export default function useBillingAndDashboard({
 
   const handleBulkMarkPaid = useCallback(async () => {
     if (!canEditData || !session?.user?.id) return;
+    // 과거 달 + 청구 행 없음('기록 없음')은 미납이 아니므로 일괄 입금 대상에서 제외
     const unpaidItems = buildingScopedUnits.filter(
-      (u) => u.status === 'leased' && u.activeLease && (!u.currentPayment || !u.currentPayment.is_paid)
+      (u) =>
+        u.status === 'leased' &&
+        u.activeLease &&
+        (!u.currentPayment || !u.currentPayment.is_paid) &&
+        !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr)
     );
     if (unpaidItems.length === 0) {
       alert(`${currentMonthLabel} 미납 호실이 없습니다.`);
@@ -652,6 +657,7 @@ export default function useBillingAndDashboard({
     canEditData,
     session?.user?.id,
     buildingScopedUnits,
+    currentYearMonth,
     currentMonthLabel,
     todayStr,
     ensurePaymentRecord,
