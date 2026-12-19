@@ -1,13 +1,14 @@
-import React from 'react';
-import { Building2, CheckCircle2, X } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Building2, CheckCircle2, Search, X } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
+import {
+  loadDaumPostcode,
+  pickPostcodeResult,
+  appendBuildingSuffix,
+} from '../../utils/daumPostcode';
 
-const BUILDING_PRESETS = [
-  '지식산업센터',
-  '상가·근린생활시설',
-  '오피스·빌딩',
-  '오피스텔·원룸',
-];
+// 실제 건물명 뒤에 붙는 짧은 단어 (예: 하늘타워 + 빌딩)
+const BUILDING_PRESETS = ['지식산업센터', '상가', '빌딩', '오피스텔'];
 
 export default function BuildingModal({
   showBuildingModal,
@@ -20,15 +21,94 @@ export default function BuildingModal({
   onClose,
   onSubmit,
 }) {
+  const [postcodeOpen, setPostcodeOpen] = useState(false);
+  const [postcodeError, setPostcodeError] = useState('');
+  const [postcodeLoading, setPostcodeLoading] = useState(false);
+  const postcodeContainerRef = useRef(null);
+  const historyPushedRef = useRef(false);
+  const nameRef = useRef(newBuildingName);
+  useEffect(() => {
+    nameRef.current = newBuildingName;
+  }, [newBuildingName]);
+
+  // 레이어 닫기: 열 때 넣은 history 항목이 있으면 뒤로가기로 정리 (popstate 에서 상태 해제)
+  const closePostcode = useCallback(() => {
+    if (historyPushedRef.current) {
+      window.history.back();
+    } else {
+      setPostcodeOpen(false);
+    }
+  }, []);
+
+  // 모바일 뒤로가기: 모달·페이지 대신 주소 검색 레이어만 닫히도록 처리
+  useEffect(() => {
+    if (!postcodeOpen) return undefined;
+    const onPopState = () => {
+      historyPushedRef.current = false;
+      setPostcodeOpen(false);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [postcodeOpen]);
+
+  // 레이어(embed) 방식: 팝업 차단·인앱 웹뷰 문제를 피하기 위해 새 창 대신 모달 안에 표시
+  useEffect(() => {
+    if (!postcodeOpen) return undefined;
+    let cancelled = false;
+    loadDaumPostcode()
+      .then((Postcode) => {
+        if (cancelled || !postcodeContainerRef.current) return;
+        setPostcodeLoading(false);
+        new Postcode({
+          width: '100%',
+          height: '100%',
+          oncomplete: (data) => {
+            const { address, buildingName } = pickPostcodeResult(data);
+            if (address) setNewBuildingAddress(address);
+            if (buildingName) {
+              const current = (nameRef.current || '').trim();
+              if (!current) {
+                setNewBuildingName(buildingName);
+              } else if (
+                current !== buildingName &&
+                window.confirm(`건물 명칭을 '${buildingName}'(으)로 바꿀까요?\n(현재: ${current})`)
+              ) {
+                setNewBuildingName(buildingName);
+              }
+            }
+            closePostcode();
+          },
+        }).embed(postcodeContainerRef.current);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPostcodeLoading(false);
+        setPostcodeError('주소 검색을 불러오지 못했습니다. 주소를 직접 입력해 주세요.');
+        // 레이어를 열며 넣은 history 항목 정리 (뒤로가기가 헛돌지 않도록)
+        closePostcode();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [postcodeOpen, setNewBuildingAddress, setNewBuildingName, closePostcode]);
+
   if (!showBuildingModal) return null;
 
+  function openPostcode() {
+    setPostcodeError('');
+    setPostcodeLoading(true);
+    window.history.pushState({ imdaecheckPostcode: true }, '');
+    historyPushedRef.current = true;
+    setPostcodeOpen(true);
+  }
+
+  function handleClose() {
+    if (postcodeOpen) closePostcode();
+    onClose();
+  }
+
   function handleApplyPreset(preset) {
-    setNewBuildingName((prev) => {
-      const trimmed = prev.trim();
-      if (!trimmed) return preset;
-      if (trimmed.includes(preset)) return prev;
-      return `${trimmed} ${preset}`;
-    });
+    setNewBuildingName((prev) => appendBuildingSuffix(prev, preset));
   }
 
   return (
@@ -54,7 +134,7 @@ export default function BuildingModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             aria-label="닫기"
             className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
           >
@@ -91,13 +171,16 @@ export default function BuildingModal({
               required
               className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-            <div className="flex flex-wrap gap-1.5 mt-2">
+            <div
+              className="flex flex-nowrap gap-1.5 mt-2 overflow-x-auto pb-0.5"
+              style={{ scrollbarWidth: 'none' }}
+            >
               {BUILDING_PRESETS.map((preset) => (
                 <button
                   key={preset}
                   type="button"
                   onClick={() => handleApplyPreset(preset)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200/80 transition cursor-pointer"
+                  className="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200/80 transition cursor-pointer"
                 >
                   + {preset}
                 </button>
@@ -107,13 +190,28 @@ export default function BuildingModal({
 
           <div>
             <label className="block font-semibold text-slate-700 mb-1">주소 (선택)</label>
-            <input
-              type="text"
-              placeholder="예: 경기도 성남시 분당구..."
-              value={newBuildingAddress}
-              onChange={(e) => setNewBuildingAddress(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                placeholder="예: 경기도 성남시 분당구..."
+                value={newBuildingAddress}
+                onChange={(e) => setNewBuildingAddress(e.target.value)}
+                className="flex-1 min-w-0 px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button
+                type="button"
+                onClick={openPostcode}
+                className="shrink-0 min-h-[44px] inline-flex items-center gap-1 px-3 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>주소 검색</span>
+              </button>
+            </div>
+            {postcodeError && (
+              <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">
+                {postcodeError}
+              </p>
+            )}
           </div>
 
           {isFirstBuilding && (
@@ -141,6 +239,33 @@ export default function BuildingModal({
           </span>
         </button>
       </form>
+
+      {postcodeOpen && !postcodeError && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="주소 검색"
+          className="fixed inset-0 z-[60] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div className="bg-white w-full max-w-md h-[85vh] sm:h-[560px] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col shadow-xl">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
+              <span className="text-sm font-bold text-slate-900">주소 검색</span>
+              <button
+                type="button"
+                onClick={closePostcode}
+                aria-label="주소 검색 닫기"
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {postcodeLoading && (
+              <div className="px-4 py-6 text-xs text-slate-500 text-center">주소 검색 불러오는 중...</div>
+            )}
+            <div ref={postcodeContainerRef} className="flex-1 min-h-0" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
