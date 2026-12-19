@@ -24,7 +24,7 @@ export default function FilterBar({
     { key: 'tax_needed', label: `계산서 발행필요 (${summary.unissuedTaxCount})` },
     { key: 'expiring_90', label: `만기 90일내 (${summary.expiring90Count})` },
     { key: 'auto_renewed', label: `묵시적 갱신 (${summary.autoRenewedCount})` },
-    { key: 'special', label: '인상예정·선입금' },
+    { key: 'special', label: '인상예정·선청구' },
   ];
 
   return (

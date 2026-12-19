@@ -26,7 +26,7 @@ const FEATURES = [
     key: 'payment',
     icon: CheckCircle2,
     title: '월세 수납·납부일 체크',
-    desc: '월별 입금 현황과 미납·선입금·특약 여부를 빠르게 확인합니다.',
+    desc: '월별 입금 현황과 미납·인상예정·특약 여부를 빠르게 확인합니다.',
   },
   {
     key: 'tax',

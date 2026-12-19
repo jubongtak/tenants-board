@@ -14,7 +14,7 @@ import {
   formatPhoneDisplay,
   getPaymentScheduleInfo,
   getLeaseRenewalInfo,
-  isLeasePrepaidForMonth,
+  getTaxInvoiceDisplayStatus,
 } from '../utils/leaseHelpers';
 
 function getCardPreBillingState(lease, payment, year, month, todayStr) {
@@ -95,11 +95,9 @@ export default function UnitCard({
   } = getUnitBillingSummary(lease, payment, currentYearMonth);
   const scheduledRentSync = getScheduledRentSyncInfo(lease, payment, currentYearMonth);
 
-  // 청구 행이 없을 때만 선납 기간(prepaid_until_month)으로 완납 여부를 추정
-  const prepaidThisMonth = isLeasePrepaidForMonth(lease, currentYearMonth);
-  const isPaid = payment ? Boolean(payment.is_paid) : prepaidThisMonth;
-  const taxStatus =
-    payment?.tax_invoice_status || (prepaidThisMonth ? 'prepaid_skip' : 'unissued');
+  const isPaid = Boolean(payment?.is_paid);
+  // 과거 'prepaid_skip' 값은 미발행(미납 행) 또는 확인 필요(입금완료 행)로 표시
+  const taxStatus = getTaxInvoiceDisplayStatus(payment);
 
   const ddayBadgeClass =
     renewalInfo?.tier === 'd30'
@@ -175,7 +173,9 @@ export default function UnitCard({
               )}
               {renewalInfo?.isAutoRenewed && (
                 <span className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-teal-50 text-teal-700 border border-teal-200 shrink-0 whitespace-nowrap">
-                  묵시적 갱신 ({renewalInfo.renewalCount}차)
+                  묵시적 갱신 (
+                  {renewalInfo.termMonths !== 12 ? `${renewalInfo.termLabel} 단위 · ` : ''}
+                  {renewalInfo.renewalCount}차)
                 </span>
               )}
               {renewalInfo && renewalInfo.tier && (
@@ -183,11 +183,6 @@ export default function UnitCard({
                   className={`px-2 py-0.5 text-[11px] font-bold rounded-md shrink-0 whitespace-nowrap ${ddayBadgeClass}`}
                 >
                   만기 {renewalInfo.ddayLabel}
-                </span>
-              )}
-              {lease?.is_prepaid && (
-                <span className="px-2 py-0.5 text-[11px] font-semibold bg-purple-50 text-purple-700 rounded-md shrink-0 whitespace-nowrap">
-                  선입금
                 </span>
               )}
               {lease?.next_rent_agreed && (
@@ -288,8 +283,8 @@ export default function UnitCard({
                   ? preBilling?.isBilled
                     ? '청구 발행완료'
                     : '계산서 발행완료'
-                  : taxStatus === 'prepaid_skip'
-                  ? '선입금 처리'
+                  : taxStatus === 'needs_check'
+                  ? '계산서 확인 필요'
                   : preBilling
                   ? `${preBilling.issueDay}일 청구 예정`
                   : '계산서 미발행'}

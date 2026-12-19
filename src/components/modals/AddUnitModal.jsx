@@ -10,7 +10,10 @@ import {
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
-  addYearsToDateStr,
+  addMonthsToDateStr,
+  getTermMonthsBetween,
+  formatLeaseTermLabel,
+  LEASE_TERM_OPTIONS,
   calcBillingAmounts,
   formatKoreanAmountPreview,
   formatPhoneInput,
@@ -44,7 +47,6 @@ export default function AddUnitModal({
   buildings,
   newUnitForm,
   setNewUnitForm,
-  currentMonthLabel,
   savingNewUnit,
   isOnboardingFlow = false,
   onClose,
@@ -71,6 +73,12 @@ export default function AddUnitModal({
   const displayMaint = isDirectMaint ? 0 : Number(newUnitForm.maintenance_fee || 0);
   const displayRent = Number(newUnitForm.monthly_rent || 0);
   const displayDeposit = Number(newUnitForm.deposit || 0);
+  // 화면 표시용 계약 기간 (시작일~만기일 기준. 1년/2년 선택 시 해당 기간)
+  const newTermMonths =
+    newUnitForm.contract_date && newUnitForm.end_date
+      ? getTermMonthsBetween(newUnitForm.contract_date, newUnitForm.end_date)
+      : null;
+  const newTermLabel = newTermMonths ? formatLeaseTermLabel(newTermMonths) : '';
   const billingPreview = calcBillingAmounts({
     rent: displayRent,
     maintenanceFee: displayMaint,
@@ -795,6 +803,35 @@ export default function AddUnitModal({
                 </div>
               </div>
 
+              <div>
+                <label className="block text-slate-600 mb-1">계약 기간</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {LEASE_TERM_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.key}
+                      type="button"
+                      onClick={() =>
+                        setNewUnitForm((prev) => ({
+                          ...prev,
+                          contract_term: opt.key,
+                          end_date:
+                            opt.months && prev.contract_date
+                              ? addMonthsToDateStr(prev.contract_date, opt.months) || prev.end_date
+                              : prev.end_date,
+                        }))
+                      }
+                      className={`min-h-[40px] py-2 text-sm font-semibold rounded-xl border transition cursor-pointer ${
+                        newUnitForm.contract_term === opt.key
+                          ? 'bg-teal-600 text-white border-teal-600'
+                          : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label className="block text-slate-600 mb-1">계약 시작일</label>
@@ -803,24 +840,36 @@ export default function AddUnitModal({
                     value={newUnitForm.contract_date}
                     onChange={(e) => {
                       const nextStart = e.target.value;
-                      setNewUnitForm((prev) => ({
-                        ...prev,
-                        contract_date: nextStart,
-                        end_date:
-                          !prev.end_date && nextStart
-                            ? addYearsToDateStr(nextStart, 1) || ''
-                            : prev.end_date,
-                      }));
+                      setNewUnitForm((prev) => {
+                        const preset = LEASE_TERM_OPTIONS.find(
+                          (opt) => opt.key === prev.contract_term && opt.months
+                        );
+                        return {
+                          ...prev,
+                          contract_date: nextStart,
+                          end_date:
+                            preset && nextStart
+                              ? addMonthsToDateStr(nextStart, preset.months) || ''
+                              : prev.end_date,
+                        };
+                      });
                     }}
                     className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl"
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 mb-1">1년 만기일</label>
+                  <label className="block text-slate-600 mb-1">만기일</label>
                   <input
                     type="date"
                     value={newUnitForm.end_date}
-                    onChange={(e) => setNewUnitForm({ ...newUnitForm, end_date: e.target.value })}
+                    onChange={(e) =>
+                      // 만기일을 직접 바꾸면 '직접 입력' 기간으로 전환
+                      setNewUnitForm({
+                        ...newUnitForm,
+                        contract_term: 'custom',
+                        end_date: e.target.value,
+                      })
+                    }
                     className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl"
                   />
                 </div>
@@ -838,22 +887,10 @@ export default function AddUnitModal({
               </div>
 
               <div className="text-[11px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
-                1년 단위 계약 기준 · 만기 전 별도 언급이 없으면 1년 단위로 묵시적 갱신 처리됩니다.
+                {newTermLabel
+                  ? `${newTermLabel} 계약 · 만기 전 별도 언급이 없으면 ${newTermLabel} 단위로 묵시적 갱신 처리됩니다.`
+                  : '만기일은 계약 시작일 이후로 입력해 주세요. (미입력 시 1년 계약으로 저장)'}
               </div>
-
-              <label className="flex items-center gap-2 bg-purple-50/70 p-2.5 rounded-xl cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={newUnitForm.is_prepaid}
-                  onChange={(e) =>
-                    setNewUnitForm({ ...newUnitForm, is_prepaid: e.target.checked })
-                  }
-                  className="rounded text-purple-600"
-                />
-                <span className="text-purple-900 font-medium">
-                  선입금 계약 ({currentMonthLabel} 수납 완료로 처리)
-                </span>
-              </label>
             </>
           )}
 
@@ -989,6 +1026,7 @@ export default function AddUnitModal({
                   <span>계약 기간</span>
                   <span className="font-semibold text-slate-900 tabular-nums">
                     {newUnitForm.contract_date || '-'} ~ {newUnitForm.end_date || '-'}
+                    {newTermLabel ? ` (${newTermLabel})` : ''}
                   </span>
                 </div>
                 {newUnitForm.move_in_date && (
@@ -997,12 +1035,6 @@ export default function AddUnitModal({
                     <span className="font-semibold text-slate-900 tabular-nums">
                       {newUnitForm.move_in_date}
                     </span>
-                  </div>
-                )}
-                {newUnitForm.is_prepaid && (
-                  <div className="flex justify-between text-purple-800 font-semibold">
-                    <span>선입금 여부</span>
-                    <span>{currentMonthLabel} 수납 완료 처리</span>
                   </div>
                 )}
               </div>

@@ -9,31 +9,6 @@ export function shiftYearMonth(year, month, deltaMonths) {
   return { year: nextYear, month: nextMonth };
 }
 
-// 'YYYY-MM' 또는 'YYYY-MM-DD' 형태 문자열 → 'YYYY-MM'. 해석할 수 없으면 null
-function toYearMonthKey(value) {
-  const m = String(value || '').trim().match(/^(\d{4})-(\d{1,2})/);
-  if (!m) return null;
-  const month = Number(m[2]);
-  if (month < 1 || month > 12) return null;
-  return `${m[1]}-${String(month).padStart(2, '0')}`;
-}
-
-// 선납 계약이 해당 청구월(yearMonth, 'YYYY-MM')까지 완납 처리 대상인지 판단
-// - leases.prepaid_until_month 가 있으면 그 달까지만 선납으로 봅니다.
-// - 값이 비어 있는 과거 계약은 입주월(없으면 계약월) 한 달만 선납으로 봅니다.
-// - 이미 생성된 청구 행(rent_invoices_payments)의 납부 여부는 이 함수로 바꾸지 않습니다.
-export function isLeasePrepaidForMonth(lease, yearMonth) {
-  if (!lease?.is_prepaid) return false;
-  const target = toYearMonthKey(yearMonth);
-  if (!target) return false;
-  const until =
-    toYearMonthKey(lease.prepaid_until_month) ||
-    toYearMonthKey(lease.move_in_date) ||
-    toYearMonthKey(lease.contract_date);
-  if (!until) return false;
-  return target <= until;
-}
-
 export function formatDateYmd(dateObj) {
   const y = dateObj.getFullYear();
   const m = String(dateObj.getMonth() + 1).padStart(2, '0');
@@ -54,6 +29,78 @@ export function addYearsToDateStr(dateStr, yearsToAdd) {
     return formatDateYmd(new Date(targetYear, targetMonth + 1, 0));
   }
   return formatDateYmd(candidate);
+}
+
+// 날짜 문자열에 개월 수를 더함 (말일 보정). 12의 배수는 addYearsToDateStr와 동일한 결과
+export function addMonthsToDateStr(dateStr, monthsToAdd) {
+  const base = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(base.getTime())) return null;
+  const total = base.getFullYear() * 12 + base.getMonth() + Number(monthsToAdd || 0);
+  const targetYear = Math.floor(total / 12);
+  const targetMonth = total - targetYear * 12;
+  const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  return formatDateYmd(new Date(targetYear, targetMonth, Math.min(base.getDate(), lastDay)));
+}
+
+// ─── 계약 기간(갱신 단위) ───────────────────────────────────────────
+// - 스키마 변경 없이 leases.start_date(현재 계약 기간 시작일) ~ end_date(만기일)로 기간을 계산합니다.
+// - start_date 가 비어 있는 기존 계약은 기본 1년(12개월)으로 봅니다. (기존 만기일·갱신 차수 유지)
+export const DEFAULT_LEASE_TERM_MONTHS = 12;
+export const LEASE_TERM_OPTIONS = [
+  { key: '12', label: '1년', months: 12 },
+  { key: '24', label: '2년', months: 24 },
+  { key: 'custom', label: '직접 입력' },
+];
+
+// 시작일~만기일 사이 개월 수 (만기일이 'N개월 뒤 같은 날' 또는 '그 전날'이면 N개월). 1개월 미만이면 null
+export function getTermMonthsBetween(startStr, endStr) {
+  const start = new Date(`${startStr}T00:00:00`);
+  const end = new Date(`${endStr}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return null;
+  // 말일·전날 관례(예: 03-01 ~ 다음 해 02-28)까지 포함하도록 한 달 크게 잡고 줄여 나감
+  let months =
+    (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()) + 1;
+  const dayAfterEnd = formatDateYmd(new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1));
+  while (months > 0 && addMonthsToDateStr(startStr, months) > dayAfterEnd) months -= 1;
+  return months >= 1 ? months : null;
+}
+
+export function getLeaseTermMonths(lease) {
+  if (lease?.start_date && lease?.end_date) {
+    const months = getTermMonthsBetween(lease.start_date, lease.end_date);
+    if (months) return months;
+  }
+  return DEFAULT_LEASE_TERM_MONTHS;
+}
+
+export function formatLeaseTermLabel(months) {
+  const m = Number(months) || DEFAULT_LEASE_TERM_MONTHS;
+  if (m % 12 === 0) return `${m / 12}년`;
+  if (m > 12) return `${Math.floor(m / 12)}년 ${m % 12}개월`;
+  return `${m}개월`;
+}
+
+// 폼 초기값용: 계약의 기간을 '12' | '24' | 'custom' 으로 분류
+export function getLeaseTermPresetKey(lease) {
+  const months = getLeaseTermMonths(lease);
+  if (months === 12) return '12';
+  if (months === 24) return '24';
+  return 'custom';
+}
+
+// ─── 세금계산서 상태 표시 ──────────────────────────────────────────
+// 선입금 개념 제거 후 과거에 남은 'prepaid_skip' 값 처리:
+// - 미납 행 → '미발행'으로 표시·집계 (선입금 버그 잔재)
+// - 입금완료 행 → 실제 발행 여부를 알 수 없으므로 '확인 필요'로 표시하고 미발행 알림에 포함
+export function getTaxInvoiceDisplayStatus(payment) {
+  const status = payment?.tax_invoice_status || 'unissued';
+  if (status === 'prepaid_skip') return payment?.is_paid ? 'needs_check' : 'unissued';
+  return status;
+}
+
+export function isTaxInvoicePending(payment) {
+  const status = getTaxInvoiceDisplayStatus(payment);
+  return status === 'unissued' || status === 'needs_check';
 }
 
 export function calcBillingAmounts({ rent, maintenanceFee = 0, vatMode = 'separate' }) {
@@ -274,9 +321,11 @@ export function getPaymentScheduleInfo(lease, payment, selectedYear, selectedMon
 export function getLeaseRenewalInfo(lease, todayStr) {
   if (!lease) return null;
 
+  // 갱신 단위 = 해당 계약 기간 (start_date 없는 기존 계약은 1년)
+  const termMonths = getLeaseTermMonths(lease);
   const baseEndStr =
     lease.end_date ||
-    (lease.contract_date ? addYearsToDateStr(lease.contract_date, 1) : null);
+    (lease.contract_date ? addMonthsToDateStr(lease.contract_date, termMonths) : null);
 
   if (!baseEndStr) return null;
 
@@ -292,7 +341,7 @@ export function getLeaseRenewalInfo(lease, todayStr) {
       const currentEndObj = new Date(`${effectiveEndStr}T00:00:00`);
       if (currentEndObj >= todayDate) break;
       renewalCount += 1;
-      const nextEnd = addYearsToDateStr(baseEndStr, renewalCount);
+      const nextEnd = addMonthsToDateStr(baseEndStr, renewalCount * termMonths);
       if (!nextEnd || nextEnd === effectiveEndStr) break;
       effectiveEndStr = nextEnd;
     }
@@ -315,6 +364,8 @@ export function getLeaseRenewalInfo(lease, todayStr) {
     baseEndStr,
     effectiveEndStr,
     renewalCount,
+    termMonths,
+    termLabel: formatLeaseTermLabel(termMonths),
     isAutoRenewed: renewalCount > 0,
     diffDays,
     tier,
@@ -562,7 +613,7 @@ export const createInitialNewUnitForm = (todayStr) => ({
   maintenance_fee: '',
   direct_maintenance_fee: false,
   vat_mode: 'separate',
-  is_prepaid: false,
+  contract_term: '12', // '12' | '24' | 'custom' (만기일 직접 입력)
   invoice_timing: 'after_payment',
   invoice_issue_day: '10',
 });

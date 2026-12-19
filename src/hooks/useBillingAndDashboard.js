@@ -11,7 +11,7 @@ import {
   getLeaseRenewalInfo,
   getPreBillingInfo,
   getActiveTaxEventsForDate,
-  isLeasePrepaidForMonth,
+  isTaxInvoicePending,
 } from '../utils/leaseHelpers';
 
 export default function useBillingAndDashboard({
@@ -86,6 +86,7 @@ export default function useBillingAndDashboard({
             id,
             status,
             contract_date,
+            start_date,
             end_date,
             move_in_date,
             payment_day,
@@ -94,8 +95,6 @@ export default function useBillingAndDashboard({
             monthly_rent,
             maintenance_fee,
             vat_mode,
-            is_prepaid,
-            prepaid_until_month,
             invoice_timing,
             invoice_issue_day,
             next_rent_amount,
@@ -286,9 +285,7 @@ export default function useBillingAndDashboard({
         if (renewalInfo?.isAutoRenewed) autoRenewedCount += 1;
         if (renewalInfo && renewalInfo.diffDays <= 90) expiring90Count += 1;
 
-        const isPaid = item.currentPayment
-          ? Boolean(item.currentPayment.is_paid)
-          : isLeasePrepaidForMonth(lease, currentYearMonth);
+        const isPaid = Boolean(item.currentPayment?.is_paid);
         if (!item.currentPayment) missingScheduleCount += 1;
 
         if (isPaid) {
@@ -309,7 +306,7 @@ export default function useBillingAndDashboard({
 
         if (
           item.currentPayment?.is_paid &&
-          item.currentPayment?.tax_invoice_status === 'unissued'
+          isTaxInvoicePending(item.currentPayment)
         ) {
           unissuedTaxCount += 1;
         }
@@ -436,7 +433,6 @@ export default function useBillingAndDashboard({
         null,
         currentYearMonth
       );
-      const prepaidThisMonth = isLeasePrepaidForMonth(lease, currentYearMonth);
 
       const { data, error } = await db
         .from('rent_invoices_payments')
@@ -444,14 +440,14 @@ export default function useBillingAndDashboard({
           user_id: ownerUserId,
           lease_id: lease.id,
           year_month: currentYearMonth,
-          is_paid: prepaidThisMonth,
-          paid_date: prepaidThisMonth ? lease.move_in_date || todayStr : null,
-          paid_amount: prepaidThisMonth ? totalAmount : null,
+          is_paid: false,
+          paid_date: null,
+          paid_amount: null,
           supply_amount: supplyAmount,
           vat_amount: vatAmount,
           maintenance_fee: displayedMaint,
           total_amount: totalAmount,
-          tax_invoice_status: prepaidThisMonth ? 'prepaid_skip' : 'unissued',
+          tax_invoice_status: 'unissued',
         })
         .select()
         .single();
@@ -488,19 +484,18 @@ export default function useBillingAndDashboard({
         null,
         currentYearMonth
       );
-      const prepaidThisMonth = isLeasePrepaidForMonth(lease, currentYearMonth);
       return {
         user_id: ownerUserId,
         lease_id: lease.id,
         year_month: currentYearMonth,
-        is_paid: prepaidThisMonth,
-        paid_date: prepaidThisMonth ? lease.move_in_date || todayStr : null,
-        paid_amount: prepaidThisMonth ? totalAmount : null,
+        is_paid: false,
+        paid_date: null,
+        paid_amount: null,
         supply_amount: supplyAmount,
         vat_amount: vatAmount,
         maintenance_fee: displayedMaint,
         total_amount: totalAmount,
-        tax_invoice_status: prepaidThisMonth ? 'prepaid_skip' : 'unissued',
+        tax_invoice_status: 'unissued',
       };
     });
 

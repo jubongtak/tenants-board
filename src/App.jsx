@@ -13,7 +13,6 @@ import {
   formatYearMonth,
   shiftYearMonth,
   formatDateYmd,
-  addYearsToDateStr,
   calcBillingAmounts,
   getUnitBillingSummary,
   compareUnitNo,
@@ -28,6 +27,10 @@ import {
   detectPasswordResetFromUrl,
   getFriendlyAuthError,
   getPreBillingInfo,
+  addMonthsToDateStr,
+  DEFAULT_LEASE_TERM_MONTHS,
+  LEASE_TERM_OPTIONS,
+  isTaxInvoicePending,
 } from './utils/leaseHelpers';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUnitDetailModal from './hooks/useUnitDetailModal';
@@ -1057,8 +1060,14 @@ export default function App() {
         : Number(newUnitForm.maintenance_fee || 0);
       const vatMode = newUnitForm.vat_mode || 'separate';
       const contractStart = newUnitForm.contract_date || todayStr;
+      // 계약 기간: 1년/2년 선택 시 시작일 기준 자동, 직접 입력 시 입력한 만기일
+      const presetTerm = LEASE_TERM_OPTIONS.find(
+        (opt) => opt.key === newUnitForm.contract_term && opt.months
+      );
       const computedEndDate =
-        newUnitForm.end_date || addYearsToDateStr(contractStart, 1) || null;
+        (presetTerm ? addMonthsToDateStr(contractStart, presetTerm.months) : newUnitForm.end_date) ||
+        addMonthsToDateStr(contractStart, DEFAULT_LEASE_TERM_MONTHS) ||
+        null;
       const invoiceTiming =
         newUnitForm.invoice_timing === 'pre_billing' ? 'pre_billing' : 'after_payment';
       const invoiceIssueDay =
@@ -1074,6 +1083,8 @@ export default function App() {
           tenant_id: tenantRow.id,
           status: 'active',
           contract_date: contractStart,
+          // 현재 계약 기간 시작일: 만기일과 함께 갱신 단위(1년/2년/직접)를 계산하는 기준
+          start_date: contractStart,
           end_date: computedEndDate,
           move_in_date: newUnitForm.move_in_date || null,
           payment_day: newUnitForm.payment_day ? Number(newUnitForm.payment_day) : null,
@@ -1082,9 +1093,6 @@ export default function App() {
           monthly_rent: rentAmount,
           maintenance_fee: maintFee,
           vat_mode: vatMode,
-          is_prepaid: newUnitForm.is_prepaid,
-          // 선입금은 등록 청구월까지만 완납 처리 (이후 달은 일반 청구)
-          prepaid_until_month: newUnitForm.is_prepaid ? currentYearMonth : null,
           invoice_timing: invoiceTiming,
           invoice_issue_day: invoiceIssueDay,
           next_rent_agreed: false,
@@ -1103,14 +1111,14 @@ export default function App() {
         user_id: ownerUserId,
         lease_id: leaseRow.id,
         year_month: currentYearMonth,
-        is_paid: newUnitForm.is_prepaid,
-        paid_date: newUnitForm.is_prepaid ? newUnitForm.move_in_date || todayStr : null,
-        paid_amount: newUnitForm.is_prepaid ? billed.totalAmount : null,
+        is_paid: false,
+        paid_date: null,
+        paid_amount: null,
         supply_amount: billed.supplyAmount,
         vat_amount: billed.vatAmount,
         maintenance_fee: maintFee,
         total_amount: billed.totalAmount,
-        tax_invoice_status: newUnitForm.is_prepaid ? 'prepaid_skip' : 'unissued',
+        tax_invoice_status: 'unissued',
       });
     }
 
@@ -1156,7 +1164,7 @@ export default function App() {
         return (
           item.currentPayment &&
           item.currentPayment.is_paid &&
-          item.currentPayment.tax_invoice_status === 'unissued'
+          isTaxInvoicePending(item.currentPayment)
         );
       }
       if (filter === 'expiring_90') {
@@ -1169,7 +1177,6 @@ export default function App() {
       }
       if (filter === 'special') {
         return (
-          item.activeLease?.is_prepaid ||
           item.activeLease?.next_rent_agreed ||
           item.activeLease?.invoice_timing === 'pre_billing'
         );
@@ -1710,7 +1717,6 @@ export default function App() {
         buildings={buildings}
         newUnitForm={newUnitForm}
         setNewUnitForm={setNewUnitForm}
-        currentMonthLabel={currentMonthLabel}
         savingNewUnit={savingNewUnit}
         isOnboardingFlow={isOnboardingUnitFlow}
         onClose={() => {

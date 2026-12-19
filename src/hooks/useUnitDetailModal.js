@@ -11,6 +11,7 @@ import {
   formatPhoneInput,
   formatBusinessRegNoInput,
   getLeaseRenewalInfo,
+  getLeaseTermPresetKey,
   INITIAL_BROKER_FORM,
 } from '../utils/leaseHelpers';
 
@@ -31,6 +32,12 @@ const INITIAL_EDIT_FORM = {
   invoice_issue_day: '10',
   contract_date: '',
   end_date: '',
+  // 계약 기간(갱신 단위): '12' | '24' | 'custom'
+  contract_term: '12',
+  // start_date 가 이미 있는 계약인지 (없으면 기존 1년 기본 계약)
+  has_term_anchor: false,
+  // 이번 수정에서 기간·만기일을 바꿨는지. true 일 때만 start_date 를 저장
+  term_dirty: false,
   special_terms: '',
   unit_memo: '',
   next_rent_agreed: false,
@@ -131,6 +138,9 @@ export default function useUnitDetailModal({
           : '10',
         contract_date: item.activeLease?.contract_date || '',
         end_date: item.activeLease?.end_date || '',
+        contract_term: getLeaseTermPresetKey(item.activeLease),
+        has_term_anchor: Boolean(item.activeLease?.start_date),
+        term_dirty: false,
         special_terms: item.activeLease?.special_terms || '',
         unit_memo: item.memo || '',
         next_rent_agreed: Boolean(item.activeLease?.next_rent_agreed),
@@ -218,6 +228,10 @@ export default function useUnitDetailModal({
               invoice_issue_day: newInvoiceIssueDay,
               contract_date: editForm.contract_date || detailUnit.activeLease.contract_date,
               end_date: editForm.end_date || null,
+              // 계약 기간을 바꾼 경우에만 기간 시작일 저장 (기존 계약은 손대지 않으면 1년 기본 유지)
+              ...(editForm.term_dirty
+                ? { start_date: editForm.contract_date || detailUnit.activeLease.contract_date }
+                : {}),
               special_terms: editForm.special_terms.trim() || null,
               next_rent_agreed: Boolean(editForm.next_rent_agreed),
               next_rent_amount: editForm.next_rent_agreed
