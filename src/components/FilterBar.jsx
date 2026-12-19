@@ -16,6 +16,7 @@ export default function FilterBar({
   onCopyAllNoticeList,
   onBulkGenerateSchedule,
   onBulkMarkPaid,
+  viewToggle = null,
 }) {
   const filterTabs = [
     { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
@@ -103,6 +104,8 @@ export default function FilterBar({
           ))}
         </div>
 
+        {/* 정렬 + 보기 방식(리스트|카드): 공간이 부족하면 필터 아래 줄로 내려감 */}
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
         <button
           type="button"
           onClick={() =>
@@ -118,6 +121,8 @@ export default function FilterBar({
           <ArrowUpDown className="w-3.5 h-3.5" />
           <span>{sortBy === 'payment_day' ? '납부일·연체순' : '호실순'}</span>
         </button>
+          {viewToggle}
+        </div>
       </div>
     </div>
   );

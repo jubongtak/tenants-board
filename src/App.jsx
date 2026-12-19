@@ -66,9 +66,10 @@ const UNIT_VIEW_MODE_KEY = 'imdaecheck_unit_view_mode_v1';
 
 function readUnitViewMode() {
   try {
-    return window.localStorage.getItem(UNIT_VIEW_MODE_KEY) === 'list' ? 'list' : 'card';
+    // 저장값이 없으면 리스트가 기본, 사용자가 카드를 골라 저장한 경우만 카드
+    return window.localStorage.getItem(UNIT_VIEW_MODE_KEY) === 'card' ? 'card' : 'list';
   } catch {
-    return 'card';
+    return 'list';
   }
 }
 
@@ -1590,17 +1591,15 @@ export default function App() {
               onCopyAllNoticeList={handleCopyAllNoticeList}
               onBulkGenerateSchedule={guardedBulkGenerateSchedule}
               onBulkMarkPaid={guardedBulkMarkPaid}
-            />
-
-            <div className="flex items-center justify-end">
+              viewToggle={
               <div
                 role="group"
                 aria-label="호실 목록 보기 방식"
                 className="inline-flex p-0.5 bg-slate-100 border border-slate-200 rounded-xl"
               >
                 {[
-                  { value: 'card', label: '카드', Icon: LayoutGrid },
                   { value: 'list', label: '리스트', Icon: List },
+                  { value: 'card', label: '카드', Icon: LayoutGrid },
                 ].map(({ value, label, Icon }) => (
                   <button
                     key={value}
@@ -1618,7 +1617,8 @@ export default function App() {
                   </button>
                 ))}
               </div>
-            </div>
+              }
+            />
 
             {filteredAndSortedUnits.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
