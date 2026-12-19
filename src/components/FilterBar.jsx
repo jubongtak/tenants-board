@@ -17,6 +17,7 @@ export default function FilterBar({
   onBulkGenerateSchedule,
   onBulkMarkPaid,
   viewToggle = null,
+  isFutureMonth = false,
 }) {
   const filterTabs = [
     { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
@@ -74,12 +75,22 @@ export default function FilterBar({
               <button
                 type="button"
                 onClick={onBulkMarkPaid}
-                disabled={bulkProcessing}
+                disabled={bulkProcessing || isFutureMonth}
+                title={
+                  isFutureMonth
+                    ? '아직 도래하지 않은 달은 일괄 입금할 수 없습니다. 호실별 [입금확인]을 이용하세요.'
+                    : undefined
+                }
                 className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>미납 일괄 입금</span>
               </button>
+            )}
+            {canEditData && summary.unpaidCount > 0 && isFutureMonth && (
+              <span className="text-[11px] font-medium text-slate-500">
+                미래 달은 일괄 입금 불가 · 호실별 입금확인 이용
+              </span>
             )}
           </div>
         </div>

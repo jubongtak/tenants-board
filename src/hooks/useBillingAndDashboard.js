@@ -14,6 +14,7 @@ import {
   getActiveTaxEventsForDate,
   isTaxInvoicePending,
   isPastMonthWithoutRecord,
+  isFutureYearMonth,
 } from '../utils/leaseHelpers';
 
 export default function useBillingAndDashboard({
@@ -620,6 +621,11 @@ export default function useBillingAndDashboard({
 
   const handleBulkMarkPaid = useCallback(async () => {
     if (!canEditData || !session?.user?.id) return;
+    // 미래 달은 일괄 완납 처리 불가 (다음 달 청구를 실수로 한꺼번에 완납 처리하는 것 방지)
+    if (isFutureYearMonth(currentYearMonth, todayStr)) {
+      alert(`${currentMonthLabel}은(는) 아직 도래하지 않은 달이라 일괄 입금할 수 없습니다. 미리 받은 입금은 호실별 [입금확인]으로 기록하세요.`);
+      return;
+    }
     // 과거 달 + 청구 행 없음('기록 없음')은 미납이 아니므로 일괄 입금 대상에서 제외
     const unpaidItems = buildingScopedUnits.filter(
       (u) =>
@@ -668,6 +674,16 @@ export default function useBillingAndDashboard({
   const handleOpenPaymentModal = useCallback(
     async (item) => {
       if (!canEditData) return;
+      // 미래 달 미입금 건은 청구 행 생성·입금 처리 전에 한 번 더 확인
+      if (
+        isFutureYearMonth(currentYearMonth, todayStr) &&
+        !item.currentPayment?.is_paid &&
+        !window.confirm(
+          `아직 도래하지 않은 ${currentMonthLabel} 청구입니다. 미리 입금 처리할까요?`
+        )
+      ) {
+        return;
+      }
       const payment = await ensurePaymentRecord(item);
       if (!payment) return;
       const preBilling = getPreBillingInfo(
@@ -683,7 +699,15 @@ export default function useBillingAndDashboard({
         payment.paid_amount != null ? String(payment.paid_amount) : String(payment.total_amount || 0)
       );
     },
-    [canEditData, ensurePaymentRecord, selectedYear, selectedMonth, todayStr]
+    [
+      canEditData,
+      ensurePaymentRecord,
+      selectedYear,
+      selectedMonth,
+      todayStr,
+      currentYearMonth,
+      currentMonthLabel,
+    ]
   );
 
   const openTaxModal = useCallback(

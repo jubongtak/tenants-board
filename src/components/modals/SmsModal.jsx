@@ -65,6 +65,16 @@ export default function SmsModal({
           ))}
         </div>
 
+        {smsTemplateKey === 'pre_billing' && !smsModalItem.isTaxIssued && (
+          <div
+            role="alert"
+            className="px-3.5 py-2.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200"
+          >
+            이 호실의 세금계산서는 아직 발행완료 상태가 아닙니다. '청구 발행해 드렸습니다' 문구는
+            계산서를 실제로 발행한 뒤에 보내세요.
+          </div>
+        )}
+
         <div>
           <label className="block text-xs font-semibold text-slate-700 mb-1">
             발송 문구 (필요시 계좌번호 등을 직접 수정하세요)

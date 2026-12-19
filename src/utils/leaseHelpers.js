@@ -774,3 +774,9 @@ export function isPastMonthWithoutRecord(lease, payment, yearMonth, todayStr) {
   if (!lease || payment || !yearMonth || !todayStr) return false;
   return yearMonth < todayStr.slice(0, 7);
 }
+
+// 선택 월(YYYY-MM)이 오늘이 속한 달보다 이후인지 (아직 도래하지 않은 청구 월)
+export function isFutureYearMonth(yearMonth, todayStr) {
+  if (!yearMonth || !todayStr) return false;
+  return yearMonth > todayStr.slice(0, 7);
+}

@@ -34,6 +34,7 @@ import {
   LEASE_TERM_OPTIONS,
   isTaxInvoicePending,
   isPastMonthWithoutRecord,
+  isFutureYearMonth,
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
 import { readOAuthReturnError, clearOAuthPending } from './utils/oauth';
@@ -964,9 +965,11 @@ export default function App() {
     );
     const isPreBilling = item.activeLease?.invoice_timing === 'pre_billing';
     const hasPreBillingTemplate = SMS_TEMPLATES.some((t) => t.key === 'pre_billing');
+    // '청구 발행해 드렸습니다' 템플릿은 계산서가 실제 발행완료(issued)인 경우에만 기본 선택
+    const isTaxIssued = item.currentPayment?.tax_invoice_status === 'issued';
     const initialKey = item.currentPayment?.is_paid
       ? 'paid_tax'
-      : isPreBilling && hasPreBillingTemplate
+      : isPreBilling && hasPreBillingTemplate && isTaxIssued
       ? 'pre_billing'
       : schedule?.isOverdue
       ? 'overdue'
@@ -978,6 +981,7 @@ export default function App() {
       computedTotalAmount: totalAmount,
       computedMaintenanceFee: displayedMaint,
       scheduleInfo: schedule,
+      isTaxIssued,
     });
     setSmsTemplateKey(initialKey);
     setSmsBody(
@@ -1605,6 +1609,7 @@ export default function App() {
               onCopyAllNoticeList={handleCopyAllNoticeList}
               onBulkGenerateSchedule={guardedBulkGenerateSchedule}
               onBulkMarkPaid={guardedBulkMarkPaid}
+              isFutureMonth={isFutureYearMonth(currentYearMonth, todayStr)}
               viewToggle={
               <div
                 role="group"
