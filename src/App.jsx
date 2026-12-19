@@ -5,6 +5,8 @@ import {
   AlertTriangle,
   CheckCircle2,
   X,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import { db, enableDemoMode, disableDemoMode } from './lib/dataClient';
@@ -44,6 +46,7 @@ import FilterBar from './components/FilterBar';
 import EmptyDashboardState from './components/EmptyDashboardState';
 import LoadingDashboardSkeleton from './components/LoadingDashboardSkeleton';
 import UnitCard from './components/UnitCard';
+import UnitListRow, { UnitListHeader } from './components/UnitListRow';
 import DemoModeBanner from './components/DemoModeBanner';
 import SmsModal from './components/modals/SmsModal';
 import MyPageModal from './components/modals/MyPageModal';
@@ -57,6 +60,16 @@ import UnitDetailModal from './components/modals/UnitDetailModal';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const LAST_ACTIVITY_KEY = 'imdaecheck_last_activity_at';
+// 호실 목록 보기 방식(카드/리스트) 저장 키
+const UNIT_VIEW_MODE_KEY = 'imdaecheck_unit_view_mode_v1';
+
+function readUnitViewMode() {
+  try {
+    return window.localStorage.getItem(UNIT_VIEW_MODE_KEY) === 'list' ? 'list' : 'card';
+  } catch {
+    return 'card';
+  }
+}
 
 export default function App() {
   const now = useMemo(() => new Date(), []);
@@ -114,6 +127,15 @@ export default function App() {
   const [isBuildingMenuOpen, setIsBuildingMenuOpen] = useState(false);
 
   const [filter, setFilter] = useState('all');
+  const [unitViewMode, setUnitViewMode] = useState(readUnitViewMode);
+  const changeUnitViewMode = useCallback((mode) => {
+    setUnitViewMode(mode);
+    try {
+      window.localStorage.setItem(UNIT_VIEW_MODE_KEY, mode);
+    } catch {
+      // 저장 불가(사생활 보호 모드 등)여도 현재 화면 전환은 유지
+    }
+  }, []);
   const [sortBy, setSortBy] = useState('unit_no');
   const [copiedBroadcast, setCopiedBroadcast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
@@ -1552,6 +1574,34 @@ export default function App() {
               onBulkMarkPaid={guardedBulkMarkPaid}
             />
 
+            <div className="flex items-center justify-end">
+              <div
+                role="group"
+                aria-label="호실 목록 보기 방식"
+                className="inline-flex p-0.5 bg-slate-100 border border-slate-200 rounded-xl"
+              >
+                {[
+                  { value: 'card', label: '카드', Icon: LayoutGrid },
+                  { value: 'list', label: '리스트', Icon: List },
+                ].map(({ value, label, Icon }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => changeUnitViewMode(value)}
+                    aria-pressed={unitViewMode === value}
+                    className={`min-h-[32px] inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                      unitViewMode === value
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {filteredAndSortedUnits.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
                 <div className="text-sm font-semibold text-slate-700">
@@ -1567,6 +1617,27 @@ export default function App() {
                 >
                   <span>전체 호실 보기</span>
                 </button>
+              </div>
+            ) : unitViewMode === 'list' ? (
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <UnitListHeader shortMonthLabel={shortMonthLabel} />
+                <div className="divide-y divide-slate-100">
+                  {filteredAndSortedUnits.map((item) => (
+                    <UnitListRow
+                      key={item.id}
+                      item={item}
+                      selectedBuildingId={selectedBuildingId}
+                      buildingsCount={buildings.length}
+                      currentYearMonth={currentYearMonth}
+                      selectedYear={selectedYear}
+                      selectedMonth={selectedMonth}
+                      todayStr={todayStr}
+                      canEditData={canEditData}
+                      onOpenDetailModal={openDetailModal}
+                      onOpenPaymentModal={guardedOpenPaymentModal}
+                    />
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3.5 sm:gap-4">
