@@ -241,6 +241,8 @@ export default function UnitDetailModal({
   const isDirectMaint =
     Boolean(editForm.direct_maintenance_fee) || Number(editForm.maintenance_fee || 0) === 0;
   const isPreBilling = editForm.invoice_timing === 'pre_billing';
+  // 공실(진행 중 계약 없음): 관리비는 임대인 부담. 금액은 계약(leases)에만 저장되므로 입력란 없이 안내만 표시
+  const isVacantUnit = !detailUnit.activeLease;
 
   // 수정 폼 기준 계약 기간(갱신 단위) 미리보기
   // - 기간을 바꾸지 않았다면 저장된 계약 기준 기간(1년/2년 인정 또는 기본 1년)
@@ -935,6 +937,19 @@ export default function UnitDetailModal({
               </div>
               </div>
 
+              {isVacantUnit ? (
+              <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-700">관리비</span>
+                  <span className="text-xs font-bold text-amber-700">
+                    임대인 부담 (공실 관리비·공과금)
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  공실 기간 관리비·공과금은 임대인이 직접 부담합니다. (임대료 수납·청구 합계 제외)
+                </p>
+              </div>
+              ) : (
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="font-semibold text-slate-700">월 관리비 (원)</label>
@@ -1005,6 +1020,7 @@ export default function UnitDetailModal({
                   </span>
                 </label>
               </div>
+              )}
             </div>
 
             <div>
