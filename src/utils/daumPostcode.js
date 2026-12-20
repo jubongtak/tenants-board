@@ -1,13 +1,19 @@
-// 다음(카카오) 우편번호 서비스 로더 — 무료, API 키 불필요.
+// 카카오(구 다음) 우편번호 서비스 로더 — 무료, API 키 불필요.
+// t1.daumcdn.net 도메인 종료 공지에 따라 t1.kakaocdn.net 사용, 생성자는 kakao.Postcode 우선·daum.Postcode 호환.
 // 페이지 로드 시가 아니라 사용자가 [주소 검색]을 누를 때만 스크립트를 1회 불러온다.
 const POSTCODE_SCRIPT_SRC =
-  'https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
+  'https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js';
 
 let loadingPromise = null;
 
+function getPostcodeConstructor() {
+  return window.kakao?.Postcode || window.daum?.Postcode || null;
+}
+
 export function loadDaumPostcode() {
   if (typeof window === 'undefined') return Promise.reject(new Error('no window'));
-  if (window.daum?.Postcode) return Promise.resolve(window.daum.Postcode);
+  const existing = getPostcodeConstructor();
+  if (existing) return Promise.resolve(existing);
   if (loadingPromise) return loadingPromise;
 
   loadingPromise = new Promise((resolve, reject) => {
@@ -15,7 +21,8 @@ export function loadDaumPostcode() {
     script.src = POSTCODE_SCRIPT_SRC;
     script.async = true;
     script.onload = () => {
-      if (window.daum?.Postcode) resolve(window.daum.Postcode);
+      const Postcode = getPostcodeConstructor();
+      if (Postcode) resolve(Postcode);
       else {
         loadingPromise = null;
         reject(new Error('postcode unavailable'));
