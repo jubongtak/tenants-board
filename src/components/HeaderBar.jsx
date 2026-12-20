@@ -205,7 +205,7 @@ export default function HeaderBar({
 
   return (
     <>
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-1.5 sm:py-3">
+      <header data-notice-anchor className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-1.5 sm:py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-2.5 sm:gap-3">
           <div className="flex items-center gap-1 sm:gap-3 min-w-0 flex-wrap">
             <button

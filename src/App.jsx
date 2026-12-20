@@ -1664,7 +1664,7 @@ export default function App() {
   return (
     <div translate="no" className="min-h-screen bg-slate-50 text-slate-900 pb-16">
       {/* 체험 모드: 배너와 헤더를 함께 상단 고정 */}
-      <div className={isDemoMode ? 'sticky top-0 z-30' : 'contents'}>
+      <div data-notice-anchor className={isDemoMode ? 'sticky top-0 z-30' : 'contents'}>
       {isDemoMode && (
         <DemoModeBanner
           onStartSignup={() => handleExitDemo('signup')}

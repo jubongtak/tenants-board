@@ -1,16 +1,46 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { connectAppDialogHost } from '../utils/appDialog';
 import useDialogKeyboard from '../hooks/useDialogKeyboard';
 
 const AUTO_HIDE_MS = 4000;
 
+// 안내 배너는 화면 위에 떠 있으므로 라이트·다크 모두 불투명 배경 사용.
+// theme-keep: 다크 자동 변환(반투명 틴트)에서 제외하고 아래 dark: 색을 직접 지정
 const NOTICE_TONE = {
-  error: { box: 'bg-rose-50 border-rose-200 text-rose-800', Icon: AlertTriangle, icon: 'text-rose-600' },
-  warning: { box: 'bg-amber-50 border-amber-200 text-amber-900', Icon: AlertTriangle, icon: 'text-amber-600' },
-  info: { box: 'bg-slate-900 border-slate-900 text-white', Icon: Info, icon: 'text-sky-300' },
-  success: { box: 'bg-slate-900 border-slate-900 text-white', Icon: CheckCircle2, icon: 'text-emerald-300' },
+  error: {
+    box: 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950 dark:border-rose-700 dark:text-rose-100',
+    Icon: AlertTriangle,
+    icon: 'text-rose-600 dark:text-rose-300',
+  },
+  warning: {
+    box: 'bg-amber-50 border-amber-200 text-amber-900 dark:bg-amber-950 dark:border-amber-700 dark:text-amber-100',
+    Icon: AlertTriangle,
+    icon: 'text-amber-600 dark:text-amber-300',
+  },
+  info: {
+    box: 'bg-slate-900 border-slate-900 text-white dark:bg-slate-800 dark:border-slate-600',
+    Icon: Info,
+    icon: 'text-sky-300',
+  },
+  success: {
+    box: 'bg-slate-900 border-slate-900 text-white dark:bg-slate-800 dark:border-slate-600',
+    Icon: CheckCircle2,
+    icon: 'text-emerald-300',
+  },
 };
+
+const NOTICE_GAP_PX = 8;
+
+// 화면 상단에 고정된 헤더(data-notice-anchor) 중 가장 아래 끝 위치 → 배너가 헤더를 덮지 않게 그 아래에 띄움
+function getNoticeTop() {
+  let bottom = 0;
+  document.querySelectorAll('[data-notice-anchor]').forEach((el) => {
+    const rect = el.getBoundingClientRect();
+    if (rect.height > 0 && rect.top < window.innerHeight) bottom = Math.max(bottom, rect.bottom);
+  });
+  return Math.max(0, Math.round(bottom)) + NOTICE_GAP_PX;
+}
 
 // 확인 모달 1개: 포커스 이동·트랩·복귀, Esc 닫기, 처리 중 중복 클릭 방지, 텍스트 일치 확인
 function ConfirmDialog({ request, onDone }) {
@@ -163,6 +193,33 @@ export default function AppDialogHost() {
   const [confirmQueue, setConfirmQueue] = useState([]);
   const [notices, setNotices] = useState([]);
   const timersRef = useRef(new Map());
+  const noticeStackRef = useRef(null);
+  const hasNotices = notices.length > 0;
+
+  // 배너가 떠 있는 동안 헤더 높이·스크롤·화면 크기 변화에 맞춰 위치 갱신
+  useLayoutEffect(() => {
+    if (!hasNotices) return undefined;
+    let frame = 0;
+    // 상태 대신 DOM 스타일을 직접 갱신 (첫 페인트 전에 위치를 맞춰 헤더 위에 잠깐 겹치는 일 없음)
+    const apply = () => {
+      if (noticeStackRef.current) noticeStackRef.current.style.top = `${getNoticeTop()}px`;
+    };
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(apply);
+    };
+    apply();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, { passive: true });
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+    document.querySelectorAll('[data-notice-anchor]').forEach((el) => observer?.observe(el));
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update);
+      observer?.disconnect();
+    };
+  }, [hasNotices]);
 
   const dismissNotice = useCallback((id) => {
     setNotices((prev) => prev.filter((n) => n.id !== id));
@@ -219,7 +276,10 @@ export default function AppDialogHost() {
       )}
       {notices.length > 0 && (
         <div
-          className="fixed top-3 inset-x-3 sm:inset-x-auto sm:right-4 sm:w-96 z-[80] space-y-2"
+          className="fixed inset-x-3 sm:inset-x-auto sm:right-4 sm:w-96 z-[80] space-y-2"
+          ref={noticeStackRef}
+          style={{ top: 12 }}
+          data-testid="app-notice-stack"
           aria-live="assertive"
         >
           {notices.map((notice) => {
@@ -229,7 +289,7 @@ export default function AppDialogHost() {
               <div
                 key={notice.id}
                 role={notice.tone === 'error' || notice.tone === 'warning' ? 'alert' : 'status'}
-                className={`flex items-start gap-2 px-3.5 py-3 rounded-2xl border shadow-lg text-sm ${tone.box}`}
+                className={`theme-keep flex items-start gap-2 px-3.5 py-3 rounded-2xl border shadow-lg text-sm ${tone.box}`}
               >
                 <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${tone.icon}`} aria-hidden="true" />
                 <div className="flex-1 min-w-0">
