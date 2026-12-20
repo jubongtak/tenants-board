@@ -1,0 +1,24 @@
+// 상태 기반 안전 가드 모음 (문자 템플릿·미래 달 입금 등). DB 값과 상태 판정 함수 정의는 바꾸지 않는다.
+
+export const FUTURE_PAYMENT_BLOCK_MESSAGE =
+  "미래 달 청구는 미리 입금 처리할 수 없습니다. 해당 달이 되면 [입금확인]으로 기록해 주세요.";
+
+// 완료형 안내 문자 가드: 사실과 다른 '완료' 문자가 나가지 않도록 호실 상태로 템플릿 사용 가능 여부를 판정
+// - paid_tax('정상 입금 확인되었습니다'): 입금완료 호실에서만
+// - pre_billing("'청구' 발행해 드렸습니다"): 세금계산서 발행완료 호실에서만
+const SMS_TEMPLATE_BLOCK_RULES = {
+  paid_tax: ({ isPaid }) =>
+    isPaid
+      ? ''
+      : "입금 전 호실입니다. '정상 입금 확인되었습니다' 문구는 입금완료 처리 후에 보낼 수 있습니다.",
+  pre_billing: ({ isTaxIssued }) =>
+    isTaxIssued
+      ? ''
+      : "세금계산서가 아직 발행완료 상태가 아닙니다. '청구 발행해 드렸습니다' 문구는 발행완료로 기록한 뒤에 보낼 수 있습니다.",
+};
+
+// 사용할 수 없으면 사유 문자열, 사용할 수 있으면 ''
+export function getSmsTemplateBlockReason(templateKey, { isPaid = false, isTaxIssued = false } = {}) {
+  const rule = SMS_TEMPLATE_BLOCK_RULES[templateKey];
+  return rule ? rule({ isPaid, isTaxIssued }) : '';
+}

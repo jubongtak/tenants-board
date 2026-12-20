@@ -52,6 +52,8 @@ import UnitCard from './components/UnitCard';
 import UnitListRow, { UnitListHeader } from './components/UnitListRow';
 import DemoModeBanner from './components/DemoModeBanner';
 import SmsModal from './components/modals/SmsModal';
+import BulkPaidConfirmModal from './components/modals/BulkPaidConfirmModal';
+import { getSmsTemplateBlockReason } from './utils/actionGuards';
 import MyPageModal from './components/modals/MyPageModal';
 import SettingsModal from './components/modals/SettingsModal';
 import MembersModal from './components/modals/MembersModal';
@@ -257,6 +259,9 @@ export default function App() {
     acknowledgeAllNotifications,
     preBillingDueItems,
     bulkProcessing,
+    bulkPaidPreview,
+    handleCancelBulkMarkPaid,
+    handleConfirmBulkMarkPaid,
     handleBulkGenerateSchedule,
     handleBulkMarkPaid,
     paymentModalItem,
@@ -321,6 +326,11 @@ export default function App() {
     if (!canEditData) return;
     return handleBulkMarkPaid();
   }, [canEditData, handleBulkMarkPaid]);
+
+  const guardedConfirmBulkMarkPaid = useCallback(() => {
+    if (!canEditData) return;
+    return handleConfirmBulkMarkPaid();
+  }, [canEditData, handleConfirmBulkMarkPaid]);
 
   const guardedConfirmTaxIssued = useCallback(() => {
     if (!canEditData) return;
@@ -979,6 +989,7 @@ export default function App() {
     const hasPreBillingTemplate = SMS_TEMPLATES.some((t) => t.key === 'pre_billing');
     // '청구 발행해 드렸습니다' 템플릿은 계산서가 실제 발행완료(issued)인 경우에만 기본 선택
     const isTaxIssued = item.currentPayment?.tax_invoice_status === 'issued';
+    const isPaid = Boolean(item.currentPayment?.is_paid);
     const autoKey = item.currentPayment?.is_paid
       ? 'paid_tax'
       : isPreBilling && hasPreBillingTemplate && isTaxIssued
@@ -993,7 +1004,7 @@ export default function App() {
       preferredKey !== 'auto' &&
       SMS_TEMPLATES.some((t) => t.key === preferredKey) &&
       !item.currentPayment?.is_paid &&
-      !(preferredKey === 'pre_billing' && !isTaxIssued);
+      !getSmsTemplateBlockReason(preferredKey, { isPaid, isTaxIssued });
     const initialKey = canUsePreferred ? preferredKey : autoKey;
 
     const tmpl = SMS_TEMPLATES.find((t) => t.key === initialKey) || SMS_TEMPLATES[0];
@@ -1003,6 +1014,7 @@ export default function App() {
       computedMaintenanceFee: displayedMaint,
       scheduleInfo: schedule,
       isTaxIssued,
+      isPaid,
     });
     setSmsTemplateKey(initialKey);
     setSmsBody(
@@ -1026,6 +1038,15 @@ export default function App() {
     if (!smsModalItem) return;
     const tmpl = SMS_TEMPLATES.find((t) => t.key === nextKey);
     if (!tmpl) return;
+    // 입금 전·계산서 미발행 호실의 완료형 템플릿은 선택 불가 (모달에서 사유 표시)
+    if (
+      getSmsTemplateBlockReason(nextKey, {
+        isPaid: smsModalItem.isPaid,
+        isTaxIssued: smsModalItem.isTaxIssued,
+      })
+    ) {
+      return;
+    }
     setSmsTemplateKey(nextKey);
     setSmsBody(
       tmpl.build({
@@ -1046,6 +1067,15 @@ export default function App() {
 
   function handleCopySmsBody() {
     if (!smsBody) return;
+    if (
+      smsModalItem &&
+      getSmsTemplateBlockReason(smsTemplateKey, {
+        isPaid: smsModalItem.isPaid,
+        isTaxIssued: smsModalItem.isTaxIssued,
+      })
+    ) {
+      return;
+    }
     navigator.clipboard.writeText(smsBody);
     setSmsCopied(true);
     showToast(`${smsModalItem?.unit_no || ''} 안내 문구가 복사되었습니다.`);
@@ -1518,9 +1548,15 @@ export default function App() {
         onToggleNotificationSetting={handleToggleNotificationSetting}
         notificationItems={notificationItems}
         unreadNotificationCount={unreadNotificationCount}
+        todayStr={todayStr}
         onAcknowledgeNotification={acknowledgeNotification}
         onAcknowledgeAllNotifications={acknowledgeAllNotifications}
-        onSelectNotificationFilter={(nextFilter) => setFilter(nextFilter)}
+        onSelectNotificationFilter={(nextFilter) => {
+          // 알림 건수는 오늘 기준이므로, 눌렀을 때도 이번 달로 이동해 해당 필터를 보여 준다
+          setSelectedYear(todayYear);
+          setSelectedMonth(todayMonth);
+          setFilter(nextFilter);
+        }}
         onCloseBuildingMenu={() => setIsBuildingMenuOpen(false)}
         onGoHome={handleGoHome}
         onShiftMonth={handleShiftMonth}
@@ -1809,6 +1845,14 @@ export default function App() {
           </form>
         </div>
       )}
+
+      <BulkPaidConfirmModal
+        preview={canEditData ? bulkPaidPreview : null}
+        processing={bulkProcessing}
+        todayStr={todayStr}
+        onCancel={handleCancelBulkMarkPaid}
+        onConfirm={guardedConfirmBulkMarkPaid}
+      />
 
       <SmsModal
         smsModalItem={smsModalItem}

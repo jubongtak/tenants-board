@@ -23,6 +23,7 @@ import {
   Settings,
   SlidersHorizontal,
 } from 'lucide-react';
+import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
 
 const NOTIFICATION_TOGGLE_ITEMS = [
@@ -53,6 +54,7 @@ export default function HeaderBar({
   selectedYear,
   selectedMonth,
   currentMonthLabel,
+  todayStr = '',
   todayYear,
   todayMonth,
   isMonthPickerOpen,
@@ -166,6 +168,9 @@ export default function HeaderBar({
     }
     if (kind === 'tax_needed') {
       return <FileText className="w-4 h-4 text-amber-600 shrink-0" />;
+    }
+    if (kind === 'due_soon') {
+      return <Clock className="w-4 h-4 text-blue-600 shrink-0" />;
     }
     if (kind === 'pre_billing_due') {
       return <FileClock className="w-4 h-4 text-indigo-600 shrink-0" />;
@@ -341,7 +346,7 @@ export default function HeaderBar({
                       오늘 챙길 할 일
                     </div>
                     <div className="text-[11px] text-slate-400">
-                      {currentMonthLabel} 기준 미처리 항목
+                      {todayStr ? `오늘(${formatMonthDay(todayStr)}) 기준 · 선택한 달과 무관` : '오늘 기준 미처리 항목'}
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">

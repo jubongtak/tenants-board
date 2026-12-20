@@ -4,8 +4,10 @@ import {
   getUnitBillingSummary,
   getScheduledRentSyncInfo,
   getLeaseRenewalInfo,
+  isFutureYearMonth,
 } from '../utils/leaseHelpers';
 import { getCardPreBillingState } from '../utils/preBilling';
+import { FUTURE_PAYMENT_BLOCK_MESSAGE } from '../utils/actionGuards';
 import {
   getPaymentStatus,
   getTaxStatus,
@@ -66,6 +68,8 @@ export default function UnitListRow({
   );
   const scheduledRentSync = getScheduledRentSyncInfo(lease, payment, currentYearMonth);
   const isPaid = Boolean(payment?.is_paid);
+  // 미래 달 미입금: 버튼은 눌리되(무반응 방지) 입금 처리 대신 사유 안내
+  const isFutureUnpaid = !isPaid && isFutureYearMonth(currentYearMonth, todayStr);
   const taxLabel = formatTaxStatusText(
     getTaxStatus(lease, payment, status?.key, status?.preBilling)
   );
@@ -197,9 +201,13 @@ export default function UnitListRow({
                 e.stopPropagation();
                 onOpenPaymentModal(item);
               }}
+              aria-disabled={isFutureUnpaid || undefined}
+              title={isFutureUnpaid ? FUTURE_PAYMENT_BLOCK_MESSAGE : undefined}
               className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
                 isPaid
                   ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+                  : isFutureUnpaid
+                  ? 'bg-slate-100 text-slate-400 border border-dashed border-slate-300 cursor-not-allowed'
                   : 'bg-blue-600 hover:bg-blue-700 text-white'
               }`}
             >

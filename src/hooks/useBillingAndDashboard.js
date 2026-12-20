@@ -16,7 +16,8 @@ import {
   isPastMonthWithoutRecord,
   isFutureYearMonth,
 } from '../utils/leaseHelpers';
-import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
+import { formatMonthDay } from '../utils/dateFormat';
+import { FUTURE_PAYMENT_BLOCK_MESSAGE } from '../utils/actionGuards';
 
 export default function useBillingAndDashboard({
   session,
@@ -40,6 +41,7 @@ export default function useBillingAndDashboard({
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
 
   const [bulkProcessing, setBulkProcessing] = useState(false);
+  const [bulkPaidPreview, setBulkPaidPreview] = useState(null);
   const [paymentModalItem, setPaymentModalItem] = useState(null);
   const [paidDateInput, setPaidDateInput] = useState('');
   const [paidAmountInput, setPaidAmountInput] = useState('');
@@ -455,28 +457,32 @@ export default function useBillingAndDashboard({
   const notificationItems = useMemo(() => {
     const items = [];
 
+    // 종 알림 건수는 선택한 달과 무관하게 '오늘 할 일'(todaySummary)과 같은 오늘 날짜 기준 누적 정의를 쓴다
     if (notificationSettings.monthlyBilling) {
       items.push(
         {
           key: 'overdue',
           filterKey: 'overdue',
           title: '납부일 경과 (연체 확인)',
-          subtitle: '약정 납부일이 지나고 입금 전인 호실',
-          count: summary.overdueCount,
+          subtitle: '오늘 기준 · 지난 달 미입금 포함',
+          count: todaySummary.overdueCount,
+        },
+        {
+          key: 'due_soon',
+          filterKey: 'all',
+          title:
+            todaySummary.paymentLeadDays > 0
+              ? `납부일 ${todaySummary.paymentLeadDays}일 이내`
+              : '오늘 납부일',
+          subtitle: '이번 달 입금 전 호실',
+          count: todaySummary.dueSoonCount,
         },
         {
           key: 'tax_needed',
           filterKey: 'tax_needed',
           title: '세금계산서 발행 필요',
-          subtitle: '입금 완료 후 계산서 발행필요 건',
-          count: summary.unissuedTaxCount,
-        },
-        {
-          key: 'pre_billing_due',
-          filterKey: 'pre_billing_due',
-          title: '선청구 계산서 발행 도래',
-          subtitle: `${currentMonthLabel} 청구 발행일 대상`,
-          count: summary.preBillingDueCount,
+          subtitle: '오늘 기준 · 입금 후 미발행·선청구 발행일 도래 포함',
+          count: todaySummary.taxNeededCount,
         }
       );
     }
@@ -487,7 +493,7 @@ export default function useBillingAndDashboard({
         filterKey: 'expiring_90',
         title: `계약 만기 ${expiryLeadDays}일 이내`,
         subtitle: '갱신·협의 안내가 필요한 계약',
-        count: summary.expiring90Count,
+        count: todaySummary.expiringCount,
       });
     }
 
@@ -509,7 +515,7 @@ export default function useBillingAndDashboard({
         item.ackKeys ||
         (item.key === 'expiring_90'
           ? expiringNotificationKeys
-          : [`${item.key}:${currentYearMonth}:${Number(item.count || 0)}`]);
+          : [`${item.key}:${todayStr.slice(0, 7)}:${Number(item.count || 0)}`]);
       const count = Number(item.count || 0);
       const unreadCount =
         item.key === 'expiring_90'
@@ -522,16 +528,12 @@ export default function useBillingAndDashboard({
   }, [
     notificationSettings.monthlyBilling,
     notificationSettings.leaseExpiry,
-    summary.overdueCount,
-    summary.unissuedTaxCount,
-    summary.preBillingDueCount,
-    summary.expiring90Count,
+    todaySummary,
     expiryLeadDays,
-    currentMonthLabel,
     activeTaxAlerts,
     ackedKeys,
     expiringNotificationKeys,
-    currentYearMonth,
+    todayStr,
   ]);
 
   // 종 아이콘 배지: 확인하지 않은 알림 건수만 합산
@@ -699,53 +701,113 @@ export default function useBillingAndDashboard({
     [canEditData, currentYearMonth, currentMonthLabel, fetchDashboardData, showToast]
   );
 
-  const handleBulkMarkPaid = useCallback(async () => {
-    if (!canEditData || !session?.user?.id) return;
-    // 미래 달은 일괄 완납 처리 불가 (다음 달 청구를 실수로 한꺼번에 완납 처리하는 것 방지)
-    if (isFutureYearMonth(currentYearMonth, todayStr)) {
-      alert(`${currentMonthLabel}은(는) 아직 도래하지 않은 달이라 일괄 입금할 수 없습니다. 미리 받은 입금은 호실별 [입금확인]으로 기록하세요.`);
-      return;
-    }
-    // 과거 달 + 청구 행 없음('기록 없음')은 미납이 아니므로 일괄 입금 대상에서 제외
-    const unpaidItems = buildingScopedUnits.filter(
-      (u) =>
-        u.status === 'leased' &&
-        u.activeLease &&
-        (!u.currentPayment || !u.currentPayment.is_paid) &&
-        !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr)
-    );
-    if (unpaidItems.length === 0) {
-      alert(`${currentMonthLabel} 입금 처리할 호실이 없습니다.`);
-      return;
-    }
-    if (
-      !window.confirm(
-        `${currentMonthLabel} 입금 전(청구예정·입금대기·납부일 경과) ${unpaidItems.length}개 호실을 오늘(${formatDateLong(todayStr)}) 입금완료로 일괄 처리할까요?`
-      )
-    ) {
-      return;
-    }
+  // 일괄 입금 대상 (선택한 달 기준): 임대 중 + 입금 전, '기록 없음'(과거 달 + 청구 행 없음) 제외
+  const getBulkPaidTargets = useCallback(
+    () =>
+      buildingScopedUnits.filter(
+        (u) =>
+          u.status === 'leased' &&
+          u.activeLease &&
+          (!u.currentPayment || !u.currentPayment.is_paid) &&
+          !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr)
+      ),
+    [buildingScopedUnits, currentYearMonth, todayStr]
+  );
 
-    setBulkProcessing(true);
-    for (const item of unpaidItems) {
-      const payment = await ensurePaymentRecord(item);
-      if (payment) {
-        await db
-          .from('rent_invoices_payments')
-          .update({ is_paid: true, paid_date: todayStr, paid_amount: payment.total_amount })
-          .eq('id', payment.id);
-      }
+  // 1단계: 대상 확인 모달 열기 (브라우저 확인창 대신 화면 안 모달)
+  const handleBulkMarkPaid = useCallback(() => {
+    if (!canEditData || !session?.user?.id) return;
+    // 미래 달은 일괄 입금 불가 (다음 달 청구를 실수로 한꺼번에 입금 처리하는 것 방지)
+    if (isFutureYearMonth(currentYearMonth, todayStr)) {
+      showToast(`${currentMonthLabel}은(는) 아직 도래하지 않은 달이라 일괄 입금할 수 없습니다.`);
+      return;
     }
-    setBulkProcessing(false);
-    await fetchDashboardData();
-    showToast(`${unpaidItems.length}개 호실이 입금완료 처리되었습니다.`);
+    const targets = getBulkPaidTargets();
+    if (targets.length === 0) {
+      showToast(`${currentMonthLabel} 입금 처리할 호실이 없습니다.`);
+      return;
+    }
+    // 금액: 청구 행이 있으면 그 청구액, 없으면 청구 행 생성 때와 같은 계산(getUnitBillingSummary)
+    const items = targets.map((u) => {
+      const status = getPaymentStatus(
+        u.activeLease,
+        u.currentPayment,
+        currentYearMonth,
+        selectedYear,
+        selectedMonth,
+        todayStr
+      );
+      return {
+        id: u.id,
+        unitNo: u.unit_no,
+        companyName: u.tenant?.company_name || '임차인',
+        statusLabel: status?.label || '',
+        amount: Number(
+          getUnitBillingSummary(u.activeLease, u.currentPayment, currentYearMonth).totalAmount || 0
+        ),
+      };
+    });
+    setBulkPaidPreview({
+      yearMonth: currentYearMonth,
+      monthLabel: currentMonthLabel,
+      items,
+      totalAmount: items.reduce((sum, row) => sum + row.amount, 0),
+    });
   }, [
     canEditData,
     session?.user?.id,
-    buildingScopedUnits,
     currentYearMonth,
     currentMonthLabel,
+    selectedYear,
+    selectedMonth,
     todayStr,
+    getBulkPaidTargets,
+    showToast,
+  ]);
+
+  const handleCancelBulkMarkPaid = useCallback(() => {
+    if (bulkProcessing) return;
+    setBulkPaidPreview(null);
+  }, [bulkProcessing]);
+
+  // 2단계: 확인한 대상만 처리 (모달을 연 뒤 달이 바뀌었거나 그사이 입금된 호실은 제외)
+  const handleConfirmBulkMarkPaid = useCallback(async () => {
+    if (!canEditData || !session?.user?.id || !bulkPaidPreview) return;
+    if (bulkPaidPreview.yearMonth !== currentYearMonth) {
+      setBulkPaidPreview(null);
+      showToast('선택한 달이 바뀌어 일괄 입금을 취소했습니다. 다시 시도해 주세요.');
+      return;
+    }
+    const previewIds = new Set(bulkPaidPreview.items.map((row) => row.id));
+    const unpaidItems = getBulkPaidTargets().filter((u) => previewIds.has(u.id));
+
+    setBulkProcessing(true);
+    let doneCount = 0;
+    for (const item of unpaidItems) {
+      const payment = await ensurePaymentRecord(item);
+      if (payment) {
+        const { error } = await db
+          .from('rent_invoices_payments')
+          .update({ is_paid: true, paid_date: todayStr, paid_amount: payment.total_amount })
+          .eq('id', payment.id);
+        if (!error) doneCount += 1;
+      }
+    }
+    setBulkProcessing(false);
+    setBulkPaidPreview(null);
+    await fetchDashboardData();
+    showToast(
+      doneCount === unpaidItems.length
+        ? `${doneCount}개 호실이 입금완료 처리되었습니다.`
+        : `${unpaidItems.length}개 중 ${doneCount}개 호실만 처리되었습니다. 나머지는 다시 시도해 주세요.`
+    );
+  }, [
+    canEditData,
+    session?.user?.id,
+    bulkPaidPreview,
+    currentYearMonth,
+    todayStr,
+    getBulkPaidTargets,
     ensurePaymentRecord,
     fetchDashboardData,
     showToast,
@@ -754,14 +816,10 @@ export default function useBillingAndDashboard({
   const handleOpenPaymentModal = useCallback(
     async (item) => {
       if (!canEditData) return;
-      // 미래 달 미입금 건은 청구 행 생성·입금 처리 전에 한 번 더 확인
-      if (
-        isFutureYearMonth(currentYearMonth, todayStr) &&
-        !item.currentPayment?.is_paid &&
-        !window.confirm(
-          `아직 도래하지 않은 ${currentMonthLabel} 청구입니다. 미리 입금 처리할까요?`
-        )
-      ) {
+      // 미래 달 미입금 건은 입금 처리 불가: 브라우저 확인창(일부 환경에서 표시되지 않아 무반응처럼 보임) 대신
+      // 화면 안 안내로 사유를 보여 주고, 청구 행도 만들지 않음
+      if (isFutureYearMonth(currentYearMonth, todayStr) && !item.currentPayment?.is_paid) {
+        showToast(FUTURE_PAYMENT_BLOCK_MESSAGE);
         return;
       }
       // 모달에 표시할 상태는 카드·리스트와 같은 헬퍼로, 청구 행 자동 생성 전 기준으로 판정
@@ -804,7 +862,7 @@ export default function useBillingAndDashboard({
       selectedMonth,
       todayStr,
       currentYearMonth,
-      currentMonthLabel,
+      showToast,
     ]
   );
 
@@ -818,14 +876,31 @@ export default function useBillingAndDashboard({
         selectedMonth,
         todayStr
       );
-      setSelectedInvoiceItem({ ...item, currentPayment: payment, preBillingInfo: preBilling });
+      // '입금 확인 후 발행' 호실: 입금 전이거나 미래 달이면 발행완료 기록 차단 (선청구 호실은 기존 흐름 유지)
+      const isAfterPayment = item.activeLease?.invoice_timing !== 'pre_billing';
+      const alreadyIssued = payment?.tax_invoice_status === 'issued';
+      let issueBlockReason = '';
+      if (isAfterPayment && !alreadyIssued) {
+        if (isFutureYearMonth(currentYearMonth, todayStr)) {
+          issueBlockReason = `아직 도래하지 않은 ${currentMonthLabel} 청구입니다. '입금 확인 후 발행' 호실은 해당 달 입금을 확인한 뒤에 발행완료로 기록할 수 있습니다.`;
+        } else if (!payment?.is_paid) {
+          issueBlockReason =
+            "'입금 확인 후 발행' 호실인데 아직 입금 전입니다. 입금완료로 처리한 뒤에 발행완료로 기록할 수 있습니다.";
+        }
+      }
+      setSelectedInvoiceItem({
+        ...item,
+        currentPayment: payment,
+        preBillingInfo: preBilling,
+        issueBlockReason,
+      });
       setEditableTaxEmail(item.tenant?.tax_email || '');
       setIssuedDateInput(
         payment?.tax_invoice_billed_date || payment?.tax_invoice_issued_date || todayStr
       );
       setCopiedField('');
     },
-    [ensurePaymentRecord, selectedYear, selectedMonth, todayStr]
+    [ensurePaymentRecord, selectedYear, selectedMonth, todayStr, currentYearMonth, currentMonthLabel]
   );
 
   const handleConfirmPayment = useCallback(
@@ -928,6 +1003,7 @@ export default function useBillingAndDashboard({
 
   const handleConfirmTaxIssued = useCallback(async () => {
     if (!selectedInvoiceItem?.currentPayment || !canEditData) return;
+    if (selectedInvoiceItem.issueBlockReason) return;
     setSubmitting(true);
     const targetUnitNo = selectedInvoiceItem.unit_no;
 
@@ -999,6 +1075,9 @@ export default function useBillingAndDashboard({
     acknowledgeAllNotifications,
     preBillingDueItems,
     bulkProcessing,
+    bulkPaidPreview,
+    handleCancelBulkMarkPaid,
+    handleConfirmBulkMarkPaid,
     handleBulkGenerateSchedule,
     handleBulkMarkPaid,
     paymentModalItem,

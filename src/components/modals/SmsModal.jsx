@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Copy, Check, Send } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { SMS_TEMPLATES, formatPhoneDisplay } from '../../utils/leaseHelpers';
+import { getSmsTemplateBlockReason } from '../../utils/actionGuards';
 
 export default function SmsModal({
   smsModalItem,
@@ -14,6 +15,14 @@ export default function SmsModal({
   onCopyBody,
 }) {
   if (!smsModalItem) return null;
+
+  // 완료형 템플릿 가드: 입금 전 '입금 확인' 문구, 미발행 '발행해 드렸습니다' 문구는 선택·복사·발송 불가
+  const guardState = { isPaid: smsModalItem.isPaid, isTaxIssued: smsModalItem.isTaxIssued };
+  const blockedTemplates = SMS_TEMPLATES.map((t) => ({
+    ...t,
+    reason: getSmsTemplateBlockReason(t.key, guardState),
+  })).filter((t) => t.reason);
+  const activeBlockReason = getSmsTemplateBlockReason(smsTemplateKey, guardState);
 
   return (
     <div
@@ -49,29 +58,51 @@ export default function SmsModal({
         </div>
 
         <div className="grid grid-cols-2 gap-1.5 text-xs">
-          {SMS_TEMPLATES.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => onSelectTemplate(t.key)}
-              className={`py-2 px-2.5 rounded-xl font-semibold border transition text-left ${
-                smsTemplateKey === t.key
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+          {SMS_TEMPLATES.map((t) => {
+            const blocked = blockedTemplates.some((b) => b.key === t.key);
+            return (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => onSelectTemplate(t.key)}
+                disabled={blocked}
+                aria-disabled={blocked}
+                title={blocked ? getSmsTemplateBlockReason(t.key, guardState) : undefined}
+                className={`py-2 px-2.5 rounded-xl font-semibold border transition text-left disabled:cursor-not-allowed ${
+                  blocked
+                    ? 'bg-slate-50 text-slate-400 border-dashed border-slate-200'
+                    : smsTemplateKey === t.key
+                    ? 'bg-blue-600 text-white border-blue-600'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+              >
+                {t.label}
+                {blocked && <span className="block text-[10px] font-medium">사용 불가</span>}
+              </button>
+            );
+          })}
         </div>
 
-        {smsTemplateKey === 'pre_billing' && !smsModalItem.isTaxIssued && (
+        {blockedTemplates.length > 0 && (
+          <ul
+            role="note"
+            aria-label="사용할 수 없는 템플릿 안내"
+            className="px-3.5 py-2.5 rounded-xl text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200 space-y-1"
+          >
+            {blockedTemplates.map((t) => (
+              <li key={t.key}>
+                <strong>{t.label}</strong>: {t.reason}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {activeBlockReason && (
           <div
             role="alert"
-            className="px-3.5 py-2.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200"
+            className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200"
           >
-            이 호실의 세금계산서는 아직 발행완료 상태가 아닙니다. '청구 발행해 드렸습니다' 문구는
-            계산서를 실제로 발행한 뒤에 보내세요.
+            {activeBlockReason} 다른 템플릿을 선택해 주세요.
           </div>
         )}
 
@@ -91,7 +122,8 @@ export default function SmsModal({
           <button
             type="button"
             onClick={onCopyBody}
-            className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+            disabled={Boolean(activeBlockReason)}
+            className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {smsCopied ? (
               <>
@@ -106,16 +138,27 @@ export default function SmsModal({
             )}
           </button>
 
-          <a
-            href={`sms:${(smsModalItem.resolvedPhone || '').replace(
-              /[^0-9+]/g,
-              ''
-            )}?body=${encodeURIComponent(smsBody)}`}
-            className="min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
-          >
-            <Send className="w-4 h-4" />
-            <span>문자 앱으로 보내기</span>
-          </a>
+          {activeBlockReason ? (
+            <button
+              type="button"
+              disabled
+              className="min-h-[44px] py-2.5 bg-blue-600 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 opacity-50 cursor-not-allowed"
+            >
+              <Send className="w-4 h-4" />
+              <span>문자 앱으로 보내기</span>
+            </button>
+          ) : (
+            <a
+              href={`sms:${(smsModalItem.resolvedPhone || '').replace(
+                /[^0-9+]/g,
+                ''
+              )}?body=${encodeURIComponent(smsBody)}`}
+              className="min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+            >
+              <Send className="w-4 h-4" />
+              <span>문자 앱으로 보내기</span>
+            </a>
+          )}
         </div>
       </div>
     </div>

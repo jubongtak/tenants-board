@@ -138,12 +138,21 @@ export default function TaxInvoiceModal({
             )}
           </button>
 
+          {canEditData && selectedInvoiceItem.issueBlockReason && (
+            <div
+              role="alert"
+              className="px-3.5 py-2.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200"
+            >
+              {selectedInvoiceItem.issueBlockReason}
+            </div>
+          )}
           {canEditData && (
             <button
               type="button"
               onClick={onConfirmTaxIssued}
-              disabled={submitting}
-              className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition"
+              disabled={submitting || Boolean(selectedInvoiceItem.issueBlockReason)}
+              aria-disabled={submitting || Boolean(selectedInvoiceItem.issueBlockReason)}
+              className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold rounded-xl transition"
             >
               {submitting ? '저장 중...' : '세금계산서 발행 완료로 기록하기'}
             </button>

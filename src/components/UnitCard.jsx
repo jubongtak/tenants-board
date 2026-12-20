@@ -13,9 +13,11 @@ import {
   getScheduledRentSyncInfo,
   formatPhoneDisplay,
   getLeaseRenewalInfo,
+  isFutureYearMonth,
   getTaxInvoiceDisplayStatus,
 } from '../utils/leaseHelpers';
 import { getCardPreBillingState } from '../utils/preBilling';
+import { FUTURE_PAYMENT_BLOCK_MESSAGE } from '../utils/actionGuards';
 import {
   getPaymentStatus,
   getTaxStatus,
@@ -70,6 +72,8 @@ export default function UnitCard({
   const scheduledRentSync = getScheduledRentSyncInfo(lease, payment, currentYearMonth);
 
   const isPaid = Boolean(payment?.is_paid);
+  // 미래 달 미입금: 버튼은 눌리되(무반응 방지) 입금 처리 대신 사유 안내
+  const isFutureUnpaid = !isPaid && isFutureYearMonth(currentYearMonth, todayStr);
   // 과거 'prepaid_skip' 값은 getTaxInvoiceDisplayStatus 에서 정리됨
   const taxDisplay = getTaxInvoiceDisplayStatus(payment);
   const taxStatusText = formatTaxStatusText(
@@ -307,9 +311,13 @@ export default function UnitCard({
           <button
             type="button"
             onClick={() => onOpenPaymentModal(item)}
+            aria-disabled={isFutureUnpaid || undefined}
+            title={isFutureUnpaid ? FUTURE_PAYMENT_BLOCK_MESSAGE : undefined}
             className={`min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
               isPaid
                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+                : isFutureUnpaid
+                ? 'bg-slate-100 text-slate-400 border border-dashed border-slate-300 cursor-not-allowed'
                 : 'bg-blue-600 hover:bg-blue-700 text-white'
             }`}
           >
