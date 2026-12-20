@@ -54,6 +54,7 @@ import DemoModeBanner from './components/DemoModeBanner';
 import SmsModal from './components/modals/SmsModal';
 import BulkPaidConfirmModal from './components/modals/BulkPaidConfirmModal';
 import { getSmsTemplateBlockReason } from './utils/actionGuards';
+import { showNotice, showConfirm } from './utils/appDialog';
 import MyPageModal from './components/modals/MyPageModal';
 import SettingsModal from './components/modals/SettingsModal';
 import MembersModal from './components/modals/MembersModal';
@@ -465,7 +466,7 @@ export default function App() {
       isLoggingOutIdleRef.current = true;
       window.localStorage.removeItem(LAST_ACTIVITY_KEY);
       await supabase.auth.signOut();
-      window.alert('30분 동안 활동이 없어 보안을 위해 자동 로그아웃되었습니다.');
+      showNotice('30분 동안 활동이 없어 보안을 위해 자동 로그아웃되었습니다.', { tone: 'warning' });
     };
 
     const checkIdleTimeout = () => {
@@ -698,33 +699,37 @@ export default function App() {
       ownedBuildings.length > 0
         ? `현재 보유 중인 건물(${ownedBuildings.length}개)과 연결된 호실·계약·수납·사진·중개 기록이 함께 삭제되며 복구할 수 없습니다.`
         : '연결된 업무 대행 권한이 해제되며, 임대인의 건물·호실·수납 데이터는 그대로 유지됩니다.';
-    if (!window.confirm(`정말 회원탈퇴를 진행하시겠습니까?\n\n${roleSummary}`)) return;
+    if (deletingAccount) return;
 
-    const typed = window.prompt('탈퇴를 확정하려면 아래에 "회원탈퇴"를 정확히 입력해 주세요.');
-    if (typed !== '회원탈퇴') {
-      if (typed !== null) {
-        setAccountMessage({
-          type: 'error',
-          text: '"회원탈퇴" 문구가 일치하지 않아 탈퇴가 취소되었습니다.',
-        });
-      }
-      return;
-    }
-
-    setDeletingAccount(true);
-    const { error } = await db.rpc('delete_my_account');
-    if (error) {
-      setDeletingAccount(false);
-      setAccountMessage({
-        type: 'error',
-        text: '회원탈퇴 처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.',
-      });
-      return;
-    }
+    // 확인 문구 입력 + 처리 완료까지 대화상자 유지(중복 실행 방지). 취소 시 아무 것도 하지 않음
+    let deleted = false;
+    await showConfirm({
+      title: '회원탈퇴',
+      message: `정말 회원탈퇴를 진행하시겠습니까?\n\n${roleSummary}`,
+      confirmLabel: '회원탈퇴',
+      tone: 'danger',
+      requireText: '회원탈퇴',
+      requireTextLabel: '탈퇴를 확정하려면 "회원탈퇴"를 정확히 입력해 주세요.',
+      action: async () => {
+        setDeletingAccount(true);
+        const { error } = await db.rpc('delete_my_account');
+        if (error) {
+          setDeletingAccount(false);
+          setAccountMessage({
+            type: 'error',
+            text: '회원탈퇴 처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+          });
+          return false;
+        }
+        deleted = true;
+        return true;
+      },
+    });
+    if (!deleted) return;
     await supabase.auth.signOut();
     setDeletingAccount(false);
     setShowMyPageModal(false);
-    window.alert('회원탈퇴가 완료되었습니다.');
+    showNotice('회원탈퇴가 완료되었습니다.', { tone: 'success' });
     setSession(null);
   }
 
@@ -853,7 +858,7 @@ export default function App() {
         setShowAddUnitModal(true);
       }
     } else if (error) {
-      alert('건물을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      showNotice('건물을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
   }
 
@@ -861,31 +866,29 @@ export default function App() {
     if (!building || !currentUserId || building.user_id !== currentUserId) return;
 
     const unitCount = unitsData.filter((u) => u.building_id === building.id).length;
-    const confirmed = window.confirm(
-      `"${building.name}" 건물을 삭제하시겠습니까?\n\n등록된 호실 ${unitCount}개 및 계약·수납·사진·중개 기록이 모두 함께 삭제되며 되돌릴 수 없습니다.`
-    );
-    if (!confirmed) return;
-
-    const typedName = window.prompt(
-      `실수 방지를 위해 삭제할 건물명 "${building.name}"을 정확히 입력해 주세요.`
-    );
-    if (typedName !== building.name) {
-      if (typedName !== null) {
-        alert('건물명이 일치하지 않아 삭제가 취소되었습니다.');
-      }
-      return;
-    }
-
-    const { error } = await db
-      .from('buildings')
-      .delete()
-      .eq('id', building.id)
-      .eq('user_id', currentUserId);
-
-    if (error) {
-      alert('건물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      return;
-    }
+    let deleted = false;
+    await showConfirm({
+      title: '건물 삭제',
+      message: `"${building.name}" 건물을 삭제하시겠습니까?\n\n등록된 호실 ${unitCount}개 및 계약·수납·사진·중개 기록이 모두 함께 삭제되며 되돌릴 수 없습니다.`,
+      confirmLabel: '건물 삭제',
+      tone: 'danger',
+      requireText: building.name,
+      requireTextLabel: `실수 방지를 위해 삭제할 건물명 "${building.name}"을 정확히 입력해 주세요.`,
+      action: async () => {
+        const { error } = await db
+          .from('buildings')
+          .delete()
+          .eq('id', building.id)
+          .eq('user_id', currentUserId);
+        if (error) {
+          showNotice('건물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          return false;
+        }
+        deleted = true;
+        return true;
+      },
+    });
+    if (!deleted) return;
 
     if (selectedBuildingId === building.id) {
       setSelectedBuildingId('all');
@@ -901,31 +904,29 @@ export default function App() {
     if (ownerId !== currentUserId) return false;
 
     const unitLabel = unit.unit_no || '해당 호실';
-    const confirmed = window.confirm(
-      `"${unitLabel}" 호실을 삭제하시겠습니까?\n\n연결된 계약·수납·점검/계약서 사진·중개 기록이 함께 삭제되며 되돌릴 수 없습니다.`
-    );
-    if (!confirmed) return false;
-
-    const typedUnitNo = window.prompt(
-      `실수 방지를 위해 삭제할 호실 번호 "${unitLabel}"를 정확히 입력해 주세요.`
-    );
-    if (typedUnitNo !== unitLabel) {
-      if (typedUnitNo !== null) {
-        alert('호실 번호가 일치하지 않아 삭제가 취소되었습니다.');
-      }
-      return false;
-    }
-
-    const { error } = await db
-      .from('units')
-      .delete()
-      .eq('id', unit.id)
-      .eq('user_id', currentUserId);
-
-    if (error) {
-      alert('호실을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-      return false;
-    }
+    let deleted = false;
+    await showConfirm({
+      title: '호실 삭제',
+      message: `"${unitLabel}" 호실을 삭제하시겠습니까?\n\n연결된 계약·수납·점검/계약서 사진·중개 기록이 함께 삭제되며 되돌릴 수 없습니다.`,
+      confirmLabel: '호실 삭제',
+      tone: 'danger',
+      requireText: unitLabel,
+      requireTextLabel: `실수 방지를 위해 삭제할 호실 번호 "${unitLabel}"를 정확히 입력해 주세요.`,
+      action: async () => {
+        const { error } = await db
+          .from('units')
+          .delete()
+          .eq('id', unit.id)
+          .eq('user_id', currentUserId);
+        if (error) {
+          showNotice('호실을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          return false;
+        }
+        deleted = true;
+        return true;
+      },
+    });
+    if (!deleted) return false;
 
     resetDetailModalState();
     await fetchDashboardData();
@@ -1128,7 +1129,7 @@ export default function App() {
 
     if (unitErr || !unitRow) {
       setSavingNewUnit(false);
-      alert('호실을 등록하지 못했습니다. 중복된 호실 번호인지 확인해 주세요.');
+      showNotice('호실을 등록하지 못했습니다. 중복된 호실 번호인지 확인해 주세요.');
       return;
     }
 
@@ -1151,7 +1152,7 @@ export default function App() {
 
       if (tenantErr) {
         setSavingNewUnit(false);
-        alert('임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return;
       }
 
@@ -1203,7 +1204,7 @@ export default function App() {
 
       if (leaseErr || !leaseRow) {
         setSavingNewUnit(false);
-        alert('계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return;
       }
 
@@ -1352,7 +1353,7 @@ export default function App() {
   function handleCopyAllNoticeList() {
     const targets = buildingScopedUnits.filter((u) => u.activeLease && u.tenant);
     if (targets.length === 0) {
-      alert('공지 문구를 만들 임대 호실이 없습니다.');
+      showNotice('공지 문구를 만들 임대 호실이 없습니다.', { tone: 'info' });
       return;
     }
     const bName = activeBuilding?.name ? `[${activeBuilding.name}] ` : '';

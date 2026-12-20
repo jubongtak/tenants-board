@@ -40,6 +40,7 @@ import {
   AMOUNT_INPUT_PROPS,
 } from '../../utils/amountInput';
 import { formatDateLong, formatDateShort } from '../../utils/dateFormat';
+import { showNotice, showConfirm } from '../../utils/appDialog';
 
 const PHOTO_STAGE_TABS = [
   { value: 'all', label: '전체' },
@@ -408,15 +409,24 @@ export default function UnitDetailModal({
   async function handleConfirmAndDeleteInspection(insp) {
     if (!insp || !canEditData || deletingInspId === insp.id) return;
     const label = insp.title ? `"${insp.title}" 사진` : '이 현장 사진';
-    const confirmed = window.confirm(
-      `${label}을 삭제하시겠습니까?\n삭제된 사진 기록은 되돌릴 수 없습니다.`
-    );
+    let result = false;
+    const confirmed = await showConfirm({
+      title: '사진 삭제',
+      message: `${label}을 삭제하시겠습니까?\n삭제된 사진 기록은 되돌릴 수 없습니다.`,
+      confirmLabel: '삭제',
+      tone: 'danger',
+      action: async () => {
+        setDeletingInspId(insp.id);
+        setPhotoFeedback('');
+        try {
+          result = await onDeleteInspection?.(insp.id);
+        } finally {
+          setDeletingInspId(null);
+        }
+        return true;
+      },
+    });
     if (!confirmed) return;
-
-    setDeletingInspId(insp.id);
-    setPhotoFeedback('');
-    const result = await onDeleteInspection?.(insp.id);
-    setDeletingInspId(null);
 
     if (result !== false) {
       if (previewInspectionId === insp.id) {
@@ -469,15 +479,24 @@ export default function UnitDetailModal({
   async function handleConfirmAndDeleteListing(item) {
     if (!item || !canEditData || deletingListingId === item.id) return;
     const label = item.broker_name ? `"${item.broker_name}" 중개 매물` : '이 중개 매물';
-    const confirmed = window.confirm(
-      `${label} 기록을 삭제하시겠습니까?\n삭제된 기록은 되돌릴 수 없습니다.`
-    );
+    let ok = false;
+    const confirmed = await showConfirm({
+      title: '중개 기록 삭제',
+      message: `${label} 기록을 삭제하시겠습니까?\n삭제된 기록은 되돌릴 수 없습니다.`,
+      confirmLabel: '삭제',
+      tone: 'danger',
+      action: async () => {
+        setDeletingListingId(item.id);
+        setBrokerFeedback('');
+        try {
+          ok = await onDeleteBrokerListing?.(item.id);
+        } finally {
+          setDeletingListingId(null);
+        }
+        return true;
+      },
+    });
     if (!confirmed) return;
-
-    setDeletingListingId(item.id);
-    setBrokerFeedback('');
-    const ok = await onDeleteBrokerListing?.(item.id);
-    setDeletingListingId(null);
 
     if (ok !== false) {
       if (editingListingId === item.id) {
@@ -1247,7 +1266,7 @@ export default function UnitDetailModal({
                       (inspections || []).length
                     );
                     if (limitError) {
-                      alert(limitError);
+                      showNotice(limitError);
                       e.target.value = '';
                       setPhotoFiles([]);
                       return;
@@ -1378,7 +1397,7 @@ export default function UnitDetailModal({
                                   ? validatePhotoSelection([picked], 0)
                                   : { error: '' };
                                 if (limitError) {
-                                  alert(limitError);
+                                  showNotice(limitError);
                                   e.target.value = '';
                                   setEditInspForm({ ...editInspForm, newFile: null });
                                   return;

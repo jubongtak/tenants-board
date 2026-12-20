@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, CheckCircle2, Search, X } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
+import { showConfirm } from '../../utils/appDialog';
 import {
   loadDaumPostcode,
   pickPostcodeResult,
@@ -65,11 +66,18 @@ export default function BuildingModal({
               const current = (nameRef.current || '').trim();
               if (!current) {
                 setNewBuildingName(buildingName);
-              } else if (
-                current !== buildingName &&
-                window.confirm(`건물 명칭을 '${buildingName}'(으)로 바꿀까요?\n(현재: ${current})`)
-              ) {
-                setNewBuildingName(buildingName);
+              } else if (current !== buildingName) {
+                // 주소 검색 레이어를 먼저 닫은 뒤(뒤로가기 기록 정리) 화면 안 확인창으로 물어봄
+                closePostcode();
+                showConfirm({
+                  title: '건물 명칭 바꾸기',
+                  message: `건물 명칭을 '${buildingName}'(으)로 바꿀까요?\n(현재: ${current})`,
+                  confirmLabel: '바꾸기',
+                  cancelLabel: '그대로 두기',
+                }).then((ok) => {
+                  if (ok) setNewBuildingName(buildingName);
+                });
+                return;
               }
             }
             closePostcode();

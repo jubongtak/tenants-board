@@ -2,6 +2,7 @@ import { useState, useMemo, useCallback, useRef } from 'react';
 import { APP_NAME } from '../lib/supabase';
 import { db } from '../lib/dataClient';
 import useNotificationAcks from './useNotificationAcks';
+import { showNotice, showConfirm } from '../utils/appDialog';
 import { getPaymentStatus, getTaxStatus, formatTaxStatusText } from '../utils/statusLabels';
 import {
   formatYearMonth,
@@ -54,6 +55,7 @@ export default function useBillingAndDashboard({
   const [submitting, setSubmitting] = useState(false);
 
   const fetchSeqRef = useRef(0);
+  const bulkProcessingRef = useRef(false);
 
   const resetDashboardState = useCallback(() => {
     setBuildings([]);
@@ -604,23 +606,9 @@ export default function useBillingAndDashboard({
     [session?.user?.id, currentYearMonth, todayStr]
   );
 
-  const handleBulkGenerateSchedule = useCallback(async () => {
-    if (!canEditData || !session?.user?.id) return;
-    const targets = buildingScopedUnits.filter(
-      (u) => u.status === 'leased' && u.activeLease && !u.currentPayment
-    );
-    if (targets.length === 0) {
-      alert(`${currentMonthLabel} 청구 스케줄을 새로 만들 임대 호실이 없습니다.`);
-      return;
-    }
-    if (
-      !window.confirm(
-        `${currentMonthLabel} 기준으로 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 한 번에 생성할까요?`
-      )
-    ) {
-      return;
-    }
-
+  const runBulkGenerate = useCallback(async (targets) => {
+    if (bulkProcessingRef.current) return false;
+    bulkProcessingRef.current = true;
     setBulkProcessing(true);
     const rows = targets.map((item) => {
       const lease = item.activeLease;
@@ -646,11 +634,38 @@ export default function useBillingAndDashboard({
     });
 
     const { error } = await db.from('rent_invoices_payments').insert(rows);
+    bulkProcessingRef.current = false;
     setBulkProcessing(false);
     if (error) {
-      alert('청구 스케줄을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      showNotice('청구 스케줄을 생성하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      return false;
+    }
+    return true;
+  }, [session?.user?.id, currentYearMonth]);
+
+  const handleBulkGenerateSchedule = useCallback(async () => {
+    if (!canEditData || !session?.user?.id) return;
+    const targets = buildingScopedUnits.filter(
+      (u) => u.status === 'leased' && u.activeLease && !u.currentPayment
+    );
+    if (targets.length === 0) {
+      showNotice(`${currentMonthLabel} 청구 스케줄을 새로 만들 임대 호실이 없습니다.`, { tone: 'info' });
       return;
     }
+    if (bulkProcessingRef.current) return;
+
+    // 확인 후 생성이 끝날 때까지 대화상자를 유지(버튼 비활성)해 중복 생성 방지. 취소 시 아무 것도 하지 않음
+    let created = false;
+    await showConfirm({
+      title: '청구 스케줄 일괄 생성',
+      message: `${currentMonthLabel} 기준으로 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 한 번에 생성할까요?`,
+      confirmLabel: `${targets.length}건 생성`,
+      action: async () => {
+        created = await runBulkGenerate(targets);
+        return created;
+      },
+    });
+    if (!created) return;
     await fetchDashboardData();
     showToast(`${currentMonthLabel} 청구 스케줄 ${targets.length}건이 생성되었습니다.`);
   }, [
@@ -658,11 +673,11 @@ export default function useBillingAndDashboard({
     session?.user?.id,
     buildingScopedUnits,
     currentMonthLabel,
-    currentYearMonth,
-    todayStr,
+    runBulkGenerate,
     fetchDashboardData,
     showToast,
   ]);
+
 
   // 인상 적용 월의 기존 미납 청구액을 인상 금액으로 갱신 (사용자 확인 후)
   const handleSyncScheduledRent = useCallback(
@@ -674,27 +689,31 @@ export default function useBillingAndDashboard({
         currentYearMonth
       );
       if (!syncInfo) return;
-      if (
-        !window.confirm(
+      let updated = false;
+      await showConfirm({
+        title: '인상 청구액 갱신',
+        message:
           `${currentMonthLabel} 청구액을 인상 금액 기준으로 갱신할까요?\n` +
-            `현재 ${syncInfo.storedTotal.toLocaleString()}원 → 갱신 ${syncInfo.expectedTotal.toLocaleString()}원`
-        )
-      ) {
-        return;
-      }
-
-      const { error } = await db
-        .from('rent_invoices_payments')
-        .update({
-          supply_amount: syncInfo.expectedSupplyAmount,
-          vat_amount: syncInfo.expectedVatAmount,
-          total_amount: syncInfo.expectedTotal,
-        })
-        .eq('id', item.currentPayment.id);
-      if (error) {
-        alert('청구액을 갱신하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-        return;
-      }
+          `현재 ${syncInfo.storedTotal.toLocaleString()}원 → 갱신 ${syncInfo.expectedTotal.toLocaleString()}원`,
+        confirmLabel: '갱신',
+        action: async () => {
+          const { error } = await db
+            .from('rent_invoices_payments')
+            .update({
+              supply_amount: syncInfo.expectedSupplyAmount,
+              vat_amount: syncInfo.expectedVatAmount,
+              total_amount: syncInfo.expectedTotal,
+            })
+            .eq('id', item.currentPayment.id);
+          if (error) {
+            showNotice('청구액을 갱신하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+            return false;
+          }
+          updated = true;
+          return true;
+        },
+      });
+      if (!updated) return;
       await fetchDashboardData();
       showToast(`${currentMonthLabel} 청구액이 인상 금액으로 갱신되었습니다.`);
     },

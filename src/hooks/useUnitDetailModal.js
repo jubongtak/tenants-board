@@ -1,5 +1,6 @@
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
 import { db } from '../lib/dataClient';
+import { showNotice, showConfirm } from '../utils/appDialog';
 import {
   INSPECTION_BUCKET,
   attachSignedPhotoUrls,
@@ -75,6 +76,7 @@ export default function useUnitDetailModal({
   const [detailTab, setDetailTab] = useState('info');
   const [savingDetail, setSavingDetail] = useState(false);
   const [endingLease, setEndingLease] = useState(false);
+  const endingLeaseRef = useRef(false);
   const [editForm, setEditForm] = useState(INITIAL_EDIT_FORM);
 
   const [inspections, setInspections] = useState([]);
@@ -177,11 +179,11 @@ export default function useUnitDetailModal({
       // 임대료 인상 합의 ON이면 금액(0 초과)·기준일 필수
       if (detailUnit.activeLease?.id && editForm.next_rent_agreed) {
         if (!(Number(editForm.next_rent_amount) > 0)) {
-          alert('인상 합의 시 인상 후 월 임대료를 0원보다 크게 입력해 주세요.');
+          showNotice('인상 합의 시 인상 후 월 임대료를 0원보다 크게 입력해 주세요.');
           return false;
         }
         if (!editForm.next_rent_effective_date) {
-          alert('인상 합의 시 적용 기준일을 입력해 주세요.');
+          showNotice('인상 합의 시 적용 기준일을 입력해 주세요.');
           return false;
         }
       }
@@ -194,7 +196,7 @@ export default function useUnitDetailModal({
           .update({ memo: editForm.unit_memo.trim() || null })
           .eq('id', detailUnit.id);
         if (unitErr) {
-          alert('호실 메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          showNotice('호실 메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           return false;
         }
 
@@ -210,7 +212,7 @@ export default function useUnitDetailModal({
             })
             .eq('id', detailUnit.tenant.id);
           if (tenantErr) {
-            alert('임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+            showNotice('임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
             return false;
           }
         }
@@ -256,7 +258,7 @@ export default function useUnitDetailModal({
             })
             .eq('id', detailUnit.activeLease.id);
           if (leaseErr) {
-            alert('계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+            showNotice('계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
             return false;
           }
 
@@ -291,7 +293,7 @@ export default function useUnitDetailModal({
               })
               .eq('id', detailUnit.currentPayment.id);
             if (payErr) {
-              alert('청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+              showNotice('청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
               return false;
             }
           }
@@ -313,22 +315,36 @@ export default function useUnitDetailModal({
 
   const handleEndLeaseToVacant = useCallback(async () => {
     if (!detailUnit?.activeLease?.id || !canEditData) return;
-    if (
-      !window.confirm(
-        `${detailUnit.unit_no} (${detailUnit.tenant?.company_name || '임차인'}) 계약을 종료하고 공실로 전환할까요?\n\n과거 계약·수납·점검·중개 기록은 그대로 보존되며, 추후 새 계약을 바로 등록할 수 있습니다.`
-      )
-    ) {
-      return;
-    }
+    if (endingLeaseRef.current) return;
 
     const targetUnitNo = detailUnit.unit_no;
-    setEndingLease(true);
-    await db
-      .from('leases')
-      .update({ status: 'ended', end_date: editForm.end_date || todayStr })
-      .eq('id', detailUnit.activeLease.id);
-    await db.from('units').update({ status: 'vacant' }).eq('id', detailUnit.id);
-    setEndingLease(false);
+    const leaseId = detailUnit.activeLease.id;
+    const unitId = detailUnit.id;
+    let ended = false;
+    // 확인 후 처리가 끝날 때까지 대화상자 유지(중복 실행 방지). 취소 시 아무 것도 바꾸지 않음
+    await showConfirm({
+      title: '계약 종료 · 공실 전환',
+      message: `${targetUnitNo} (${detailUnit.tenant?.company_name || '임차인'}) 계약을 종료하고 공실로 전환할까요?\n\n과거 계약·수납·점검·중개 기록은 그대로 보존되며, 추후 새 계약을 바로 등록할 수 있습니다.`,
+      confirmLabel: '계약 종료',
+      tone: 'danger',
+      action: async () => {
+        endingLeaseRef.current = true;
+        setEndingLease(true);
+        try {
+          await db
+            .from('leases')
+            .update({ status: 'ended', end_date: editForm.end_date || todayStr })
+            .eq('id', leaseId);
+          await db.from('units').update({ status: 'vacant' }).eq('id', unitId);
+          ended = true;
+        } finally {
+          endingLeaseRef.current = false;
+          setEndingLease(false);
+        }
+        return true;
+      },
+    });
+    if (!ended) return;
     setDetailUnit(null);
     await fetchDashboardData();
     showToast(`${targetUnitNo} 계약이 종료되고 공실로 전환되었습니다.`);
@@ -341,7 +357,7 @@ export default function useUnitDetailModal({
       // 업로드 상한(한 번에 10장 · 호실당 30장 · 원본 15MB) 재확인
       const { error: limitError } = validatePhotoSelection(photoFiles, inspections.length);
       if (limitError) {
-        alert(limitError);
+        showNotice(limitError);
         return false;
       }
       setUploadingPhoto(true);
@@ -360,7 +376,7 @@ export default function useUnitDetailModal({
             file = await prepareInspectionPhoto(photoFiles[i]);
           } catch (prepareError) {
             hadUploadError = true;
-            alert(prepareError.message);
+            showNotice(prepareError.message);
             continue;
           }
           const ext = getPhotoExtension(file);
@@ -371,7 +387,7 @@ export default function useUnitDetailModal({
 
           if (uploadError) {
             hadUploadError = true;
-            alert(`사진(${photoFiles[i].name})을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.`);
+            showNotice(`사진(${photoFiles[i].name})을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.`);
             continue;
           }
 
@@ -393,7 +409,7 @@ export default function useUnitDetailModal({
 
         const { error: insertError } = await db.from('unit_inspections').insert(rowsToInsert);
         if (insertError) {
-          alert('사진 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          showNotice('사진 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           return false;
         }
 
@@ -450,7 +466,7 @@ export default function useUnitDetailModal({
             // 교체 사진도 같은 상한·자동 압축 적용
             replacementFile = await prepareInspectionPhoto(editInspForm.newFile);
           } catch (prepareError) {
-            alert(prepareError.message);
+            showNotice(prepareError.message);
             return false;
           }
           const ext = getPhotoExtension(replacementFile);
@@ -460,7 +476,7 @@ export default function useUnitDetailModal({
             .upload(filePath, replacementFile);
 
           if (uploadError) {
-            alert('새 사진을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+            showNotice('새 사진을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.');
             return false;
           }
           nextPhotoUrl = filePath;
@@ -479,7 +495,7 @@ export default function useUnitDetailModal({
         if (updateError) {
           // DB 반영 실패 시 방금 올린 새 파일은 정리
           if (editInspForm.newFile) await removeInspectionFiles([nextPhotoUrl]);
-          alert('사진 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          showNotice('사진 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           return false;
         }
         // 사진을 교체했다면 이전 파일 삭제 (외부에 남지 않도록)
@@ -503,7 +519,7 @@ export default function useUnitDetailModal({
       const targetPhotoPath = inspections.find((insp) => insp.id === inspId)?.photo_path || null;
       const { error } = await db.from('unit_inspections').delete().eq('id', inspId);
       if (error) {
-        alert('사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
       // DB 기록 삭제 후 Storage 원본 파일도 삭제
@@ -547,7 +563,7 @@ export default function useUnitDetailModal({
       });
 
       if (error) {
-        alert('중개 매물을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('중개 매물을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
 
@@ -587,7 +603,7 @@ export default function useUnitDetailModal({
         .eq('id', listingId);
 
       if (error) {
-        alert('중개 매물 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('중개 매물 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
 
@@ -608,7 +624,7 @@ export default function useUnitDetailModal({
         .eq('id', listingId);
 
       if (error) {
-        alert('중개 매물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('중개 매물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
 
@@ -629,7 +645,7 @@ export default function useUnitDetailModal({
         .eq('id', listing.id);
 
       if (error) {
-        alert('매물 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('매물 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return;
       }
       if (detailUnit) await fetchBrokerListings(detailUnit.id);
