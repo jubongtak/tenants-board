@@ -7,6 +7,7 @@ import {
   isPastMonthWithoutRecord,
   isFutureYearMonth,
 } from './leaseHelpers';
+import { formatMonthDay } from './dateFormat';
 
 export const PAYMENT_STATUS_LABELS = {
   no_record: '기록 없음', // 과거 달 + 청구 행 없음
@@ -23,10 +24,6 @@ export const TAX_STATUS_LABELS = {
   issued: '발행완료',
 };
 
-function formatMonthDay(ymd) {
-  if (!ymd || ymd.length < 10) return '';
-  return `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
-}
 
 /**
  * 호실(계약)의 선택 월 납부 상태.
