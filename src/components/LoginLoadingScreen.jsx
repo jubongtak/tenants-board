@@ -10,7 +10,7 @@ export default function LoginLoadingScreen({
       translate="no"
       aria-busy="true"
       aria-live="polite"
-      className="min-h-screen bg-slate-50 bg-[radial-gradient(ellipse_at_top,_rgba(219,234,254,0.72),_transparent_58%)] text-slate-900 flex items-center justify-center p-4"
+      className="min-h-screen bg-slate-50 bg-[radial-gradient(ellipse_at_top,_rgba(219,234,254,0.72),_transparent_58%)] dark:bg-[radial-gradient(ellipse_at_top,_rgba(37,99,235,0.16),_transparent_58%)] text-slate-900 flex items-center justify-center p-4"
     >
       <div className="w-full max-w-sm bg-white/95 backdrop-blur rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-5 animate-fade-up">
         <div className="flex items-center justify-between gap-3">

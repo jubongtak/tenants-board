@@ -3,6 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import AppDialogHost from './components/AppDialogHost.jsx'
+import { startThemeSync } from './utils/theme.js'
+
+// 화면 테마: 시스템 다크모드 변경·다른 탭에서 바꾼 설정을 실시간 반영 (첫 적용은 index.html 인라인 스크립트)
+startThemeSync()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

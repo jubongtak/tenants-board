@@ -1,7 +1,13 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { X, Copy, Check, AlertCircle } from 'lucide-react';
 
-export default function TaxInvoiceModal({
+export default function TaxInvoiceModal(props) {
+  if (!props.selectedInvoiceItem) return null;
+  return <TaxInvoiceDialog {...props} />;
+}
+
+function TaxInvoiceDialog({
   selectedInvoiceItem,
   currentMonthLabel,
   editableTaxEmail,
@@ -16,14 +22,22 @@ export default function TaxInvoiceModal({
   onCopyAllPayload,
   onConfirmTaxIssued,
 }) {
-  if (!selectedInvoiceItem) return null;
+  const dialogRef = useRef(null);
+  // Esc 닫기(기록 중 제외)·Tab 순환·닫힐 때 포커스 복귀 (다른 창과 같은 방식)
+  useDialogKeyboard(dialogRef, { onEscape: onClose, busy: submitting });
 
   return (
     <div
       translate="no"
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="전자세금계산서 발행 준비"
+        className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold text-blue-600">
@@ -36,6 +50,7 @@ export default function TaxInvoiceModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="닫기"
             className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />

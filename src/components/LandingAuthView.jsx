@@ -334,7 +334,7 @@ export default function LandingAuthView({
   return (
     <div
       translate="no"
-      className="min-h-screen bg-slate-50 bg-[radial-gradient(ellipse_at_top_right,_rgba(219,234,254,0.65),_transparent_52%)] text-slate-900 flex flex-col"
+      className="min-h-screen bg-slate-50 bg-[radial-gradient(ellipse_at_top_right,_rgba(219,234,254,0.65),_transparent_52%)] dark:bg-[radial-gradient(ellipse_at_top_right,_rgba(37,99,235,0.16),_transparent_52%)] text-slate-900 flex flex-col"
     >
       <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
@@ -746,7 +746,7 @@ export default function LandingAuthView({
                     type="button"
                     onClick={() => handleOAuthLogin('kakao')}
                     disabled={Boolean(oauthStarting) || authSubmitting}
-                    className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#FEE500] hover:brightness-95 disabled:opacity-60 text-black/85 text-sm font-semibold rounded-xl transition cursor-pointer"
+                    className="theme-keep min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#FEE500] hover:brightness-95 disabled:opacity-60 text-black/85 text-sm font-semibold rounded-xl transition cursor-pointer"
                   >
                     <KakaoLogo />
                     <span>{oauthStarting === 'kakao' ? '연결 중...' : '카카오로 계속하기'}</span>

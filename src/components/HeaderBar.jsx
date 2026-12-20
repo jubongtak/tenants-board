@@ -24,7 +24,11 @@ import {
   SlidersHorizontal,
   BookOpen,
   Sparkles,
+  Sun,
+  Moon,
+  Monitor,
 } from 'lucide-react';
+import { THEME_OPTIONS, setThemePreference, useThemePreference } from '../utils/theme';
 import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
 import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
@@ -111,6 +115,7 @@ export default function HeaderBar({
       : notificationItems.reduce((sum, item) => sum + Number(item.count || 0), 0);
   const visibleNotificationItems = notificationItems.filter((item) => Number(item.count || 0) > 0);
 
+  const { preference: themePreference, resolved: themeResolved } = useThemePreference();
   const closeDrawer = () => {
     setIsNavDrawerOpen(false);
     setDrawerView('main');
@@ -720,6 +725,58 @@ export default function HeaderBar({
                   >
                     <X className="w-4 h-4" />
                   </button>
+                </div>
+
+                {/* 화면 테마: 이 기기에만 저장 (계정·서버 저장 없음 → viewer·체험 모드도 사용) */}
+                <div className="px-3.5 py-3 rounded-2xl border border-slate-200 space-y-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      {themeResolved === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                    </div>
+                    <div>
+                      <div id="theme-setting-title" className="text-xs font-extrabold text-slate-900">
+                        화면 테마
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">이 기기에만 적용됩니다.</p>
+                    </div>
+                  </div>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="theme-setting-title"
+                    className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100"
+                  >
+                    {THEME_OPTIONS.map((opt) => {
+                      const selected = themePreference === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={selected}
+                          onClick={() => setThemePreference(opt.value)}
+                          className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-lg text-[11px] leading-tight whitespace-nowrap font-bold transition cursor-pointer ${
+                            selected
+                              ? 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {opt.value === 'system' ? (
+                            <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          ) : opt.value === 'light' ? (
+                            <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          ) : (
+                            <Moon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                          )}
+                          <span>{opt.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {themePreference === 'system' && (
+                    <p className="text-[11px] text-slate-500">
+                      지금 기기 설정에 따라 {themeResolved === 'dark' ? '다크' : '라이트'} 모드로 보입니다.
+                    </p>
+                  )}
                 </div>
 
                 <button
