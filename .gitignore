@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# 환경 변수 (값은 Vercel 프로젝트 설정·로컬 파일에만 보관)
+.env
+.env.*
+!.env.example
