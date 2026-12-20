@@ -12,12 +12,16 @@ import {
   getUnitBillingSummary,
   getScheduledRentSyncInfo,
   formatPhoneDisplay,
-  getPaymentScheduleInfo,
   getLeaseRenewalInfo,
   getTaxInvoiceDisplayStatus,
-  isPastMonthWithoutRecord,
 } from '../utils/leaseHelpers';
 import { getCardPreBillingState } from '../utils/preBilling';
+import {
+  getPaymentStatus,
+  getTaxStatus,
+  formatTaxStatusText,
+  PAYMENT_STATUS_TONE,
+} from '../utils/statusLabels';
 
 export default function UnitCard({
   item,
@@ -39,11 +43,18 @@ export default function UnitCard({
   const tenant = item.tenant;
   const payment = item.currentPayment;
   const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
-  // 과거 달 + 청구 행 없음: 미납·납부일 경과·청구 지연 대신 '기록 없음'(중립) 표시
-  const isNoRecord = isPastMonthWithoutRecord(lease, payment, currentYearMonth, todayStr);
-  const scheduleInfo = isNoRecord
-    ? null
-    : getPaymentScheduleInfo(lease, payment, selectedYear, selectedMonth, todayStr);
+  // 납부 상태 라벨은 요약·필터칩과 같은 단일 헬퍼(statusLabels)로 판정
+  const status = getPaymentStatus(
+    lease,
+    payment,
+    currentYearMonth,
+    selectedYear,
+    selectedMonth,
+    todayStr
+  );
+  const isNoRecord = status?.key === 'no_record';
+  const isOverdue = status?.key === 'overdue';
+  const scheduleInfo = isNoRecord ? null : status?.scheduleInfo;
   const preBilling = isNoRecord
     ? null
     : item.preBillingInfo ||
@@ -59,8 +70,11 @@ export default function UnitCard({
   const scheduledRentSync = getScheduledRentSyncInfo(lease, payment, currentYearMonth);
 
   const isPaid = Boolean(payment?.is_paid);
-  // 과거 'prepaid_skip' 값은 미발행(미납 행) 또는 확인 필요(입금완료 행)로 표시
-  const taxStatus = getTaxInvoiceDisplayStatus(payment);
+  // 과거 'prepaid_skip' 값은 getTaxInvoiceDisplayStatus 에서 정리됨
+  const taxDisplay = getTaxInvoiceDisplayStatus(payment);
+  const taxStatusText = formatTaxStatusText(
+    getTaxStatus(lease, payment, status?.key, status?.preBilling)
+  );
 
   const ddayBadgeClass =
     renewalInfo?.tier === 'd30'
@@ -113,23 +127,21 @@ export default function UnitCard({
                   }`}
                 >
                   {preBilling.isOverdueIssue
-                    ? `${preBilling.issueDay}일 청구 +${preBilling.overdueIssueDays}일 지연`
-                    : `${preBilling.issueDay}일 청구 발행 필요`}
+                    ? `청구 발행 ${preBilling.overdueIssueDays}일 지연`
+                    : `${preBilling.issueDay}일 청구 발행필요`}
                 </span>
               )}
               {preBilling && !preBilling.isDueOrToday && (
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-indigo-50/70 text-indigo-700 border border-indigo-200/70 shrink-0 whitespace-nowrap">
-                  {preBilling.awaitingMonthEndPayment
-                    ? '청구완료 · 입금대기'
-                    : `매월 ${preBilling.issueDay}일 선청구`}
+                  {`매월 ${preBilling.issueDay}일 선청구`}
                 </span>
               )}
-              {scheduleInfo?.isOverdue && !preBilling?.awaitingMonthEndPayment && (
+              {isOverdue && (
                 <span className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-rose-50 text-rose-700 border border-rose-200 shrink-0 whitespace-nowrap">
-                  미납 {scheduleInfo.overdueDays}일 경과
+                  납부일 {status.overdueDays}일 경과
                 </span>
               )}
-              {scheduleInfo?.hasPayDay && !scheduleInfo.isOverdue && (
+              {scheduleInfo?.hasPayDay && !isOverdue && (
                 <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 text-slate-700 shrink-0 whitespace-nowrap">
                   매월 {scheduleInfo.payDay}일
                 </span>
@@ -192,7 +204,7 @@ export default function UnitCard({
                 aria-label="안내 문자 모달 열기"
                 title="안내 문자 보내기"
                 className={`w-9 h-9 inline-flex items-center justify-center rounded-xl border transition cursor-pointer ${
-                  scheduleInfo?.isOverdue
+                  isOverdue
                     ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200'
                     : 'bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200/80'
                 }`}
@@ -230,33 +242,22 @@ export default function UnitCard({
             </div>
 
             <div className="text-right shrink-0 space-y-1">
-              {isNoRecord ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
-                  <span>기록 없음</span>
-                </span>
-              ) : isPaid ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-100/80 text-emerald-800 whitespace-nowrap">
-                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  <span>입금완료</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-100/80 text-amber-800 whitespace-nowrap">
-                  <Clock className="w-3.5 h-3.5 shrink-0" />
-                  <span>{preBilling?.awaitingMonthEndPayment ? '입금대기' : '미납'}</span>
+              {status && (
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap ${
+                    PAYMENT_STATUS_TONE[status.key]
+                  }`}
+                >
+                  {status.key === 'paid' ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  ) : status.key !== 'no_record' ? (
+                    <Clock className="w-3.5 h-3.5 shrink-0" />
+                  ) : null}
+                  <span>{status.label}</span>
                 </span>
               )}
               <div className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
-                {isNoRecord
-                  ? '청구 내역 없음'
-                  : taxStatus === 'issued'
-                  ? preBilling?.isBilled
-                    ? '청구 발행완료'
-                    : '계산서 발행완료'
-                  : taxStatus === 'needs_check'
-                  ? '계산서 확인 필요'
-                  : preBilling
-                  ? `${preBilling.issueDay}일 청구 예정`
-                  : '계산서 미발행'}
+                {taxStatusText}
               </div>
             </div>
           </div>
@@ -319,7 +320,7 @@ export default function UnitCard({
             type="button"
             onClick={() => onOpenTaxModal(item)}
             className={`min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl text-xs font-bold border transition whitespace-nowrap cursor-pointer ${
-              taxStatus === 'issued'
+              taxDisplay === 'issued'
                 ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
                 : preBilling?.isDueOrToday
                 ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'
@@ -328,7 +329,7 @@ export default function UnitCard({
           >
             <FileText className="w-3.5 h-3.5 shrink-0" />
             <span>
-              {taxStatus === 'issued'
+              {taxDisplay === 'issued'
                 ? '계산서 확인'
                 : preBilling
                 ? '선청구 발행'

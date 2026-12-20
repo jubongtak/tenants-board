@@ -32,7 +32,6 @@ import {
   addMonthsToDateStr,
   DEFAULT_LEASE_TERM_MONTHS,
   LEASE_TERM_OPTIONS,
-  isTaxInvoicePending,
   isPastMonthWithoutRecord,
   isFutureYearMonth,
 } from './utils/leaseHelpers';
@@ -48,6 +47,7 @@ import SummarySection from './components/SummarySection';
 import FilterBar from './components/FilterBar';
 import EmptyDashboardState from './components/EmptyDashboardState';
 import LoadingDashboardSkeleton from './components/LoadingDashboardSkeleton';
+import { getPaymentStatus, getTaxStatus } from './utils/statusLabels';
 import UnitCard from './components/UnitCard';
 import UnitListRow, { UnitListHeader } from './components/UnitListRow';
 import DemoModeBanner from './components/DemoModeBanner';
@@ -1203,26 +1203,22 @@ export default function App() {
           );
         return Boolean(item.activeLease && pb?.isDueOrToday);
       }
-      if (filter === 'unpaid') {
-        if (isNoRecord) return false;
-        return item.activeLease && (!item.currentPayment || !item.currentPayment.is_paid);
-      }
-      if (filter === 'overdue') {
-        if (isNoRecord) return false;
-        const sc = getPaymentScheduleInfo(
+      // 납부·계산서 상태 필터는 카드·리스트 배지와 같은 단일 헬퍼로 판정
+      if (filter === 'unpaid' || filter === 'scheduled' || filter === 'overdue' || filter === 'tax_needed') {
+        const st = getPaymentStatus(
           item.activeLease,
           item.currentPayment,
+          currentYearMonth,
           selectedYear,
           selectedMonth,
           todayStr
         );
-        return Boolean(item.activeLease && sc?.isOverdue);
-      }
-      if (filter === 'tax_needed') {
+        if (!st) return false;
+        if (filter === 'unpaid') return st.key === 'awaiting';
+        if (filter === 'scheduled') return st.key === 'scheduled';
+        if (filter === 'overdue') return st.key === 'overdue';
         return (
-          item.currentPayment &&
-          item.currentPayment.is_paid &&
-          isTaxInvoicePending(item.currentPayment)
+          getTaxStatus(item.activeLease, item.currentPayment, st.key, st.preBilling)?.key === 'needed'
         );
       }
       if (filter === 'expiring_90') {

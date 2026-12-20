@@ -1,0 +1,103 @@
+// 납부·세금계산서 상태 라벨 단일 기준 (카드·리스트·요약·필터칩·입금 모달 공통)
+// 표시 라벨만 정하며 DB 값(is_paid, tax_invoice_status)이나 금액 계산은 바꾸지 않는다.
+import {
+  getPaymentScheduleInfo,
+  getPreBillingInfo,
+  getTaxInvoiceDisplayStatus,
+  isPastMonthWithoutRecord,
+  isFutureYearMonth,
+} from './leaseHelpers';
+
+export const PAYMENT_STATUS_LABELS = {
+  no_record: '기록 없음', // 과거 달 + 청구 행 없음
+  scheduled: '청구예정', // 청구(발행)일 전 또는 도래 전 달
+  awaiting: '입금대기', // 청구 완료 후 납부일 전
+  overdue: '납부일 경과', // 납부일 지남 + 미입금
+  paid: '입금완료',
+};
+
+export const TAX_STATUS_LABELS = {
+  none: '청구 내역 없음',
+  before: '발행 예정일 전',
+  needed: '발행필요',
+  issued: '발행완료',
+};
+
+function formatMonthDay(ymd) {
+  if (!ymd || ymd.length < 10) return '';
+  return `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
+}
+
+/**
+ * 호실(계약)의 선택 월 납부 상태.
+ * - overdue 판정은 기존 getPaymentScheduleInfo.isOverdue 를 그대로 사용 (요약 집계와 동일)
+ * - 선청구 계약: 청구 계산서 발행(issued) 후 → 입금대기, 발행 전 → 청구예정
+ * - 일반 계약: 청구 행이 있고 도래한 달(현재·과거) → 입금대기, 미래 달이거나 청구 행 없음 → 청구예정
+ */
+export function getPaymentStatus(lease, payment, yearMonth, year, month, todayStr) {
+  if (!lease) return null;
+  const scheduleInfo = getPaymentScheduleInfo(lease, payment, year, month, todayStr);
+  const preBilling = getPreBillingInfo(lease, payment, year, month, todayStr);
+
+  let key;
+  if (isPastMonthWithoutRecord(lease, payment, yearMonth, todayStr)) key = 'no_record';
+  else if (payment?.is_paid) key = 'paid';
+  else if (scheduleInfo?.isOverdue) key = 'overdue';
+  else if (preBilling) key = preBilling.isBilled ? 'awaiting' : 'scheduled';
+  else if (!payment || isFutureYearMonth(yearMonth, todayStr)) key = 'scheduled';
+  else key = 'awaiting';
+
+  return {
+    key,
+    label: PAYMENT_STATUS_LABELS[key],
+    overdueDays: key === 'overdue' ? scheduleInfo?.overdueDays || 0 : 0,
+    scheduleInfo,
+    preBilling,
+  };
+}
+
+/**
+ * 세금계산서 상태 (발행 기준 함께 표기).
+ * - 일반 계약: 입금 확인 후 발행 → 미입금이면 '발행 예정일 전', 입금 후 미발행이면 '발행필요'
+ * - 선청구 계약: 발행일(매월 N일) 전 '발행 예정일 전', 당일·이후 미발행 '발행필요'
+ */
+export function getTaxStatus(lease, payment, paymentStatusKey, preBilling) {
+  if (!lease) return null;
+  if (paymentStatusKey === 'no_record') {
+    return { key: 'none', label: TAX_STATUS_LABELS.none, basis: '' };
+  }
+  const display = getTaxInvoiceDisplayStatus(payment);
+  if (display === 'issued') {
+    const issuedDate = payment?.tax_invoice_issued_date || payment?.tax_invoice_billed_date || '';
+    return { key: 'issued', label: TAX_STATUS_LABELS.issued, basis: formatMonthDay(issuedDate) };
+  }
+  if (display === 'needs_check') {
+    // 과거 'prepaid_skip' 잔재(입금완료 행): 실제 발행 여부 확인 필요 → 발행필요로 집계
+    return { key: 'needed', label: TAX_STATUS_LABELS.needed, basis: '확인' };
+  }
+  if (preBilling) {
+    const basis = formatMonthDay(preBilling.scheduledIssueDate);
+    return preBilling.isDueOrToday
+      ? { key: 'needed', label: TAX_STATUS_LABELS.needed, basis: `${basis} 기준` }
+      : { key: 'before', label: TAX_STATUS_LABELS.before, basis };
+  }
+  return payment?.is_paid
+    ? { key: 'needed', label: TAX_STATUS_LABELS.needed, basis: '입금 후' }
+    : { key: 'before', label: TAX_STATUS_LABELS.before, basis: '입금 후' };
+}
+
+export function formatTaxStatusText(taxStatus) {
+  if (!taxStatus) return '';
+  if (taxStatus.key === 'none') return taxStatus.label;
+  const text = `계산서 ${taxStatus.label}`;
+  return taxStatus.basis ? `${text} · ${taxStatus.basis}` : text;
+}
+
+// 상태 배지 색상 (카드·리스트 공통)
+export const PAYMENT_STATUS_TONE = {
+  no_record: 'bg-slate-100 text-slate-500 border border-slate-200',
+  scheduled: 'bg-sky-50 text-sky-700 border border-sky-200',
+  awaiting: 'bg-amber-100/80 text-amber-800',
+  overdue: 'bg-rose-100/80 text-rose-700',
+  paid: 'bg-emerald-100/80 text-emerald-800',
+};

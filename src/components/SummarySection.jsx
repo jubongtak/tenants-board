@@ -92,13 +92,14 @@ export default function SummarySection({
 
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] tabular-nums">
             <span className="text-emerald-700 font-semibold">
-              완납 {formatKoreanAmountPreview(summary.paidAmountSum)} ({summary.paidCount})
+              입금완료 {formatKoreanAmountPreview(summary.paidAmountSum)} ({summary.paidCount})
             </span>
             <span className="text-amber-700 font-medium">
-              예정·대기 {formatKoreanAmountPreview(summary.scheduledAmountSum)}
+              청구예정·입금대기 {formatKoreanAmountPreview(summary.scheduledAmountSum)} (
+              {Number(summary.scheduledCount || 0) + Number(summary.awaitingCount || 0)})
             </span>
             <span className="text-rose-700 font-semibold">
-              경과 {formatKoreanAmountPreview(summary.overdueAmountSum)} ({summary.overdueCount})
+              납부일 경과 {formatKoreanAmountPreview(summary.overdueAmountSum)} ({summary.overdueCount})
             </span>
           </div>
         </div>
@@ -115,14 +116,16 @@ export default function SummarySection({
           </div>
           <div className="flex items-baseline gap-3 tabular-nums">
             <span className="text-xl sm:text-2xl font-extrabold text-slate-900">
-              미납 {summary.unpaidCount}건
+              납부일 경과 {summary.overdueCount}건
             </span>
             <span className="text-sm font-extrabold text-amber-700">
-              · 계산서 발행 {summary.unissuedTaxCount}건
+              · 계산서 발행필요 {summary.taxNeededCount}건
             </span>
           </div>
           <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span>납부일 경과 {summary.overdueCount}건</span>
+            <span>입금대기 {summary.awaitingCount}건</span>
+            <span>·</span>
+            <span>청구예정 {summary.scheduledCount}건</span>
             <span>·</span>
             <span>만기 90일내 {summary.expiring90Count}건</span>
             {summary.preBillingDueCount > 0 && (

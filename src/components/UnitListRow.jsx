@@ -3,12 +3,15 @@ import { Settings, CheckCircle2, Clock, Building2 } from 'lucide-react';
 import {
   getUnitBillingSummary,
   getScheduledRentSyncInfo,
-  getPaymentScheduleInfo,
   getLeaseRenewalInfo,
-  getTaxInvoiceDisplayStatus,
-  isPastMonthWithoutRecord,
 } from '../utils/leaseHelpers';
 import { getCardPreBillingState } from '../utils/preBilling';
+import {
+  getPaymentStatus,
+  getTaxStatus,
+  formatTaxStatusText,
+  PAYMENT_STATUS_TONE,
+} from '../utils/statusLabels';
 
 // 리스트(컴팩트) 보기 헤더: PC 폭에서만 표시, 각 열 너비는 UnitListRow 와 동일
 export function UnitListHeader({ shortMonthLabel }) {
@@ -41,11 +44,17 @@ export default function UnitListRow({
   const payment = item.currentPayment;
   // 금액·상태 계산은 카드 보기와 동일한 공통 함수 사용
   const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
-  // 과거 달 + 청구 행 없음: 미납·납부일 경과·청구 지연 대신 '기록 없음'(중립) 표시
-  const isNoRecord = isPastMonthWithoutRecord(lease, payment, currentYearMonth, todayStr);
-  const scheduleInfo = isNoRecord
-    ? null
-    : getPaymentScheduleInfo(lease, payment, selectedYear, selectedMonth, todayStr);
+  // 납부 상태 라벨은 요약·필터칩과 같은 단일 헬퍼(statusLabels)로 판정
+  const status = getPaymentStatus(
+    lease,
+    payment,
+    currentYearMonth,
+    selectedYear,
+    selectedMonth,
+    todayStr
+  );
+  const isNoRecord = status?.key === 'no_record';
+  const isOverdue = status?.key === 'overdue';
   const preBilling = isNoRecord
     ? null
     : item.preBillingInfo ||
@@ -57,19 +66,9 @@ export default function UnitListRow({
   );
   const scheduledRentSync = getScheduledRentSyncInfo(lease, payment, currentYearMonth);
   const isPaid = Boolean(payment?.is_paid);
-  const taxStatus = getTaxInvoiceDisplayStatus(payment);
-
-  const taxLabel = isNoRecord
-    ? '청구 내역 없음'
-    : taxStatus === 'issued'
-      ? preBilling?.isBilled
-        ? '청구 발행완료'
-        : '계산서 발행완료'
-      : taxStatus === 'needs_check'
-      ? '계산서 확인 필요'
-      : preBilling
-      ? `${preBilling.issueDay}일 청구 예정`
-      : '계산서 미발행';
+  const taxLabel = formatTaxStatusText(
+    getTaxStatus(lease, payment, status?.key, status?.preBilling)
+  );
 
   const showBuildingName =
     selectedBuildingId === 'all' && buildingsCount > 1 && item.buildings?.name;
@@ -118,13 +117,13 @@ export default function UnitListRow({
               }`}
             >
               {preBilling.isOverdueIssue
-                ? `청구 +${preBilling.overdueIssueDays}일 지연`
-                : `${preBilling.issueDay}일 청구 필요`}
+                ? `청구 발행 ${preBilling.overdueIssueDays}일 지연`
+                : `${preBilling.issueDay}일 청구 발행필요`}
             </span>
           )}
-          {scheduleInfo?.isOverdue && !preBilling?.awaitingMonthEndPayment && (
+          {isOverdue && (
             <span className={`${BADGE_BASE} bg-rose-50 text-rose-700 border border-rose-200`}>
-              미납 {scheduleInfo.overdueDays}일
+              납부일 {status.overdueDays}일 경과
             </span>
           )}
           {lease?.next_rent_agreed && (
@@ -167,19 +166,18 @@ export default function UnitListRow({
           <div className="sm:w-28 flex flex-col items-start sm:items-center gap-0.5 min-w-0">
             {lease ? (
               <>
-                {isNoRecord ? (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-slate-100 text-slate-500 border border-slate-200 whitespace-nowrap">
-                    기록 없음
-                  </span>
-                ) : isPaid ? (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100/80 text-emerald-800 whitespace-nowrap">
-                    <CheckCircle2 className="w-3 h-3 shrink-0" />
-                    입금완료
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-100/80 text-amber-800 whitespace-nowrap">
-                    <Clock className="w-3 h-3 shrink-0" />
-                    {preBilling?.awaitingMonthEndPayment ? '입금대기' : '미납'}
+                {status && (
+                  <span
+                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${
+                      PAYMENT_STATUS_TONE[status.key]
+                    }`}
+                  >
+                    {status.key === 'paid' ? (
+                      <CheckCircle2 className="w-3 h-3 shrink-0" />
+                    ) : status.key !== 'no_record' ? (
+                      <Clock className="w-3 h-3 shrink-0" />
+                    ) : null}
+                    {status.label}
                   </span>
                 )}
                 <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">

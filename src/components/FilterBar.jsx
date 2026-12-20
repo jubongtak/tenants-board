@@ -22,8 +22,9 @@ export default function FilterBar({
   const filterTabs = [
     { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
     { key: 'overdue', label: `납부일 경과 (${summary.overdueCount})` },
-    { key: 'unpaid', label: `입금대기 (${summary.unpaidCount})` },
-    { key: 'tax_needed', label: `계산서 발행필요 (${summary.unissuedTaxCount})` },
+    { key: 'unpaid', label: `입금대기 (${summary.awaitingCount})` },
+    { key: 'scheduled', label: `청구예정 (${summary.scheduledCount})` },
+    { key: 'tax_needed', label: `계산서 발행필요 (${summary.taxNeededCount})` },
     { key: 'expiring_90', label: `만기 90일내 (${summary.expiring90Count})` },
     { key: 'auto_renewed', label: `묵시적 갱신 (${summary.autoRenewedCount})` },
     { key: 'special', label: '인상예정·선청구' },
@@ -84,7 +85,7 @@ export default function FilterBar({
                 className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
-                <span>미납 일괄 입금</span>
+                <span>입금 전 일괄 입금</span>
               </button>
             )}
             {canEditData && summary.unpaidCount > 0 && isFutureMonth && (

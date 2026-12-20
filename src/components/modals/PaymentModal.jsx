@@ -87,6 +87,12 @@ export default function PaymentModal({
               {currentMonthLabel} 청구액{' '}
               <strong className="text-slate-800">{expectedTotal.toLocaleString()}원</strong>
             </p>
+            {paymentModalItem.statusLabel && (
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                현재 상태 <strong className="text-slate-700">{paymentModalItem.statusLabel}</strong>
+                {paymentModalItem.taxStatusText ? ` · ${paymentModalItem.taxStatusText}` : ''}
+              </p>
+            )}
           </div>
           <button
             type="button"
@@ -225,7 +231,7 @@ export default function PaymentModal({
               onClick={onCancelPayment}
               className="w-full min-h-[40px] py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition cursor-pointer"
             >
-              입금 취소 (미납으로 되돌리기)
+              입금 취소 (입금 전 상태로 되돌리기)
             </button>
           )}
         </div>

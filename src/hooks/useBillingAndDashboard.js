@@ -2,13 +2,13 @@ import { useState, useMemo, useCallback, useRef } from 'react';
 import { APP_NAME } from '../lib/supabase';
 import { db } from '../lib/dataClient';
 import useNotificationAcks from './useNotificationAcks';
+import { getPaymentStatus, getTaxStatus, formatTaxStatusText } from '../utils/statusLabels';
 import {
   formatYearMonth,
   getUnitBillingSummary,
   getScheduledRentSyncInfo,
   compareUnitNo,
   extractPhoneCandidate,
-  getPaymentScheduleInfo,
   getLeaseRenewalInfo,
   getPreBillingInfo,
   getActiveTaxEventsForDate,
@@ -255,6 +255,9 @@ export default function useBillingAndDashboard({
     let autoRenewedCount = 0;
     let missingScheduleCount = 0;
     let noRecordCount = 0;
+    let scheduledCount = 0;
+    let awaitingCount = 0;
+    let taxNeededCount = 0;
 
     buildingScopedUnits.forEach((item) => {
       if (item.status === 'leased' && item.activeLease) {
@@ -270,23 +273,17 @@ export default function useBillingAndDashboard({
         currentTotalRent += displayedRent;
         currentTotalMaint += displayedMaint;
 
-        // 과거 달 + 청구 행 없음: '기록 없음'으로 보고 미납·경과·청구 지연 집계에서 제외
-        const isNoRecord = isPastMonthWithoutRecord(
+        // 납부·계산서 상태는 카드·리스트·필터칩과 같은 단일 헬퍼로 판정
+        const status = getPaymentStatus(
           lease,
           item.currentPayment,
           currentYearMonth,
-          todayStr
-        );
-        const scheduleInfo = getPaymentScheduleInfo(
-          lease,
-          item.currentPayment,
           selectedYear,
           selectedMonth,
           todayStr
         );
-        const preBilling =
-          item.preBillingInfo ||
-          getPreBillingInfo(lease, item.currentPayment, selectedYear, selectedMonth, todayStr);
+        const isNoRecord = status.key === 'no_record';
+        const preBilling = status.preBilling;
 
         if (!isNoRecord && preBilling?.isDueOrToday) {
           preBillingDueCount += 1;
@@ -296,12 +293,11 @@ export default function useBillingAndDashboard({
         if (renewalInfo?.isAutoRenewed) autoRenewedCount += 1;
         if (renewalInfo && renewalInfo.diffDays <= 90) expiring90Count += 1;
 
-        const isPaid = Boolean(item.currentPayment?.is_paid);
         if (!item.currentPayment) missingScheduleCount += 1;
 
-        if (isNoRecord) {
+        if (status.key === 'no_record') {
           noRecordCount += 1;
-        } else if (isPaid) {
+        } else if (status.key === 'paid') {
           paidCount += 1;
           paidAmountSum +=
             item.currentPayment?.paid_amount != null
@@ -309,10 +305,12 @@ export default function useBillingAndDashboard({
               : totalBilled;
         } else {
           unpaidCount += 1;
-          if (scheduleInfo?.isOverdue) {
+          if (status.key === 'overdue') {
             overdueCount += 1;
             overdueAmountSum += totalBilled;
           } else {
+            if (status.key === 'awaiting') awaitingCount += 1;
+            else scheduledCount += 1;
             scheduledAmountSum += totalBilled;
           }
         }
@@ -322,6 +320,10 @@ export default function useBillingAndDashboard({
           isTaxInvoicePending(item.currentPayment)
         ) {
           unissuedTaxCount += 1;
+        }
+
+        if (getTaxStatus(lease, item.currentPayment, status.key, preBilling)?.key === 'needed') {
+          taxNeededCount += 1;
         }
       } else {
         vacantCount += 1;
@@ -354,6 +356,9 @@ export default function useBillingAndDashboard({
       autoRenewedCount,
       missingScheduleCount,
       noRecordCount,
+      scheduledCount,
+      awaitingCount,
+      taxNeededCount,
     };
   }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr]);
 
@@ -388,14 +393,14 @@ export default function useBillingAndDashboard({
           key: 'overdue',
           filterKey: 'overdue',
           title: '납부일 경과 (연체 확인)',
-          subtitle: '약정 납부일이 지난 미납 호실',
+          subtitle: '약정 납부일이 지나고 입금 전인 호실',
           count: summary.overdueCount,
         },
         {
           key: 'tax_needed',
           filterKey: 'tax_needed',
           title: '세금계산서 발행 필요',
-          subtitle: '입금 완료 후 계산서 미발행 건',
+          subtitle: '입금 완료 후 계산서 발행필요 건',
           count: summary.unissuedTaxCount,
         },
         {
@@ -635,12 +640,12 @@ export default function useBillingAndDashboard({
         !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr)
     );
     if (unpaidItems.length === 0) {
-      alert(`${currentMonthLabel} 미납 호실이 없습니다.`);
+      alert(`${currentMonthLabel} 입금 처리할 호실이 없습니다.`);
       return;
     }
     if (
       !window.confirm(
-        `${currentMonthLabel} 미납 ${unpaidItems.length}개 호실을 오늘(${todayStr}) 입금완료로 일괄 처리할까요?`
+        `${currentMonthLabel} 입금 전(청구예정·입금대기·납부일 경과) ${unpaidItems.length}개 호실을 오늘(${todayStr}) 입금완료로 일괄 처리할까요?`
       )
     ) {
       return;
@@ -684,6 +689,18 @@ export default function useBillingAndDashboard({
       ) {
         return;
       }
+      // 모달에 표시할 상태는 카드·리스트와 같은 헬퍼로, 청구 행 자동 생성 전 기준으로 판정
+      const status = getPaymentStatus(
+        item.activeLease,
+        item.currentPayment,
+        currentYearMonth,
+        selectedYear,
+        selectedMonth,
+        todayStr
+      );
+      const taxStatusText = formatTaxStatusText(
+        getTaxStatus(item.activeLease, item.currentPayment, status?.key, status?.preBilling)
+      );
       const payment = await ensurePaymentRecord(item);
       if (!payment) return;
       const preBilling = getPreBillingInfo(
@@ -693,7 +710,13 @@ export default function useBillingAndDashboard({
         selectedMonth,
         todayStr
       );
-      setPaymentModalItem({ ...item, currentPayment: payment, preBillingInfo: preBilling });
+      setPaymentModalItem({
+        ...item,
+        currentPayment: payment,
+        preBillingInfo: preBilling,
+        statusLabel: status?.label || '',
+        taxStatusText,
+      });
       setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
       setPaidAmountInput(
         payment.paid_amount != null ? String(payment.paid_amount) : String(payment.total_amount || 0)
