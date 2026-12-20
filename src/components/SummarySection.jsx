@@ -23,7 +23,13 @@ function KpiTile({ label, count, amount, tone, sub }) {
   );
 }
 
-export default function SummarySection({ summary, todaySummary, currentMonthLabel, shortMonthLabel }) {
+export default function SummarySection({
+  summary,
+  todaySummary,
+  currentMonthLabel,
+  shortMonthLabel,
+  onOpenTodayTask,
+}) {
   const grandBilled =
     Number(summary.paidAmountSum || 0) +
     Number(summary.overdueAmountSum || 0) +
@@ -82,18 +88,37 @@ export default function SummarySection({ summary, todaySummary, currentMonthLabe
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-1 mt-1.5">
-            {todayItems.map((it) => (
-              <div key={it.key} className="flex items-baseline justify-between gap-2 min-w-0">
-                <span className="text-[11px] text-slate-600 truncate">{it.label}</span>
-                <span
-                  className={`text-sm font-extrabold tabular-nums ${
-                    it.count > 0 ? it.tone : 'text-slate-400'
-                  }`}
+            {todayItems.map((it) => {
+              const clickable = it.count > 0 && Boolean(onOpenTodayTask);
+              const inner = (
+                <>
+                  <span className="text-[11px] text-slate-600 truncate">{it.label}</span>
+                  <span
+                    className={`text-sm font-extrabold tabular-nums ${
+                      it.count > 0 ? it.tone : 'text-slate-400'
+                    } ${clickable ? 'underline decoration-dotted underline-offset-2' : ''}`}
+                  >
+                    {it.count}건
+                  </span>
+                </>
+              );
+              // 건수가 있을 때만 눌러서 대상 목록 창 열기 (0건은 표시만)
+              return clickable ? (
+                <button
+                  key={it.key}
+                  type="button"
+                  onClick={() => onOpenTodayTask({ key: it.key, label: it.label })}
+                  aria-label={`${it.label} ${it.count}건 대상 보기`}
+                  className="flex items-baseline justify-between gap-2 min-w-0 -mx-1 px-1 py-0.5 rounded-md hover:bg-slate-50 text-left cursor-pointer"
                 >
-                  {it.count}건
-                </span>
-              </div>
-            ))}
+                  {inner}
+                </button>
+              ) : (
+                <div key={it.key} className="flex items-baseline justify-between gap-2 min-w-0 py-0.5">
+                  {inner}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

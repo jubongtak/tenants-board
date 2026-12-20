@@ -393,10 +393,20 @@ export default function useBillingAndDashboard({
     let dueSoonCount = 0;
     let taxNeededCount = 0;
     let expiringCount = 0;
+    // 건수를 눌렀을 때 보여 줄 대상 목록 [호실 / 월 / 상태] (건수와 같은 조건에서 함께 수집)
+    const overdueItems = [];
+    const dueSoonItems = [];
+    const taxNeededItems = [];
+    const expiringItems = [];
 
     buildingScopedUnits.forEach((item) => {
       if (item.status !== 'leased' || !item.activeLease) return;
       const lease = item.activeLease;
+      const base = {
+        unitId: item.id,
+        unitNo: item.unit_no,
+        companyName: item.tenant?.company_name || '',
+      };
       const rows = lease.rent_invoices_payments || [];
       const months = new Set(rows.filter((r) => r.year_month < todayYm).map((r) => r.year_month));
       months.add(todayYm);
@@ -408,7 +418,14 @@ export default function useBillingAndDashboard({
         if (!st || st.key === 'no_record') return;
         if (st.key === 'overdue') {
           overdueCount += 1;
-          overdueAmountSum += getUnitBillingSummary(lease, payment, ym).totalAmount;
+          const amount = getUnitBillingSummary(lease, payment, ym).totalAmount;
+          overdueAmountSum += amount;
+          overdueItems.push({
+            ...base,
+            yearMonth: ym,
+            statusLabel: st.overdueDays > 0 ? `납부일 경과 ${st.overdueDays}일` : '납부일 경과',
+            amount,
+          });
         }
         const due = st.scheduleInfo?.dueDateStr;
         if (
@@ -419,15 +436,44 @@ export default function useBillingAndDashboard({
           due <= dueLimitStr
         ) {
           dueSoonCount += 1;
+          dueSoonItems.push({
+            ...base,
+            yearMonth: ym,
+            statusLabel: `${st.label} · 납부일 ${formatMonthDay(due)}`,
+          });
         }
-        if (getTaxStatus(lease, payment, st.key, st.preBilling)?.key === 'needed') {
+        const taxStatus = getTaxStatus(lease, payment, st.key, st.preBilling);
+        if (taxStatus?.key === 'needed') {
           taxNeededCount += 1;
+          taxNeededItems.push({
+            ...base,
+            yearMonth: ym,
+            statusLabel: `${st.label} · ${formatTaxStatusText(taxStatus)}`,
+          });
         }
       });
 
       const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
-      if (renewalInfo && renewalInfo.diffDays <= expiryLeadDays) expiringCount += 1;
+      if (renewalInfo && renewalInfo.diffDays <= expiryLeadDays) {
+        expiringCount += 1;
+        expiringItems.push({
+          ...base,
+          yearMonth: todayYm,
+          statusLabel: `만기 ${formatMonthDay(renewalInfo.effectiveEndStr)}${
+            renewalInfo.ddayLabel ? ` (${renewalInfo.ddayLabel})` : ''
+          }`,
+        });
+      }
     });
+
+    const byMonthThenUnit = (a, b) =>
+      a.yearMonth === b.yearMonth
+        ? compareUnitNo(a.unitNo, b.unitNo)
+        : a.yearMonth < b.yearMonth
+          ? -1
+          : 1;
+    [overdueItems, dueSoonItems, taxNeededItems].forEach((list) => list.sort(byMonthThenUnit));
+    expiringItems.sort((a, b) => compareUnitNo(a.unitNo, b.unitNo));
 
     return {
       todayStr,
@@ -438,6 +484,12 @@ export default function useBillingAndDashboard({
       expiringCount,
       paymentLeadDays,
       expiryLeadDays,
+      items: {
+        overdue: overdueItems,
+        due_soon: dueSoonItems,
+        tax: taxNeededItems,
+        expiry: expiringItems,
+      },
     };
   }, [buildingScopedUnits, todayStr, paymentLeadDays, expiryLeadDays]);
 

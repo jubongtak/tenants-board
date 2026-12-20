@@ -64,9 +64,12 @@ import PropertyManagerModal from './components/modals/PropertyManagerModal';
 import PaymentModal from './components/modals/PaymentModal';
 import TaxInvoiceModal from './components/modals/TaxInvoiceModal';
 import UnitDetailModal from './components/modals/UnitDetailModal';
+import TodayTaskListModal from './components/modals/TodayTaskListModal';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const LAST_ACTIVITY_KEY = 'imdaecheck_last_activity_at';
+// 오늘 할 일 항목 → 이동 후 걸 필터 (납부일 임박은 입금대기·청구예정이 섞여 있어 전체)
+const TODAY_TASK_FILTER = { overdue: 'overdue', due_soon: 'all', tax: 'tax_needed', expiry: 'expiring_90' };
 // 호실 목록 보기 방식(카드/리스트) 저장 키
 const UNIT_VIEW_MODE_KEY = 'imdaecheck_unit_view_mode_v1';
 
@@ -137,6 +140,8 @@ export default function App() {
   const [isBuildingMenuOpen, setIsBuildingMenuOpen] = useState(false);
 
   const [filter, setFilter] = useState('all');
+  // 오늘 할 일 건수를 눌렀을 때 여는 대상 목록 창 ({ key, label } | null)
+  const [todayTaskModal, setTodayTaskModal] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [unitViewMode, setUnitViewMode] = useState(readUnitViewMode);
@@ -1675,6 +1680,7 @@ export default function App() {
               todaySummary={todaySummary}
               currentMonthLabel={currentMonthLabel}
               shortMonthLabel={shortMonthLabel}
+              onOpenTodayTask={setTodayTaskModal}
             />
 
             <FilterBar
@@ -1846,6 +1852,22 @@ export default function App() {
           </form>
         </div>
       )}
+
+      <TodayTaskListModal
+        task={todayTaskModal}
+        items={todayTaskModal ? todaySummary?.items?.[todayTaskModal.key] : []}
+        todayStr={todayStr}
+        onClose={() => setTodayTaskModal(null)}
+        onSelectItem={(row) => {
+          // 대상의 청구 월로 이동하고 해당 항목 필터를 건다 (판정·데이터는 바꾸지 않음)
+          const [y, m] = row.yearMonth.split('-').map(Number);
+          setSelectedYear(y);
+          setSelectedMonth(m);
+          setPickerYear(y);
+          setFilter(TODAY_TASK_FILTER[todayTaskModal?.key] || 'all');
+          setTodayTaskModal(null);
+        }}
+      />
 
       <BulkPaidConfirmModal
         preview={canEditData ? bulkPaidPreview : null}
