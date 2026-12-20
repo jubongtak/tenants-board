@@ -43,10 +43,17 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
   const [form, setForm] = useState(() => ({ ...userSettings }));
   const update = (patch) => setForm((prev) => ({ ...prev, ...patch }));
   const accountPreview = formatBankAccountText(form);
+  const [saving, setSaving] = useState(false);
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    onSave(form);
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSave(form);
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -66,7 +73,7 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
             <p className="text-xs text-slate-500 mt-0.5">
               {isDemoMode
                 ? '체험 모드에서는 이 화면을 닫거나 체험을 끝내면 사라집니다.'
-                : '이 기기(브라우저)에 저장됩니다. 다른 기기에서는 다시 입력해야 합니다.'}
+                : '로그인한 계정에 저장되어 다른 기기에서도 같은 설정이 적용됩니다.'}
             </p>
           </div>
           <button
@@ -184,10 +191,11 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
 
         <button
           type="submit"
-          className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition cursor-pointer inline-flex items-center justify-center gap-1.5"
+          disabled={saving}
+          className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold rounded-xl transition cursor-pointer inline-flex items-center justify-center gap-1.5"
         >
           <CheckCircle2 className="w-4 h-4" />
-          <span>설정 저장</span>
+          <span>{saving ? '저장 중...' : '설정 저장'}</span>
         </button>
       </form>
     </div>

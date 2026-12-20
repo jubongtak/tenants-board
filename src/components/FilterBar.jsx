@@ -34,32 +34,42 @@ export default function FilterBar({
   ];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2 sm:space-y-3">
       {/* 일괄 처리 & 공지 복사 액션 바 */}
       {buildingScopedUnits.length > 0 && (
-        <div className="flex items-center justify-between gap-2.5 flex-wrap bg-white border border-slate-200 rounded-2xl px-4 py-2.5 text-xs">
-          <div className="text-slate-600 font-medium">
-            {canEditData
-              ? summary.missingScheduleCount > 0
-                ? `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
-                : `${currentMonthLabel} 청구 스케줄 준비 완료`
-              : `${currentMonthLabel} 운영 현황`}
+        <div className="flex items-center justify-between gap-2 sm:gap-2.5 flex-wrap bg-white border border-slate-200 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs">
+          <div className="text-slate-600 font-medium min-w-0 truncate">
+            {canEditData ? (
+              summary.missingScheduleCount > 0 ? (
+                `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
+              ) : (
+                <>
+                  {/* 좁은 화면: 버튼과 한 줄에 들어가도록 짧은 문구 */}
+                  <span className="sm:hidden">{shortMonthLabel} 스케줄 준비 완료</span>
+                  <span className="hidden sm:inline">{currentMonthLabel} 청구 스케줄 준비 완료</span>
+                </>
+              )
+            ) : (
+              `${currentMonthLabel} 운영 현황`
+            )}
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
             <button
               type="button"
               onClick={onCopyAllNoticeList}
-              className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+              aria-label="입주사 공지 문구 복사"
+              className="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
             >
               {copiedBroadcast ? (
                 <>
                   <Check className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>공지 문구 복사됨</span>
+                  <span>복사됨</span>
                 </>
               ) : (
                 <>
                   <Megaphone className="w-3.5 h-3.5 text-slate-600" />
-                  <span>입주사 공지 문구 복사</span>
+                  <span className="sm:hidden">공지 복사</span>
+                  <span className="hidden sm:inline">입주사 공지 문구 복사</span>
                 </>
               )}
             </button>
@@ -69,7 +79,7 @@ export default function FilterBar({
                 type="button"
                 onClick={onBulkGenerateSchedule}
                 disabled={bulkProcessing}
-                className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
+                className="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{shortMonthLabel} 일괄 생성</span>
@@ -85,10 +95,12 @@ export default function FilterBar({
                     ? '아직 도래하지 않은 달은 일괄 입금할 수 없습니다. 해당 달이 되면 처리해 주세요.'
                     : undefined
                 }
-                className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
+                aria-label="입금 전 일괄 입금"
+                className="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
-                <span>입금 전 일괄 입금</span>
+                <span className="sm:hidden">일괄 입금</span>
+                <span className="hidden sm:inline">입금 전 일괄 입금</span>
               </button>
             )}
             {canEditData && summary.unpaidCount > 0 && isFutureMonth && (
@@ -102,13 +114,14 @@ export default function FilterBar({
 
       {/* 필터 탭 & 정렬 전환 */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <div className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 sm:pb-1 no-scrollbar max-w-full">
           {filterTabs.map((tab) => (
             <button
               key={tab.key}
               type="button"
               onClick={() => setFilter(tab.key)}
-              className={`min-h-[36px] px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+              aria-pressed={filter === tab.key}
+              className={`min-h-[34px] sm:min-h-[36px] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                 filter === tab.key
                   ? 'bg-slate-900 text-white'
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
@@ -120,9 +133,9 @@ export default function FilterBar({
         </div>
 
         {/* 검색 + 정렬 + 보기 방식(리스트|카드): 공간이 부족하면 필터 아래 줄로 내려감 */}
-        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-end ml-auto w-full sm:w-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap justify-end ml-auto w-full sm:w-auto">
         {onSearchChange && (
-          <div className="relative w-full sm:w-52">
+          <div className="relative flex-1 min-w-0 sm:flex-none sm:w-52">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
@@ -150,7 +163,7 @@ export default function FilterBar({
           onClick={() =>
             setSortBy((prev) => (prev === 'unit_no' ? 'payment_day' : 'unit_no'))
           }
-          className={`min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold border transition shrink-0 ${
+          className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition shrink-0 ${
             sortBy === 'payment_day'
               ? 'bg-blue-50 text-blue-700 border-blue-200'
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -158,7 +171,9 @@ export default function FilterBar({
           title="호실 번호순 / 납부일·연체순 전환"
         >
           <ArrowUpDown className="w-3.5 h-3.5" />
-          <span>{sortBy === 'payment_day' ? '납부일·연체순' : '호실순'}</span>
+          {/* 좁은 화면: 현재 정렬을 짧게 표시 */}
+          <span className="sm:hidden">{sortBy === 'payment_day' ? '납부일순' : '호실순'}</span>
+          <span className="hidden sm:inline">{sortBy === 'payment_day' ? '납부일·연체순' : '호실순'}</span>
         </button>
           {viewToggle}
         </div>

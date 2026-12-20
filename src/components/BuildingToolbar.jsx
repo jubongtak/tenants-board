@@ -65,7 +65,7 @@ export default function BuildingToolbar({
   const ownedMemberCount = memberships.filter((m) => m.owner_user_id === currentUserId).length;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+    <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2 sm:gap-3">
       <div className="min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <div ref={buildingMenuRef} className="relative">
@@ -232,7 +232,7 @@ export default function BuildingToolbar({
         </div>
 
         {activeBuilding?.address && (
-          <div className="flex sm:hidden items-center gap-1 text-[11px] text-slate-500 mt-1 truncate">
+          <div className="flex sm:hidden items-center gap-1 text-[11px] text-slate-500 mt-0.5 truncate">
             <MapPin className="w-3 h-3 shrink-0 text-slate-400" />
             <span className="truncate">{activeBuilding.address}</span>
           </div>
@@ -243,7 +243,7 @@ export default function BuildingToolbar({
         <button
           type="button"
           onClick={onOpenBuildingModal}
-          className="min-h-[38px] inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
+          className="min-h-[36px] sm:min-h-[38px] inline-flex items-center gap-1 px-3 py-1.5 sm:py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>건물 추가</span>
@@ -253,7 +253,7 @@ export default function BuildingToolbar({
           <button
             type="button"
             onClick={onOpenAddUnitModal}
-            className="min-h-[38px] inline-flex items-center gap-1 px-3.5 py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
+            className="min-h-[36px] sm:min-h-[38px] inline-flex items-center gap-1 px-3.5 py-1.5 sm:py-2 text-xs font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>호실·계약 추가</span>
@@ -264,7 +264,7 @@ export default function BuildingToolbar({
           <button
             type="button"
             onClick={onOpenMembersModal}
-            className="min-h-[38px] inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition"
+            className="min-h-[36px] sm:min-h-[38px] inline-flex items-center gap-1 px-3 py-1.5 sm:py-2 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition"
           >
             <Users className="w-3.5 h-3.5" />
             <span>

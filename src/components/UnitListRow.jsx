@@ -1,10 +1,11 @@
 import React from 'react';
-import { Settings, CheckCircle2, Clock, Building2 } from 'lucide-react';
+import { Settings, CheckCircle2, Clock, Building2, MessageSquare, FileText } from 'lucide-react';
 import {
   getUnitBillingSummary,
   getScheduledRentSyncInfo,
   getLeaseRenewalInfo,
   isFutureYearMonth,
+  getTaxInvoiceDisplayStatus,
 } from '../utils/leaseHelpers';
 import { getCardPreBillingState } from '../utils/preBilling';
 import { FUTURE_PAYMENT_BLOCK_MESSAGE } from '../utils/actionGuards';
@@ -22,7 +23,7 @@ export function UnitListHeader({ shortMonthLabel }) {
       <div className="flex-1 min-w-0">호실 · 상호 / 주요 상태</div>
       <div className="w-28 text-right">{shortMonthLabel} 합계</div>
       <div className="w-28 text-center">납부 · 계산서</div>
-      <div className="w-[136px] text-right">관리</div>
+      <div className="w-[248px] text-right">관리</div>
     </div>
   );
 }
@@ -40,6 +41,8 @@ export default function UnitListRow({
   canEditData,
   onOpenDetailModal,
   onOpenPaymentModal,
+  onOpenSmsModal,
+  onOpenTaxModal,
 }) {
   const lease = item.activeLease;
   const tenant = item.tenant;
@@ -72,6 +75,56 @@ export default function UnitListRow({
   const isFutureUnpaid = !isPaid && isFutureYearMonth(currentYearMonth, todayStr);
   const taxLabel = formatTaxStatusText(
     getTaxStatus(lease, payment, status?.key, status?.preBilling)
+  );
+
+  // 문자·계산서 버튼: 카드 보기와 같은 조건·같은 처리 함수(4차 가드 포함)를 사용
+  const taxDisplay = getTaxInvoiceDisplayStatus(payment);
+  const taxButtonLabel =
+    taxDisplay === 'issued' ? '계산서 확인' : preBilling ? '선청구 발행' : '세금계산서';
+  const showSms = Boolean(lease && onOpenSmsModal);
+  const showTax = Boolean(lease && canEditData && onOpenTaxModal);
+  const renderSecondaryActions = (compact) => (
+    <>
+      {showSms && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenSmsModal(item);
+          }}
+          aria-label="안내 문자 모달 열기"
+          title="안내 문자 보내기"
+          className={`${compact ? 'w-8 h-8' : 'w-9 h-9'} inline-flex items-center justify-center rounded-lg border transition cursor-pointer shrink-0 ${
+            isOverdue
+              ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200'
+              : 'bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200/80'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+        </button>
+      )}
+      {showTax && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenTaxModal(item);
+          }}
+          aria-label={taxButtonLabel}
+          title={`${taxButtonLabel} 창 열기`}
+          className={`${compact ? 'min-h-[32px] px-2' : 'min-h-[36px] px-2.5'} inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border whitespace-nowrap transition cursor-pointer shrink-0 ${
+            taxDisplay === 'issued'
+              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+              : preBilling?.isDueOrToday
+              ? 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border-indigo-200'
+              : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5 shrink-0" />
+          <span>{compact ? (preBilling && taxDisplay !== 'issued' ? '선청구' : '계산서') : taxButtonLabel}</span>
+        </button>
+      )}
+    </>
   );
 
   const showBuildingName =
@@ -107,6 +160,12 @@ export default function UnitListRow({
             <span className="hidden sm:inline-flex items-center gap-0.5 text-[11px] text-slate-400 truncate">
               <Building2 className="w-3 h-3 shrink-0" />
               {item.buildings.name}
+            </span>
+          )}
+          {/* 좁은 화면: 문자·계산서 버튼을 호실 줄 오른쪽에 (줄 수 늘리지 않음) */}
+          {(showSms || showTax) && (
+            <span className="sm:hidden ml-auto inline-flex items-center gap-1 self-center shrink-0">
+              {renderSecondaryActions(true)}
             </span>
           )}
         </div>
@@ -192,7 +251,12 @@ export default function UnitListRow({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-1.5 shrink-0 sm:w-[136px]">
+        <div className="flex items-center justify-end gap-1.5 shrink-0 sm:w-[248px]">
+          {(showSms || showTax) && (
+            <span className="hidden sm:inline-flex items-center gap-1.5">
+              {renderSecondaryActions(false)}
+            </span>
+          )}
           {/* viewer(열람 전용)는 카드 보기와 같이 입금 처리 버튼을 표시하지 않음 */}
           {lease && canEditData && (
             <button

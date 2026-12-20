@@ -1,5 +1,5 @@
-import React from 'react';
-import { CalendarCheck } from 'lucide-react';
+import React, { useState } from 'react';
+import { CalendarCheck, ChevronDown } from 'lucide-react';
 import { formatKoreanAmountPreview } from '../utils/leaseHelpers';
 import { formatMonthDay } from '../utils/dateFormat';
 
@@ -8,17 +8,20 @@ function formatTodayLabel(todayStr) {
 }
 
 // 선택 월 핵심 숫자 타일
+// 좁은 화면: 건수와 금액을 한 줄에 놓아 높이를 줄이고, 넓은 화면은 기존 3줄 배치 유지
 function KpiTile({ label, count, amount, tone, sub }) {
+  const detail = amount != null ? formatKoreanAmountPreview(amount) : sub || '\u00a0';
   return (
-    <div className={`rounded-xl border px-3 py-2 min-w-0 ${tone}`}>
+    <div className={`rounded-xl border px-2.5 py-1.5 sm:px-3 sm:py-2 min-w-0 ${tone}`}>
       <div className="text-[11px] font-semibold opacity-80 truncate">{label}</div>
-      <div className="flex items-baseline gap-1 mt-0.5">
-        <span className="text-lg font-extrabold tabular-nums leading-tight">{count}</span>
-        <span className="text-[11px] font-semibold">건</span>
+      <div className="flex items-baseline justify-between sm:justify-start gap-1.5 sm:gap-1 sm:mt-0.5 min-w-0">
+        <span className="inline-flex items-baseline gap-1 shrink-0">
+          <span className="text-base sm:text-lg font-extrabold tabular-nums leading-tight">{count}</span>
+          <span className="text-[11px] font-semibold">건</span>
+        </span>
+        <span className="sm:hidden text-[11px] tabular-nums truncate opacity-80">{detail}</span>
       </div>
-      <div className="text-[11px] tabular-nums truncate opacity-80">
-        {amount != null ? formatKoreanAmountPreview(amount) : sub || '\u00a0'}
-      </div>
+      <div className="hidden sm:block text-[11px] tabular-nums truncate opacity-80">{detail}</div>
     </div>
   );
 }
@@ -37,6 +40,8 @@ export default function SummarySection({
   const collectionRate =
     grandBilled > 0 ? Math.round((Number(summary.paidAmountSum || 0) / grandBilled) * 100) : 0;
   const awaitingTotal = Number(summary.awaitingCount || 0) + Number(summary.scheduledCount || 0);
+  // 좁은 화면에서는 월세·관리비·보증금 합계 줄을 접어 두고 [합계]로 펼침
+  const [showMeta, setShowMeta] = useState(false);
 
   const todayItems = todaySummary
     ? [
@@ -71,12 +76,12 @@ export default function SummarySection({
     : [];
 
   return (
-    <section aria-label="월별 임대 요약" className="space-y-2.5">
+    <section aria-label="월별 임대 요약" className="space-y-2 sm:space-y-2.5">
       {/* 오늘 할 일: 선택 월과 무관하게 실제 오늘 날짜 기준 */}
       {todaySummary && (
         <div
           aria-label="오늘 할 일"
-          className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 shadow-2xs"
+          className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2 sm:py-2.5 shadow-2xs"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
@@ -87,7 +92,7 @@ export default function SummarySection({
               {formatTodayLabel(todaySummary.todayStr)} 기준 · 선택한 달과 무관
             </span>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 gap-y-1 mt-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-3 sm:gap-y-1 mt-1 sm:mt-1.5">
             {todayItems.map((it) => {
               const clickable = it.count > 0 && Boolean(onOpenTodayTask);
               const inner = (
@@ -124,15 +129,26 @@ export default function SummarySection({
       )}
 
       {/* 선택 월 핵심 숫자 */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-3 sm:p-3.5 space-y-2.5 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-slate-200 p-2.5 sm:p-3.5 space-y-2 sm:space-y-2.5 shadow-2xs">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold text-slate-700">{shortMonthLabel} 수납 현황</span>
-          <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
-            수납률 {collectionRate}%
+          <span className="inline-flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowMeta((v) => !v)}
+              aria-expanded={showMeta}
+              className="sm:hidden inline-flex items-center gap-0.5 text-[11px] font-semibold text-slate-500 hover:text-slate-700"
+            >
+              합계
+              <ChevronDown className={`w-3 h-3 transition-transform ${showMeta ? 'rotate-180' : ''}`} />
+            </button>
+            <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
+              수납률 {collectionRate}%
+            </span>
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2">
           <KpiTile
             label="납부일 경과"
             count={summary.overdueCount}
@@ -174,7 +190,7 @@ export default function SummarySection({
           />
         </div>
 
-        <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+        <div className={`text-[11px] text-slate-500 flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums ${showMeta ? "flex" : "hidden sm:flex"}`}>
           <span>
             {currentMonthLabel} 월세 {formatKoreanAmountPreview(summary.currentTotalRent)}
           </span>

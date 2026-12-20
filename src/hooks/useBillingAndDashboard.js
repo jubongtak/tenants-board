@@ -535,7 +535,7 @@ export default function useBillingAndDashboard({
           key: 'tax_needed',
           filterKey: 'tax_needed',
           title: '세금계산서 발행 필요',
-          subtitle: '오늘 기준 · 입금 후 미발행·선청구 발행일 도래 포함',
+          subtitle: '오늘 기준 · 입금 후 발행필요·선청구 발행일 도래 포함',
           count: todaySummary.taxNeededCount,
         }
       );

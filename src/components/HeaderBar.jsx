@@ -40,7 +40,7 @@ const NOTIFICATION_TOGGLE_ITEMS = [
   {
     key: 'monthlyBilling',
     title: '월세·선청구 발행 알림',
-    desc: '납부일 경과(연체), 계산서 미발행, 선청구 도래 안내',
+    desc: '납부일 경과(연체), 계산서 발행필요, 선청구 도래 안내',
   },
   {
     key: 'leaseExpiry',
@@ -180,9 +180,9 @@ export default function HeaderBar({
 
   return (
     <>
-      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-4 sm:px-6 py-3">
+      <header className="sticky top-0 z-20 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-1.5 sm:py-3">
         <div className="max-w-6xl mx-auto flex items-center justify-between gap-2.5 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-wrap">
+          <div className="flex items-center gap-1 sm:gap-3 min-w-0 flex-wrap">
             <button
               type="button"
               onClick={() => {
@@ -205,17 +205,19 @@ export default function HeaderBar({
                 setIsBellOpen(false);
                 onGoHome?.();
               }}
-              className="inline-flex items-center gap-1.5 text-base font-extrabold text-blue-600 hover:text-blue-700 active:opacity-75 transition cursor-pointer shrink-0 py-1"
+              className="inline-flex items-center gap-1.5 text-base font-extrabold text-blue-600 hover:text-blue-700 active:opacity-75 transition cursor-pointer shrink-0 p-1.5 sm:p-0 sm:py-1"
               title="홈 화면으로 이동"
+              aria-label={APP_NAME}
             >
               <Building2 className="w-4 h-4 shrink-0" />
-              <span>{APP_NAME}</span>
+              {/* 좁은 화면: 앱 이름 글자를 숨기고 월 이동을 같은 줄에 배치 */}
+              <span className="hidden sm:inline">{APP_NAME}</span>
             </button>
 
             {isDelegatedActiveBuilding && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
                 <Briefcase className="w-3 h-3" />
-                <span>업무 대행 중</span>
+                <span className="sr-only sm:not-sr-only">업무 대행 중</span>
               </span>
             )}
 

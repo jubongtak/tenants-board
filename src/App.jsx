@@ -64,6 +64,7 @@ import PropertyManagerModal from './components/modals/PropertyManagerModal';
 import PaymentModal from './components/modals/PaymentModal';
 import TaxInvoiceModal from './components/modals/TaxInvoiceModal';
 import UnitDetailModal from './components/modals/UnitDetailModal';
+import NoticePreviewModal from './components/modals/NoticePreviewModal';
 import TodayTaskListModal from './components/modals/TodayTaskListModal';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -155,6 +156,7 @@ export default function App() {
   }, []);
   const [sortBy, setSortBy] = useState('unit_no');
   const [copiedBroadcast, setCopiedBroadcast] = useState(false);
+  const [noticePreview, setNoticePreview] = useState(null); // { text, count }
   const [toastMessage, setToastMessage] = useState('');
 
   const [showBuildingModal, setShowBuildingModal] = useState(false);
@@ -219,7 +221,7 @@ export default function App() {
     [showToast]
   );
 
-  // 반복 설정(계좌·기본 템플릿·알림 기준일): 실제 계정은 기기 localStorage, 체험 모드는 메모리만
+  // 반복 설정(계좌·기본 템플릿·알림 기준일): 실제 계정은 계정 테이블(+기기 사본), 체험 모드는 메모리만
   const { userSettings, saveUserSettings } = useUserSettings(
     dataSession?.user?.id || 'guest',
     !isDemoMode
@@ -743,12 +745,14 @@ export default function App() {
     setSelectedYear(next.year);
     setSelectedMonth(next.month);
     setPickerYear(next.year);
+    setFilter('all'); // 상단 달력으로 월을 옮기면 필터는 '전체'로 (오늘 할 일 목록에서 이동할 때는 해당 필터 유지)
   }
 
   function handleSelectPickerMonth(monthNum) {
     setSelectedYear(pickerYear);
     setSelectedMonth(monthNum);
     setIsMonthPickerOpen(false);
+    setFilter('all');
   }
 
   function handleJumpToTodayMonth() {
@@ -756,6 +760,7 @@ export default function App() {
     setSelectedMonth(todayMonth);
     setPickerYear(todayYear);
     setIsMonthPickerOpen(false);
+    setFilter('all');
   }
 
   function handleGoHome() {
@@ -1355,6 +1360,7 @@ export default function App() {
     userSettings.expiryLeadDays,
   ]);
 
+  // 공지 문구는 미리보기 창에서 확인·수정 후 복사 (바로 복사하지 않음)
   function handleCopyAllNoticeList() {
     const targets = buildingScopedUnits.filter((u) => u.activeLease && u.tenant);
     if (targets.length === 0) {
@@ -1369,9 +1375,22 @@ export default function App() {
       ``,
       `대상 호실: ${targets.map((u) => `${u.unit_no}(${u.tenant?.company_name || ''})`).join(', ')}`,
     ].join('\n');
-    navigator.clipboard.writeText(text);
+    setNoticePreview({ text, count: targets.length });
+  }
+
+  async function handleCopyNoticePreview(text) {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // 복사 실패 시 창을 닫지 않음 → 문구를 직접 선택해 복사할 수 있게 둠
+      showNotice('복사하지 못했습니다. 문구를 길게 눌러 직접 복사해 주세요.', { tone: 'warning' });
+      return;
+    }
+    const count = noticePreview?.count || 0;
+    setNoticePreview(null);
     setCopiedBroadcast(true);
-    showToast(`입주사 ${targets.length}곳 안내 공지 문구가 복사되었습니다.`);
+    showToast(`입주사 ${count}곳 안내 공지 문구가 복사되었습니다.`);
     setTimeout(() => setCopiedBroadcast(false), 1800);
   }
 
@@ -1577,7 +1596,7 @@ export default function App() {
       />
       </div>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6 space-y-4 sm:space-y-5">
+      <main className="max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-6 space-y-3 sm:space-y-5">
         {isViewerOnly && (
           <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-2.5 text-xs flex items-center gap-2">
             <Eye className="w-4 h-4 text-amber-700 shrink-0" />
@@ -1717,14 +1736,15 @@ export default function App() {
                     type="button"
                     onClick={() => changeUnitViewMode(value)}
                     aria-pressed={unitViewMode === value}
-                    className={`min-h-[32px] inline-flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    className={`min-h-[32px] inline-flex items-center gap-1 px-2 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
                       unitViewMode === value
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5" />
-                    <span>{label}</span>
+                    {/* 좁은 화면: 아이콘만 보이고 이름은 화면 읽기 프로그램용으로 유지 */}
+                    <span className="sr-only sm:not-sr-only">{label}</span>
                   </button>
                 ))}
               </div>
@@ -1764,6 +1784,8 @@ export default function App() {
                       canEditData={canEditData}
                       onOpenDetailModal={openDetailModal}
                       onOpenPaymentModal={guardedOpenPaymentModal}
+                      onOpenSmsModal={openSmsModal}
+                      onOpenTaxModal={openTaxModal}
                     />
                   ))}
                 </div>
@@ -1853,6 +1875,12 @@ export default function App() {
         </div>
       )}
 
+      <NoticePreviewModal
+        preview={noticePreview}
+        onClose={() => setNoticePreview(null)}
+        onCopy={handleCopyNoticePreview}
+      />
+
       <TodayTaskListModal
         task={todayTaskModal}
         items={todayTaskModal ? todaySummary?.items?.[todayTaskModal.key] : []}
@@ -1893,10 +1921,18 @@ export default function App() {
           userSettings={userSettings}
           isDemoMode={isDemoMode}
           onClose={() => setShowSettingsModal(false)}
-          onSave={(next) => {
-            saveUserSettings(next);
+          onSave={async (next) => {
+            const { remoteSaved } = await saveUserSettings(next);
             setShowSettingsModal(false);
-            showToast(isDemoMode ? '설정이 이번 체험에만 적용되었습니다.' : '설정이 저장되었습니다.');
+            if (remoteSaved === false) {
+              // 계정 저장 실패: 이 기기에는 반영됨 (화면 안 안내, 닫을 때까지 유지)
+              showNotice(
+                '설정을 계정에 저장하지 못해 이 기기에만 적용했습니다. 잠시 후 설정에서 다시 저장해 주세요.',
+                { tone: 'warning' }
+              );
+              return;
+            }
+            showToast(isDemoMode ? '설정이 이번 체험에만 적용되었습니다.' : '설정이 계정에 저장되었습니다.');
           }}
         />
       )}
@@ -1978,6 +2014,7 @@ export default function App() {
         onClose={() => setShowPropertyManager(false)}
       />
 
+      {paymentModalItem && (
       <PaymentModal
         paymentModalItem={paymentModalItem}
         currentMonthLabel={currentMonthLabel}
@@ -1990,6 +2027,7 @@ export default function App() {
         onConfirmPayment={handleConfirmPayment}
         onCancelPayment={handleCancelPayment}
       />
+      )}
 
 
       <TaxInvoiceModal
@@ -2008,6 +2046,7 @@ export default function App() {
         onConfirmTaxIssued={guardedConfirmTaxIssued}
       />
 
+      {detailModal.detailUnit && (
       <UnitDetailModal
         detailUnit={detailModal.detailUnit}
         currentUserId={currentUserId}
@@ -2049,6 +2088,7 @@ export default function App() {
         onDeleteBrokerListing={detailModal.handleDeleteBrokerListing}
         onToggleListingStatus={detailModal.handleToggleListingStatus}
       />
+      )}
 
       {toastMessage && (
         <div

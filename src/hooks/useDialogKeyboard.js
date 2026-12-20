@@ -1,5 +1,10 @@
 import { useEffect, useRef } from 'react';
 
+// 열린 창 순서(나중에 열린 창이 위). 키 처리는 맨 위 창 하나만 받음
+// → 호실 상세 창 위에 확인창이 뜨면 Esc는 확인창만 닫음
+const dialogStack = [];
+let dialogSeq = 0;
+
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -9,13 +14,20 @@ const FOCUSABLE =
  *   다른 창(상세 모달·메뉴 등)의 Esc 처리까지 함께 실행되지 않도록 여기서 이벤트를 멈춤
  * - Tab: 포커스가 확인창 밖에 있으면 안으로 가져오고, 안에서는 처음↔끝으로 순환
  * - 열릴 때 initialFocusRef(없으면 첫 포커스 가능 요소)로 포커스, 닫힐 때 원래 요소로 복귀
+ * - 여러 창이 겹치면 맨 위 창만 처리. disabled 이면 키를 건드리지 않음
+ *   (예: 호실 상세 창 안의 사진 크게 보기가 열려 있을 때 그 화면의 Esc·화살표 처리를 그대로 둠)
  */
-export default function useDialogKeyboard(dialogRef, { onEscape, busy = false, initialFocusRef = null } = {}) {
+export default function useDialogKeyboard(
+  dialogRef,
+  { onEscape, busy = false, initialFocusRef = null, disabled = false } = {}
+) {
   const onEscapeRef = useRef(onEscape);
   const busyRef = useRef(busy);
+  const disabledRef = useRef(disabled);
   useEffect(() => {
     onEscapeRef.current = onEscape;
     busyRef.current = busy;
+    disabledRef.current = disabled;
   });
 
   // 열릴 때 포커스 이동, 닫힐 때(언마운트) 원래 요소로 복귀
@@ -38,9 +50,14 @@ export default function useDialogKeyboard(dialogRef, { onEscape, busy = false, i
   }, [dialogRef, initialFocusRef]);
 
   useEffect(() => {
+    dialogSeq += 1;
+    const stackId = dialogSeq;
+    dialogStack.push(stackId);
     function handleKeyDown(e) {
       const dialog = dialogRef.current;
       if (!dialog) return;
+      if (dialogStack[dialogStack.length - 1] !== stackId) return; // 위에 다른 창이 열려 있음
+      if (disabledRef.current) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -69,6 +86,10 @@ export default function useDialogKeyboard(dialogRef, { onEscape, busy = false, i
     }
     // capture 단계: 포커스가 어디에 있든 확인창이 가장 먼저 받음
     window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true);
+      const idx = dialogStack.lastIndexOf(stackId);
+      if (idx >= 0) dialogStack.splice(idx, 1);
+    };
   }, [dialogRef]);
 }

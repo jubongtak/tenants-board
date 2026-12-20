@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
+import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { X, RotateCcw, CalendarCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { formatKoreanAmountPreview } from '../../utils/leaseHelpers';
@@ -48,6 +49,9 @@ export default function PaymentModal({
     const d = String(now.getDate()).padStart(2, '0');
     return `${y}-${m}-${d}`;
   }, []);
+  const dialogRef = useRef(null);
+  // Esc 닫기·Tab 순환·포커스 복귀. 저장 중에는 닫지 않음. 위에 확인창이 뜨면 확인창만 반응
+  useDialogKeyboard(dialogRef, { onEscape: onClose, busy: savingPayment });
 
   if (!paymentModalItem) return null;
 
@@ -81,13 +85,17 @@ export default function PaymentModal({
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
       <form
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="payment-modal-title"
         onSubmit={onConfirmPayment}
         className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-xl max-h-[92vh] overflow-y-auto"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="text-xs font-semibold text-blue-600">{APP_NAME} · 수납 처리</span>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 id="payment-modal-title" className="text-lg font-bold text-slate-900">
               {paymentModalItem.unit_no} {paymentModalItem.tenant?.company_name || ''}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">

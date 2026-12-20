@@ -1,9 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { db, isDemoMode } from '../lib/dataClient';
 
 // 반복 설정(입금 계좌·기본 문자 템플릿·알림 기준일)
-// - 실제 계정: 이 기기의 localStorage 에 사용자별 키로 저장 (DB 변경 없음)
+// - 실제 계정: 계정 테이블(user_settings, 본인 전용 RLS)에 저장해 기기 간 동기화
+//   · 이 기기의 localStorage 는 빠른 첫 표시·오프라인 대비용 사본으로 함께 유지
+//   · 계정에 행이 없고 이 기기에 예전 저장값이 있으면 최초 1회 계정으로 옮김
 // - 체험 모드: 메모리에만 보관, 저장소·Supabase 사용 안 함
 const STORAGE_PREFIX = 'imdaecheck_user_settings_v1';
+const TABLE = 'user_settings';
+const COLUMNS =
+  'bank_name, account_number, account_holder, default_sms_template, expiry_lead_days, payment_lead_days';
 
 export const EXPIRY_LEAD_OPTIONS = [30, 60, 90, 120];
 export const PAYMENT_LEAD_OPTIONS = [0, 3, 5, 7];
@@ -42,18 +48,66 @@ export function sanitizeUserSettings(raw) {
   };
 }
 
+// DB 행 ↔ 앱 설정 변환 (DB 제약: 계좌번호는 숫자·하이픈·공백만)
+function fromRow(row) {
+  return sanitizeUserSettings({
+    bankName: row?.bank_name,
+    accountNumber: row?.account_number,
+    accountHolder: row?.account_holder,
+    defaultSmsTemplate: row?.default_sms_template,
+    expiryLeadDays: row?.expiry_lead_days,
+    paymentLeadDays: row?.payment_lead_days,
+  });
+}
+
+function toRow(userId, settings) {
+  return {
+    user_id: userId,
+    bank_name: settings.bankName,
+    account_number: settings.accountNumber.replace(/\s+/g, ' '),
+    account_holder: settings.accountHolder,
+    default_sms_template: settings.defaultSmsTemplate,
+    expiry_lead_days: settings.expiryLeadDays,
+    payment_lead_days: settings.paymentLeadDays,
+  };
+}
+
 function storageKey(scopeId) {
   return `${STORAGE_PREFIX}:${scopeId || 'guest'}`;
 }
 
-function loadSettings(scopeId, persist) {
-  if (!persist || typeof window === 'undefined') return { ...DEFAULT_USER_SETTINGS };
+function readLocal(scopeId) {
+  if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(storageKey(scopeId));
-    return raw ? sanitizeUserSettings(JSON.parse(raw)) : { ...DEFAULT_USER_SETTINGS };
+    return raw ? sanitizeUserSettings(JSON.parse(raw)) : null;
   } catch {
-    return { ...DEFAULT_USER_SETTINGS };
+    return null;
   }
+}
+
+function writeLocal(scopeId, settings) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(storageKey(scopeId), JSON.stringify(settings));
+  } catch {
+    // 저장 공간 부족 등: 이번 세션 메모리·계정 저장에는 영향 없음
+  }
+}
+
+function loadSettings(scopeId, persist) {
+  if (!persist) return { ...DEFAULT_USER_SETTINGS };
+  return readLocal(scopeId) || { ...DEFAULT_USER_SETTINGS };
+}
+
+// 계정 저장 대상인지: 실제 로그인 계정이고 체험 모드가 아닐 때만 (체험 모드 Supabase 호출 0건)
+function canSyncRemote(scopeId, persist) {
+  return Boolean(persist && scopeId && scopeId !== 'guest' && !isDemoMode());
+}
+
+async function saveRemote(scopeId, settings) {
+  const { error } = await db.from(TABLE).upsert(toRow(scopeId, settings), { onConflict: 'user_id' });
+  return !error;
 }
 
 // 문자 템플릿에 넣을 계좌 문구 (계좌번호가 없으면 빈 값)
@@ -70,6 +124,8 @@ export default function useUserSettings(scopeId, persist) {
     persist,
     settings: loadSettings(scopeId, persist),
   }));
+  // 계정 값을 불러오는 중에 사용자가 먼저 저장하면, 늦게 도착한 계정 값으로 덮어쓰지 않도록 표시
+  const localSaveSeqRef = useRef(0);
 
   // 계정(또는 체험 모드) 전환 시 해당 범위의 설정으로 교체
   const settings = useMemo(
@@ -80,18 +136,46 @@ export default function useUserSettings(scopeId, persist) {
     [state, scopeId, persist]
   );
 
-  const saveSettings = useCallback(
-    (next) => {
-      const clean = sanitizeUserSettings(next);
-      setState({ scopeId, persist, settings: clean });
-      if (persist && typeof window !== 'undefined') {
-        try {
-          window.localStorage.setItem(storageKey(scopeId), JSON.stringify(clean));
-        } catch {
-          // 저장 공간 부족 등: 이번 세션 메모리에는 반영됨
-        }
+  // 로그인 계정의 설정 불러오기 (+ 예전 기기 저장값 최초 1회 이전)
+  useEffect(() => {
+    if (!canSyncRemote(scopeId, persist)) return undefined;
+    let cancelled = false;
+    const seqAtStart = localSaveSeqRef.current;
+    (async () => {
+      const { data, error } = await db
+        .from(TABLE)
+        .select(COLUMNS)
+        .eq('user_id', scopeId)
+        .maybeSingle();
+      if (cancelled || error) return; // 실패 시 이 기기 값 계속 사용
+      if (localSaveSeqRef.current !== seqAtStart) return; // 그 사이 사용자가 직접 저장함
+
+      if (data) {
+        const remote = fromRow(data);
+        writeLocal(scopeId, remote);
+        setState({ scopeId, persist, settings: remote });
+        return;
       }
-      return clean;
+      // 계정에 아직 행이 없음: 이 기기에 예전 저장값이 있으면 계정으로 1회 옮김
+      const local = readLocal(scopeId);
+      if (local) await saveRemote(scopeId, local);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [scopeId, persist]);
+
+  // 저장: 화면·기기 사본에 즉시 반영하고 계정에 저장. 반환값의 remoteSaved 로 계정 저장 결과 확인
+  //   remoteSaved: true(계정 저장됨) | false(계정 저장 실패, 이 기기에만 저장) | null(체험 모드 등 대상 아님)
+  const saveSettings = useCallback(
+    async (next) => {
+      const clean = sanitizeUserSettings(next);
+      localSaveSeqRef.current += 1;
+      setState({ scopeId, persist, settings: clean });
+      if (persist) writeLocal(scopeId, clean);
+      if (!canSyncRemote(scopeId, persist)) return { settings: clean, remoteSaved: null };
+      const ok = await saveRemote(scopeId, clean);
+      return { settings: clean, remoteSaved: ok };
     },
     [scopeId, persist]
   );

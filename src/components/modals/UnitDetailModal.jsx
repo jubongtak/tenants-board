@@ -1,4 +1,5 @@
-﻿import React, { useState, useEffect, useMemo } from 'react';
+﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
+import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import {
   X,
   Camera,
@@ -223,6 +224,15 @@ export default function UnitDetailModal({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [previewInspection, previewIndex, previewableInspections]);
+
+  const dialogRef = useRef(null);
+  // Esc 닫기·Tab 순환·포커스 복귀. 저장·계약 종료 처리 중에는 닫지 않음
+  // 사진 크게 보기가 열려 있으면 그 화면의 Esc(사진만 닫기)·화살표 처리를 그대로 둠
+  useDialogKeyboard(dialogRef, {
+    onEscape: onClose,
+    busy: Boolean(savingDetail || endingLease),
+    disabled: Boolean(previewInspection),
+  });
 
   if (!detailUnit) return null;
 
@@ -513,7 +523,12 @@ export default function UnitDetailModal({
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
       {/* 레이아웃: 헤더(shrink-0) + 본문(flex-1 스크롤) + 푸터(shrink-0). 모바일 주소창 높이 변화에 대응해 dvh 우선 사용 */}
-      <div className="bg-white w-full max-w-lg md:max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[90vh] supports-[max-height:90dvh]:max-h-[90dvh] flex flex-col overflow-hidden">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="unit-detail-title"
+        className="bg-white w-full max-w-lg md:max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[90vh] supports-[max-height:90dvh]:max-h-[90dvh] flex flex-col overflow-hidden">
       <div className="shrink-0 px-5 pt-5 pb-3 space-y-3 border-b border-slate-100">
         <div className="flex items-center justify-between">
           <div>
@@ -527,13 +542,14 @@ export default function UnitDetailModal({
                 </span>
               )}
             </div>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 id="unit-detail-title" className="text-lg font-bold text-slate-900">
               {detailUnit.unit_no} · {detailUnit.tenant?.company_name || '공실'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="닫기"
             className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
           >
             <X className="w-5 h-5" />
