@@ -67,6 +67,9 @@ import UnitDetailModal from './components/modals/UnitDetailModal';
 import NoticePreviewModal from './components/modals/NoticePreviewModal';
 import GettingStartedCard from './components/GettingStartedCard';
 import GuideModal from './components/modals/GuideModal';
+import ChangelogModal from './components/modals/ChangelogModal';
+import { LATEST_CHANGELOG_ID } from './data/changelog';
+import { readLastSeenChangelogId, writeLastSeenChangelogId } from './utils/changelogSeen';
 import { getOnboardingStatus, setOnboardingStatus } from './utils/onboarding';
 import TodayTaskListModal from './components/modals/TodayTaskListModal';
 
@@ -147,6 +150,9 @@ export default function App() {
   // 오늘 할 일 건수를 눌렀을 때 여는 대상 목록 창 ({ key, label } | null)
   const [todayTaskModal, setTodayTaskModal] = useState(null);
   const [showGuideModal, setShowGuideModal] = useState(false);
+  const [showChangelogModal, setShowChangelogModal] = useState(false);
+  // 업데이트 소식 읽음: 실제 사용은 이 기기 localStorage, 체험 모드는 메모리 (변경 시 다시 그리도록 카운터)
+  const [, setChangelogSeenTick] = useState(0);
   // 오늘 할 일 목록에서 줄을 눌러 이동할 호실 { unitId, yearMonth, waitLoad, startedAt }
   const [jumpTarget, setJumpTarget] = useState(null);
   const [highlightUnitId, setHighlightUnitId] = useState(null);
@@ -1432,6 +1438,15 @@ export default function App() {
     !onboardingAllDone &&
     (onboardingStored === 'active' || (!onboardingStored && onboardingQualifies));
 
+  // 업데이트 소식 NEW 점: 최신 소식 id 와 마지막으로 본 id 가 다를 때만
+  const hasNewChangelog =
+    Boolean(LATEST_CHANGELOG_ID) && readLastSeenChangelogId(isDemoMode) !== LATEST_CHANGELOG_ID;
+  function openChangelog() {
+    setShowChangelogModal(true);
+    if (LATEST_CHANGELOG_ID) writeLastSeenChangelogId(isDemoMode, LATEST_CHANGELOG_ID);
+    setChangelogSeenTick((n) => n + 1);
+  }
+
   // 시작 카드 상태 기록: 한 번 보이기 시작하면 호실을 등록한 뒤에도 3단계를 마칠 때까지 유지
   const onboardingShouldStart = showGettingStarted && !onboardingStored;
   const onboardingShouldFinish = onboardingAllDone && onboardingStored === 'active';
@@ -1650,6 +1665,8 @@ export default function App() {
       <HeaderBar
         onOpenRecurringSettings={() => setShowSettingsModal(true)}
         onOpenGuide={() => setShowGuideModal(true)}
+        onOpenChangelog={openChangelog}
+        hasNewChangelog={hasNewChangelog}
         isDelegatedActiveBuilding={isDelegatedActiveBuilding}
         selectedYear={selectedYear}
         selectedMonth={selectedMonth}
@@ -2009,6 +2026,7 @@ export default function App() {
       )}
 
       <GuideModal open={showGuideModal} onClose={() => setShowGuideModal(false)} />
+      <ChangelogModal open={showChangelogModal} onClose={() => setShowChangelogModal(false)} />
 
       <NoticePreviewModal
         preview={noticePreview}

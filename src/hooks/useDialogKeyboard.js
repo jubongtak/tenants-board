@@ -16,21 +16,31 @@ const FOCUSABLE =
  * - 열릴 때 initialFocusRef(없으면 첫 포커스 가능 요소)로 포커스, 닫힐 때 원래 요소로 복귀
  * - restoreFocusRef.current === false 로 닫히면 원래 요소로 돌아가지 않음
  *   (예: 오늘 할 일 목록에서 줄을 눌러 호실로 이동할 때 → 포커스는 그 호실로 감)
+ * - returnFocusFallback(): 원래 요소가 사라졌을 때(예: 메뉴 서랍 안 항목) 대신 포커스할 요소
  * - 여러 창이 겹치면 맨 위 창만 처리. disabled 이면 키를 건드리지 않음
  *   (예: 호실 상세 창 안의 사진 크게 보기가 열려 있을 때 그 화면의 Esc·화살표 처리를 그대로 둠)
  */
 export default function useDialogKeyboard(
   dialogRef,
-  { onEscape, busy = false, initialFocusRef = null, disabled = false, restoreFocusRef = null } = {}
+  {
+    onEscape,
+    busy = false,
+    initialFocusRef = null,
+    disabled = false,
+    restoreFocusRef = null,
+    returnFocusFallback = null,
+  } = {}
 ) {
   const onEscapeRef = useRef(onEscape);
   const busyRef = useRef(busy);
   const disabledRef = useRef(disabled);
   const previousFocusRef = useRef(null);
+  const fallbackRef = useRef(returnFocusFallback);
   useEffect(() => {
     onEscapeRef.current = onEscape;
     busyRef.current = busy;
     disabledRef.current = disabled;
+    fallbackRef.current = returnFocusFallback;
   });
 
   // 열릴 때 포커스 이동, 닫힐 때(언마운트) 원래 요소로 복귀
@@ -44,14 +54,19 @@ export default function useDialogKeyboard(
     if (target && typeof target.focus === 'function') target.focus();
     const dialogNode = dialogRef.current;
     const restoreFlag = restoreFocusRef; // 닫히는 순간의 값(줄 클릭 여부)을 읽기 위한 플래그 객체
+    const fallbackHolder = fallbackRef;
     return () => {
       // 실제로 닫혀 화면에서 빠진 뒤에만 복귀 (개발 모드의 재실행 등으로 포커스를 뺏지 않도록)
       setTimeout(() => {
         if (dialogNode?.isConnected) return;
         if (restoreFlag && restoreFlag.current === false) return;
-        if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
-          previous.focus();
-        }
+        const usable =
+          previous &&
+          previous !== document.body &&
+          typeof previous.focus === 'function' &&
+          document.contains(previous);
+        const target = usable ? previous : fallbackHolder.current?.();
+        if (target && typeof target.focus === 'function') target.focus();
       }, 0);
     };
     // ref 객체는 바뀌지 않으므로 열릴 때 한 번만 실행됨

@@ -43,7 +43,11 @@ export default function GuideModal({ open, onClose }) {
 
 function GuideDialog({ onClose }) {
   const dialogRef = useRef(null);
-  useDialogKeyboard(dialogRef, { onEscape: onClose });
+  useDialogKeyboard(dialogRef, {
+    onEscape: onClose,
+    // 메뉴 서랍 안 항목은 닫힐 때 사라지므로 ☰ 메뉴 버튼으로 포커스를 돌려줌
+    returnFocusFallback: () => document.querySelector('button[data-nav-menu-button]'),
+  });
   return (
     <div
       translate="no"

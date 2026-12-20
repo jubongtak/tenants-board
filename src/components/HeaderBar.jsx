@@ -23,6 +23,7 @@ import {
   Settings,
   SlidersHorizontal,
   BookOpen,
+  Sparkles,
 } from 'lucide-react';
 import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
@@ -92,6 +93,8 @@ export default function HeaderBar({
   onOpenMyPage,
   onOpenRecurringSettings,
   onOpenGuide,
+  onOpenChangelog,
+  hasNewChangelog = false,
   onSignOut,
 }) {
   const monthPickerRef = useRef(null);
@@ -194,11 +197,19 @@ export default function HeaderBar({
                 setDrawerView('main');
                 setIsNavDrawerOpen(true);
               }}
-              aria-label="메뉴 열기"
+              aria-label={hasNewChangelog ? '메뉴 열기 (새 업데이트 소식 있음)' : '메뉴 열기'}
               title="메뉴"
-              className="p-2 text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition cursor-pointer shrink-0"
+              data-nav-menu-button=""
+              className="relative p-2 text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
+              {hasNewChangelog && (
+                <span
+                  aria-hidden="true"
+                  data-testid="menu-new-dot"
+                  className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"
+                />
+              )}
             </button>
 
             <button
@@ -490,6 +501,32 @@ export default function HeaderBar({
                     <Home className="w-4 h-4 text-blue-600" />
                     <span>대시보드 홈</span>
                   </button>
+
+                  {onOpenChangelog && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeDrawer();
+                        onOpenChangelog();
+                      }}
+                      aria-label={hasNewChangelog ? '업데이트 소식 (새 소식 있음)' : '업데이트 소식'}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <Sparkles className="w-4 h-4 text-blue-600" />
+                        <span>업데이트 소식</span>
+                        {hasNewChangelog && (
+                          <span
+                            data-testid="changelog-new-badge"
+                            className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold leading-none"
+                          >
+                            NEW
+                          </span>
+                        )}
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </button>
+                  )}
 
                   {onOpenGuide && (
                     <button
