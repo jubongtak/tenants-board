@@ -25,26 +25,22 @@ export default function BuildingModal({
   const [postcodeError, setPostcodeError] = useState('');
   const [postcodeLoading, setPostcodeLoading] = useState(false);
   const postcodeContainerRef = useRef(null);
-  const historyPushedRef = useRef(false);
   const nameRef = useRef(newBuildingName);
   useEffect(() => {
     nameRef.current = newBuildingName;
   }, [newBuildingName]);
 
-  // 레이어 닫기: 열 때 넣은 history 항목이 있으면 뒤로가기로 정리 (popstate 에서 상태 해제)
+  // 레이어 닫기: 상태를 직접 해제한다.
+  // 우편번호 화면은 iframe 안에서 페이지를 이동해 그 이동도 history 에 쌓이므로,
+  // 여기서 history.back() 을 쓰면 레이어 대신 iframe 만 뒤로 가 흰 화면이 남는다.
   const closePostcode = useCallback(() => {
-    if (historyPushedRef.current) {
-      window.history.back();
-    } else {
-      setPostcodeOpen(false);
-    }
+    setPostcodeOpen(false);
   }, []);
 
   // 모바일 뒤로가기: 모달·페이지 대신 주소 검색 레이어만 닫히도록 처리
   useEffect(() => {
     if (!postcodeOpen) return undefined;
     const onPopState = () => {
-      historyPushedRef.current = false;
       setPostcodeOpen(false);
     };
     window.addEventListener('popstate', onPopState);
@@ -98,7 +94,6 @@ export default function BuildingModal({
     setPostcodeError('');
     setPostcodeLoading(true);
     window.history.pushState({ imdaecheckPostcode: true }, '');
-    historyPushedRef.current = true;
     setPostcodeOpen(true);
   }
 
