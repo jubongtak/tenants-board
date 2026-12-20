@@ -57,7 +57,7 @@ export default function FilterBar({
             <button
               type="button"
               onClick={onCopyAllNoticeList}
-              aria-label="입주사 공지 문구 복사"
+              aria-label="입주사 공지 문구 작성·복사"
               className="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
             >
               {copiedBroadcast ? (
@@ -68,8 +68,8 @@ export default function FilterBar({
               ) : (
                 <>
                   <Megaphone className="w-3.5 h-3.5 text-slate-600" />
-                  <span className="sm:hidden">공지 복사</span>
-                  <span className="hidden sm:inline">입주사 공지 문구 복사</span>
+                  <span className="sm:hidden">공지 문구</span>
+                  <span className="hidden sm:inline">입주사 공지 문구</span>
                 </>
               )}
             </button>

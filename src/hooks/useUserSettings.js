@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { db, isDemoMode } from '../lib/dataClient';
 
-// 반복 설정(입금 계좌·기본 문자 템플릿·알림 기준일)
+// 반복 설정(입금 계좌·기본 문자 템플릿·알림 기준일·입주사 공지 문구)
 // - 실제 계정: 계정 테이블(user_settings, 본인 전용 RLS)에 저장해 기기 간 동기화
 //   · 이 기기의 localStorage 는 빠른 첫 표시·오프라인 대비용 사본으로 함께 유지
 //   · 계정에 행이 없고 이 기기에 예전 저장값이 있으면 최초 1회 계정으로 옮김
@@ -9,7 +9,8 @@ import { db, isDemoMode } from '../lib/dataClient';
 const STORAGE_PREFIX = 'imdaecheck_user_settings_v1';
 const TABLE = 'user_settings';
 const COLUMNS =
-  'bank_name, account_number, account_holder, default_sms_template, expiry_lead_days, payment_lead_days';
+  'bank_name, account_number, account_holder, default_sms_template, expiry_lead_days, payment_lead_days, notice_template';
+export const NOTICE_TEMPLATE_MAX = 2000; // DB 제약 char_length(notice_template) <= 2000
 
 export const EXPIRY_LEAD_OPTIONS = [30, 60, 90, 120];
 export const PAYMENT_LEAD_OPTIONS = [0, 3, 5, 7];
@@ -21,6 +22,7 @@ export const DEFAULT_USER_SETTINGS = Object.freeze({
   defaultSmsTemplate: 'auto', // 'auto' = 호실 상태에 맞춰 자동 선택
   expiryLeadDays: 90,
   paymentLeadDays: 3,
+  noticeTemplate: '', // '' = 직접 쓴 문구 없음 → 앱 기본 문구 사용
 });
 
 function cleanText(value, maxLength) {
@@ -28,6 +30,16 @@ function cleanText(value, maxLength) {
     .replace(/[\r\n\t]+/g, ' ')
     .trim()
     .slice(0, maxLength);
+}
+
+// 공지 문구: 줄바꿈은 유지, 제어문자만 제거. 공백뿐이면 '' (기본 문구 사용)
+function cleanMultiline(value, maxLength) {
+  const text = String(value ?? '')
+    .replace(/\r\n?/g, '\n')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+  if (!text.trim()) return '';
+  return Array.from(text).slice(0, maxLength).join('');
 }
 
 export function sanitizeUserSettings(raw) {
@@ -45,6 +57,7 @@ export function sanitizeUserSettings(raw) {
     paymentLeadDays: PAYMENT_LEAD_OPTIONS.includes(payment)
       ? payment
       : DEFAULT_USER_SETTINGS.paymentLeadDays,
+    noticeTemplate: cleanMultiline(src.noticeTemplate, NOTICE_TEMPLATE_MAX),
   };
 }
 
@@ -57,6 +70,7 @@ function fromRow(row) {
     defaultSmsTemplate: row?.default_sms_template,
     expiryLeadDays: row?.expiry_lead_days,
     paymentLeadDays: row?.payment_lead_days,
+    noticeTemplate: row?.notice_template,
   });
 }
 
@@ -69,6 +83,7 @@ function toRow(userId, settings) {
     default_sms_template: settings.defaultSmsTemplate,
     expiry_lead_days: settings.expiryLeadDays,
     payment_lead_days: settings.paymentLeadDays,
+    notice_template: settings.noticeTemplate,
   };
 }
 
@@ -167,9 +182,10 @@ export default function useUserSettings(scopeId, persist) {
 
   // 저장: 화면·기기 사본에 즉시 반영하고 계정에 저장. 반환값의 remoteSaved 로 계정 저장 결과 확인
   //   remoteSaved: true(계정 저장됨) | false(계정 저장 실패, 이 기기에만 저장) | null(체험 모드 등 대상 아님)
+  // next 는 바꿀 항목만 넘겨도 됨 (예: { noticeTemplate }) → 나머지는 현재 값 유지
   const saveSettings = useCallback(
     async (next) => {
-      const clean = sanitizeUserSettings(next);
+      const clean = sanitizeUserSettings({ ...settings, ...next });
       localSaveSeqRef.current += 1;
       setState({ scopeId, persist, settings: clean });
       if (persist) writeLocal(scopeId, clean);
@@ -177,7 +193,7 @@ export default function useUserSettings(scopeId, persist) {
       const ok = await saveRemote(scopeId, clean);
       return { settings: clean, remoteSaved: ok };
     },
-    [scopeId, persist]
+    [scopeId, persist, settings]
   );
 
   return { userSettings: settings, saveUserSettings: saveSettings };

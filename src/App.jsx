@@ -160,7 +160,7 @@ export default function App() {
   }, []);
   const [sortBy, setSortBy] = useState('unit_no');
   const [copiedBroadcast, setCopiedBroadcast] = useState(false);
-  const [noticePreview, setNoticePreview] = useState(null); // { text, count }
+  const [noticePreview, setNoticePreview] = useState(null); // { buildingName, monthLabel, unitsText, count }
   const [toastMessage, setToastMessage] = useState('');
 
   const [showBuildingModal, setShowBuildingModal] = useState(false);
@@ -1410,21 +1410,19 @@ export default function App() {
   }, [highlightUnitId]);
 
   // 공지 문구는 미리보기 창에서 확인·수정 후 복사 (바로 복사하지 않음)
+  // 공지 문구 창: 저장된 틀(계정)을 지금 건물·월·대상 호실로 채워 보여 줌. 작성·저장·선택·복사
   function handleCopyAllNoticeList() {
     const targets = buildingScopedUnits.filter((u) => u.activeLease && u.tenant);
     if (targets.length === 0) {
       showNotice('공지 문구를 만들 임대 호실이 없습니다.', { tone: 'info' });
       return;
     }
-    const bName = activeBuilding?.name ? `[${activeBuilding.name}] ` : '';
-    const text = [
-      `${bName}${currentMonthLabel} 입주사 안내 공지`,
-      `• 일시: `,
-      `• 내용: `,
-      ``,
-      `대상 호실: ${targets.map((u) => `${u.unit_no}(${u.tenant?.company_name || ''})`).join(', ')}`,
-    ].join('\n');
-    setNoticePreview({ text, count: targets.length });
+    setNoticePreview({
+      buildingName: activeBuilding?.name || '',
+      monthLabel: currentMonthLabel,
+      unitsText: targets.map((u) => `${u.unit_no}(${u.tenant?.company_name || ''})`).join(', '),
+      count: targets.length,
+    });
   }
 
   async function handleCopyNoticePreview(text) {
@@ -1434,13 +1432,28 @@ export default function App() {
     } catch {
       // 복사 실패 시 창을 닫지 않음 → 문구를 직접 선택해 복사할 수 있게 둠
       showNotice('복사하지 못했습니다. 문구를 길게 눌러 직접 복사해 주세요.', { tone: 'warning' });
-      return;
+      return false;
     }
     const count = noticePreview?.count || 0;
-    setNoticePreview(null);
     setCopiedBroadcast(true);
     showToast(`입주사 ${count}곳 안내 공지 문구가 복사되었습니다.`);
     setTimeout(() => setCopiedBroadcast(false), 1800);
+    return true;
+  }
+
+  // 공지 문구 틀 저장: 계정(user_settings.notice_template). 체험 모드는 메모리만
+  async function handleSaveNoticeTemplate(text) {
+    if (!canEditData) return false; // viewer 는 저장 불가 (화면에서도 비활성)
+    const { remoteSaved } = await saveUserSettings({ noticeTemplate: text });
+    if (remoteSaved === false) {
+      showNotice(
+        '공지 문구를 계정에 저장하지 못해 이 기기에만 저장했습니다. 잠시 후 다시 저장해 주세요.',
+        { tone: 'warning' }
+      );
+      return true;
+    }
+    showToast(isDemoMode ? '공지 문구가 이번 체험에만 저장되었습니다.' : '공지 문구가 계정에 저장되었습니다.');
+    return true;
   }
 
   const currentBuildingMembers = useMemo(
@@ -1928,6 +1941,9 @@ export default function App() {
 
       <NoticePreviewModal
         preview={noticePreview}
+        savedTemplate={userSettings.noticeTemplate}
+        canEdit={canEditData}
+        onSave={handleSaveNoticeTemplate}
         onClose={() => setNoticePreview(null)}
         onCopy={handleCopyNoticePreview}
       />
