@@ -289,7 +289,7 @@ export default function UnitListRow({
               openDetail();
             }}
             aria-label="호실 상세 및 설정 모달 열기"
-            title="호실 상세·사진·중개 관리"
+            title="호실 상세·사진·부동산 기록 관리"
             className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
           >
             <Settings className="w-4 h-4" />

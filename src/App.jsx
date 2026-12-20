@@ -65,6 +65,9 @@ import PaymentModal from './components/modals/PaymentModal';
 import TaxInvoiceModal from './components/modals/TaxInvoiceModal';
 import UnitDetailModal from './components/modals/UnitDetailModal';
 import NoticePreviewModal from './components/modals/NoticePreviewModal';
+import GettingStartedCard from './components/GettingStartedCard';
+import GuideModal from './components/modals/GuideModal';
+import { getOnboardingStatus, setOnboardingStatus } from './utils/onboarding';
 import TodayTaskListModal from './components/modals/TodayTaskListModal';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
@@ -143,6 +146,7 @@ export default function App() {
   const [filter, setFilter] = useState('all');
   // 오늘 할 일 건수를 눌렀을 때 여는 대상 목록 창 ({ key, label } | null)
   const [todayTaskModal, setTodayTaskModal] = useState(null);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   // 오늘 할 일 목록에서 줄을 눌러 이동할 호실 { unitId, yearMonth, waitLoad, startedAt }
   const [jumpTarget, setJumpTarget] = useState(null);
   const [highlightUnitId, setHighlightUnitId] = useState(null);
@@ -708,7 +712,7 @@ export default function App() {
     setAccountMessage({ type: '', text: '' });
     const roleSummary =
       ownedBuildings.length > 0
-        ? `현재 보유 중인 건물(${ownedBuildings.length}개)과 연결된 호실·계약·수납·사진·중개 기록이 함께 삭제되며 복구할 수 없습니다.`
+        ? `현재 보유 중인 건물(${ownedBuildings.length}개)과 연결된 호실·계약·수납·사진·부동산 기록이 함께 삭제되며 복구할 수 없습니다.`
         : '연결된 업무 대행 권한이 해제되며, 임대인의 건물·호실·수납 데이터는 그대로 유지됩니다.';
     if (deletingAccount) return;
 
@@ -883,7 +887,7 @@ export default function App() {
     let deleted = false;
     await showConfirm({
       title: '건물 삭제',
-      message: `"${building.name}" 건물을 삭제하시겠습니까?\n\n등록된 호실 ${unitCount}개 및 계약·수납·사진·중개 기록이 모두 함께 삭제되며 되돌릴 수 없습니다.`,
+      message: `"${building.name}" 건물을 삭제하시겠습니까?\n\n등록된 호실 ${unitCount}개 및 계약·수납·사진·부동산 기록이 모두 함께 삭제되며 되돌릴 수 없습니다.`,
       confirmLabel: '건물 삭제',
       tone: 'danger',
       requireText: building.name,
@@ -921,7 +925,7 @@ export default function App() {
     let deleted = false;
     await showConfirm({
       title: '호실 삭제',
-      message: `"${unitLabel}" 호실을 삭제하시겠습니까?\n\n연결된 계약·수납·점검/계약서 사진·중개 기록이 함께 삭제되며 되돌릴 수 없습니다.`,
+      message: `"${unitLabel}" 호실을 삭제하시겠습니까?\n\n연결된 계약·수납·점검/계약서 사진·부동산 기록이 함께 삭제되며 되돌릴 수 없습니다.`,
       confirmLabel: '호실 삭제',
       tone: 'danger',
       requireText: unitLabel,
@@ -1410,6 +1414,38 @@ export default function App() {
   }, [highlightUnitId]);
 
   // 공지 문구는 미리보기 창에서 확인·수정 후 복사 (바로 복사하지 않음)
+  // 신규 사용자 3단계 시작 카드 (건물 또는 호실이 0개일 때 시작, 3단계 모두 끝나면 숨김, 조회 전용 제외)
+  const onboardingDataReady = hasLoadedOnce && !loading;
+  const onboardingUserId = dataSession?.user?.id || 'guest';
+  const onboardingStored = getOnboardingStatus(onboardingUserId, isDemoMode);
+  const onboardingDone = {
+    building: buildings.length > 0,
+    lease: unitsData.some((u) => u.activeLease),
+    account: Boolean(userSettings.accountNumber),
+  };
+  const onboardingAllDone = onboardingDone.building && onboardingDone.lease && onboardingDone.account;
+  const onboardingQualifies =
+    onboardingDataReady && !isViewerOnly && (buildings.length === 0 || unitsData.length === 0);
+  const showGettingStarted =
+    onboardingDataReady &&
+    !isViewerOnly &&
+    !onboardingAllDone &&
+    (onboardingStored === 'active' || (!onboardingStored && onboardingQualifies));
+
+  // 시작 카드 상태 기록: 한 번 보이기 시작하면 호실을 등록한 뒤에도 3단계를 마칠 때까지 유지
+  const onboardingShouldStart = showGettingStarted && !onboardingStored;
+  const onboardingShouldFinish = onboardingAllDone && onboardingStored === 'active';
+  useEffect(() => {
+    if (onboardingShouldStart) setOnboardingStatus(onboardingUserId, isDemoMode, 'active');
+    else if (onboardingShouldFinish) setOnboardingStatus(onboardingUserId, isDemoMode, 'done');
+  }, [onboardingShouldStart, onboardingShouldFinish, onboardingUserId, isDemoMode]);
+
+  const [, setOnboardingRefresh] = useState(0);
+  function dismissGettingStarted() {
+    setOnboardingStatus(onboardingUserId, isDemoMode, 'dismissed');
+    setOnboardingRefresh((n) => n + 1);
+  }
+
   // 공지 문구 창: 저장된 틀(계정)을 지금 건물·월·대상 호실로 채워 보여 줌. 작성·저장·선택·복사
   function handleCopyAllNoticeList() {
     const targets = buildingScopedUnits.filter((u) => u.activeLease && u.tenant);
@@ -1597,6 +1633,7 @@ export default function App() {
 
   const isDataReady = hasLoadedOnce && !loading;
   const showNoBuildingState = isDataReady && buildings.length === 0;
+
   const showNoUnitInBuildingState =
     isDataReady && buildings.length > 0 && buildingScopedUnits.length === 0;
 
@@ -1612,6 +1649,7 @@ export default function App() {
       )}
       <HeaderBar
         onOpenRecurringSettings={() => setShowSettingsModal(true)}
+        onOpenGuide={() => setShowGuideModal(true)}
         isDelegatedActiveBuilding={isDelegatedActiveBuilding}
         selectedYear={selectedYear}
         selectedMonth={selectedMonth}
@@ -1666,6 +1704,37 @@ export default function App() {
               현재 <strong>조회 전용</strong> 대리인 권한으로 접속 중입니다. 데이터 수정·수납·사진 등록은 건물 소유자 또는 실무 작성 권한 계정에서 가능합니다.
             </span>
           </div>
+        )}
+
+        {showGettingStarted && (
+          <GettingStartedCard
+            onDismiss={dismissGettingStarted}
+            steps={[
+              {
+                key: 'building',
+                label: '건물 추가',
+                desc: '건물 이름·주소 등록',
+                done: onboardingDone.building,
+                onClick: () => setShowBuildingModal(true),
+              },
+              {
+                key: 'lease',
+                label: '호실·계약 등록',
+                desc: '호실과 임대 계약 입력',
+                done: onboardingDone.lease,
+                disabled: !onboardingDone.building,
+                disabledHint: '건물을 먼저 추가해 주세요',
+                onClick: openAddUnitModal,
+              },
+              {
+                key: 'account',
+                label: '입금 계좌 등록',
+                desc: '반복 설정에서 계좌 입력',
+                done: onboardingDone.account,
+                onClick: () => setShowSettingsModal(true),
+              },
+            ]}
+          />
         )}
 
         {preBillingDueItems.length > 0 && (
@@ -1938,6 +2007,8 @@ export default function App() {
           </form>
         </div>
       )}
+
+      <GuideModal open={showGuideModal} onClose={() => setShowGuideModal(false)} />
 
       <NoticePreviewModal
         preview={noticePreview}

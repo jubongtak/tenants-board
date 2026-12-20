@@ -229,7 +229,7 @@ export default function UnitCard({
               type="button"
               onClick={() => onOpenDetailModal(item, 'info')}
               aria-label="호실 상세 및 설정 모달 열기"
-              title="호실 상세·사진·중개 관리"
+              title="호실 상세·사진·부동산 기록 관리"
               className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200 transition cursor-pointer"
             >
               <Settings className="w-4 h-4" />
@@ -275,7 +275,7 @@ export default function UnitCard({
           </div>
         ) : (
           <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-500 border border-slate-100">
-            현재 진행 중인 임대 계약이 없는 공실입니다. 우측 톱니바퀴 버튼으로 사진·중개 매물을 관리할 수 있습니다.
+            현재 진행 중인 임대 계약이 없는 공실입니다. 우측 톱니바퀴 버튼으로 사진·부동산 기록을 관리할 수 있습니다.
           </div>
         )}
 

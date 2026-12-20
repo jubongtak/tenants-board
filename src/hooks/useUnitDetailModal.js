@@ -324,7 +324,7 @@ export default function useUnitDetailModal({
     // 확인 후 처리가 끝날 때까지 대화상자 유지(중복 실행 방지). 취소 시 아무 것도 바꾸지 않음
     await showConfirm({
       title: '계약 종료 · 공실 전환',
-      message: `${targetUnitNo} (${detailUnit.tenant?.company_name || '임차인'}) 계약을 종료하고 공실로 전환할까요?\n\n과거 계약·수납·점검·중개 기록은 그대로 보존되며, 추후 새 계약을 바로 등록할 수 있습니다.`,
+      message: `${targetUnitNo} (${detailUnit.tenant?.company_name || '임차인'}) 계약을 종료하고 공실로 전환할까요?\n\n과거 계약·수납·점검·부동산 기록은 그대로 보존되며, 추후 새 계약을 바로 등록할 수 있습니다.`,
       confirmLabel: '계약 종료',
       tone: 'danger',
       action: async () => {
@@ -563,13 +563,13 @@ export default function useUnitDetailModal({
       });
 
       if (error) {
-        showNotice('중개 매물을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('부동산 기록을 추가하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
 
       setBrokerForm(INITIAL_BROKER_FORM);
       await fetchBrokerListings(detailUnit.id);
-      showToast('중개 매물 기록이 추가되었습니다.');
+      showToast('부동산 기록이 추가되었습니다.');
       return true;
     },
     [detailUnit, brokerForm, session?.user?.id, canEditData, fetchBrokerListings, showToast]
@@ -603,12 +603,12 @@ export default function useUnitDetailModal({
         .eq('id', listingId);
 
       if (error) {
-        showNotice('중개 매물 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('부동산 기록을 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
 
       await fetchBrokerListings(detailUnit.id);
-      showToast('중개 매물 정보가 수정되었습니다.');
+      showToast('부동산 기록이 수정되었습니다.');
       return true;
     },
     [detailUnit, canEditData, fetchBrokerListings, showToast]
@@ -624,12 +624,12 @@ export default function useUnitDetailModal({
         .eq('id', listingId);
 
       if (error) {
-        showNotice('중개 매물을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        showNotice('부동산 기록을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         return false;
       }
 
       await fetchBrokerListings(detailUnit.id);
-      showToast('중개 매물 기록이 삭제되었습니다.');
+      showToast('부동산 기록이 삭제되었습니다.');
       return true;
     },
     [detailUnit, canEditData, fetchBrokerListings, showToast]
@@ -650,7 +650,7 @@ export default function useUnitDetailModal({
       }
       if (detailUnit) await fetchBrokerListings(detailUnit.id);
       showToast(
-        `중개 매물 상태가 "${nextStatus === 'active' ? '진행중' : '종료됨'}"으로 변경되었습니다.`
+        `부동산 기록 상태가 "${nextStatus === 'active' ? '진행중' : '종료됨'}"으로 변경되었습니다.`
       );
     },
     [canEditData, detailUnit, fetchBrokerListings, showToast]

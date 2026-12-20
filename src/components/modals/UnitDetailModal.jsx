@@ -15,6 +15,7 @@ import {
   ExternalLink,
   CheckCircle2,
   RotateCcw,
+  Info,
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
@@ -488,10 +489,10 @@ export default function UnitDetailModal({
 
   async function handleConfirmAndDeleteListing(item) {
     if (!item || !canEditData || deletingListingId === item.id) return;
-    const label = item.broker_name ? `"${item.broker_name}" 중개 매물` : '이 중개 매물';
+    const label = item.broker_name ? `"${item.broker_name}"` : '이';
     let ok = false;
     const confirmed = await showConfirm({
-      title: '중개 기록 삭제',
+      title: '부동산 기록 삭제',
       message: `${label} 기록을 삭제하시겠습니까?\n삭제된 기록은 되돌릴 수 없습니다.`,
       confirmLabel: '삭제',
       tone: 'danger',
@@ -584,7 +585,7 @@ export default function UnitDetailModal({
             }`}
           >
             <Store className="w-3.5 h-3.5" />
-            <span>중개 매물 ({listings.length})</span>
+            <span>부동산 기록 ({listings.length})</span>
           </button>
         </div>
       </div>
@@ -1524,6 +1525,10 @@ export default function UnitDetailModal({
 
         {detailTab === 'brokers' && (
           <div className="space-y-4 text-xs">
+            <p className="flex items-start gap-1.5 px-3 py-2 rounded-xl bg-blue-50/70 border border-blue-100 text-[11px] text-blue-900 leading-relaxed">
+              <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-blue-600" />
+              <span>여러 부동산에 내놓은 조건·연락처를 적어두는 내부 메모입니다. (외부 사이트 자동 등록 아님)</span>
+            </p>
             {brokerFeedback && (
               <div
                 role="status"
@@ -1539,7 +1544,7 @@ export default function UnitDetailModal({
                 onSubmit={handleAddListingSubmit}
                 className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
               >
-                <div className="font-bold text-slate-800">중개사 매물 등록 기록 추가</div>
+                <div className="font-bold text-slate-800">부동산에 내놓은 기록 추가</div>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
                     { value: 'lease', label: '임대 내놓기' },
@@ -1561,65 +1566,84 @@ export default function UnitDetailModal({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    placeholder="부동산 상호명 *"
-                    value={brokerForm.broker_name}
-                    onChange={(e) => setBrokerForm({ ...brokerForm, broker_name: e.target.value })}
-                    required
-                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                  />
-                  <input
-                    type="text"
-                    placeholder="연락처 (선택)"
-                    value={brokerForm.broker_contact}
-                    onChange={(e) =>
-                      setBrokerForm({ ...brokerForm, broker_contact: e.target.value })
-                    }
-                    className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                  />
+                  <label className="space-y-1 min-w-0">
+                    <span className="block font-semibold text-slate-600">부동산 상호명 *</span>
+                    <input
+                      type="text"
+                      placeholder="예: 행복공인중개사"
+                      value={brokerForm.broker_name}
+                      onChange={(e) => setBrokerForm({ ...brokerForm, broker_name: e.target.value })}
+                      required
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                    />
+                  </label>
+                  <label className="space-y-1 min-w-0">
+                    <span className="block font-semibold text-slate-600">연락처 (선택)</span>
+                    <input
+                      type="text"
+                      inputMode="tel"
+                      placeholder="예: 02-123-4567"
+                      value={brokerForm.broker_contact}
+                      onChange={(e) =>
+                        setBrokerForm({ ...brokerForm, broker_contact: e.target.value })
+                      }
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                    />
+                  </label>
                 </div>
 
                 {brokerForm.listing_type === 'lease' ? (
                   <div className="grid grid-cols-2 gap-2">
-                    <input
-                      {...AMOUNT_INPUT_PROPS}
-                      placeholder="제시 보증금 (원)"
-                      value={formatAmountInput(brokerForm.asking_deposit)}
-                      onChange={(e) =>
-                        setBrokerForm({ ...brokerForm, asking_deposit: toAmountDigits(e.target.value) })
-                      }
-                      className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                    />
-                    <input
-                      {...AMOUNT_INPUT_PROPS}
-                      placeholder="제시 월세 (원)"
-                      value={formatAmountInput(brokerForm.asking_rent)}
-                      onChange={(e) =>
-                        setBrokerForm({ ...brokerForm, asking_rent: toAmountDigits(e.target.value) })
-                      }
-                      className="px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                    />
+                    <label className="space-y-1 min-w-0">
+                      <span className="block font-semibold text-slate-600">제시 보증금 (원)</span>
+                      <input
+                        {...AMOUNT_INPUT_PROPS}
+                        placeholder="예: 20,000,000"
+                        value={formatAmountInput(brokerForm.asking_deposit)}
+                        onChange={(e) =>
+                          setBrokerForm({ ...brokerForm, asking_deposit: toAmountDigits(e.target.value) })
+                        }
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl tabular-nums"
+                      />
+                    </label>
+                    <label className="space-y-1 min-w-0">
+                      <span className="block font-semibold text-slate-600">제시 월세 (원)</span>
+                      <input
+                        {...AMOUNT_INPUT_PROPS}
+                        placeholder="예: 1,600,000"
+                        value={formatAmountInput(brokerForm.asking_rent)}
+                        onChange={(e) =>
+                          setBrokerForm({ ...brokerForm, asking_rent: toAmountDigits(e.target.value) })
+                        }
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl tabular-nums"
+                      />
+                    </label>
                   </div>
                 ) : (
-                  <input
-                    {...AMOUNT_INPUT_PROPS}
-                    placeholder="제시 매매가 (원)"
-                    value={formatAmountInput(brokerForm.asking_price)}
-                    onChange={(e) =>
-                      setBrokerForm({ ...brokerForm, asking_price: toAmountDigits(e.target.value) })
-                    }
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                  />
+                  <label className="block space-y-1">
+                    <span className="block font-semibold text-slate-600">제시 매매가 (원)</span>
+                    <input
+                      {...AMOUNT_INPUT_PROPS}
+                      placeholder="예: 850,000,000"
+                      value={formatAmountInput(brokerForm.asking_price)}
+                      onChange={(e) =>
+                        setBrokerForm({ ...brokerForm, asking_price: toAmountDigits(e.target.value) })
+                      }
+                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl tabular-nums"
+                    />
+                  </label>
                 )}
 
-                <input
-                  type="text"
-                  placeholder="조건 메모 / 반응 피드백"
-                  value={brokerForm.memo}
-                  onChange={(e) => setBrokerForm({ ...brokerForm, memo: e.target.value })}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
-                />
+                <label className="block space-y-1">
+                  <span className="block font-semibold text-slate-600">조건·반응 메모 (선택)</span>
+                  <input
+                    type="text"
+                    placeholder="예: 렌트프리 1개월 요청, 카페 문의 2건"
+                    value={brokerForm.memo}
+                    onChange={(e) => setBrokerForm({ ...brokerForm, memo: e.target.value })}
+                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                  />
+                </label>
 
                 <button
                   type="submit"
@@ -1627,7 +1651,7 @@ export default function UnitDetailModal({
                   className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>{addingBroker ? '저장 중...' : '중개 기록 추가'}</span>
+                  <span>{addingBroker ? '저장 중...' : '기록 추가'}</span>
                 </button>
               </form>
             )}
@@ -1635,7 +1659,7 @@ export default function UnitDetailModal({
             <div className="space-y-2">
               {listings.length === 0 ? (
                 <div className="text-center py-6 text-slate-400">
-                  등록된 중개사 매물 기록이 없습니다.
+                  아직 부동산에 내놓은 기록이 없습니다.
                 </div>
               ) : (
                 listings.map((item) => (
@@ -1680,7 +1704,7 @@ export default function UnitDetailModal({
                                 broker_name: e.target.value,
                               })
                             }
-                            placeholder="부동산 상호명 *"
+                            placeholder="부동산 상호명 * (예: 행복공인중개사)"
                             required
                             className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                           />
@@ -1693,7 +1717,7 @@ export default function UnitDetailModal({
                                 broker_contact: e.target.value,
                               })
                             }
-                            placeholder="연락처 (선택)"
+                            placeholder="연락처 (예: 02-123-4567)"
                             className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                           />
                         </div>
@@ -1746,7 +1770,7 @@ export default function UnitDetailModal({
                           onChange={(e) =>
                             setEditBrokerForm({ ...editBrokerForm, memo: e.target.value })
                           }
-                          placeholder="조건 메모 / 반응 피드백"
+                          placeholder="조건·반응 메모 (예: 렌트프리 1개월 요청)"
                           className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                         />
 

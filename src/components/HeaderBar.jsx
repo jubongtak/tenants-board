@@ -22,6 +22,7 @@ import {
   CalendarCheck2,
   Settings,
   SlidersHorizontal,
+  BookOpen,
 } from 'lucide-react';
 import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
@@ -90,6 +91,7 @@ export default function HeaderBar({
   onJumpToTodayMonth,
   onOpenMyPage,
   onOpenRecurringSettings,
+  onOpenGuide,
   onSignOut,
 }) {
   const monthPickerRef = useRef(null);
@@ -488,6 +490,23 @@ export default function HeaderBar({
                     <Home className="w-4 h-4 text-blue-600" />
                     <span>대시보드 홈</span>
                   </button>
+
+                  {onOpenGuide && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeDrawer();
+                        onOpenGuide();
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <BookOpen className="w-4 h-4 text-blue-600" />
+                        <span>이용 가이드</span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </button>
+                  )}
 
                   {onOpenTaxChecklist && (
                     <button
