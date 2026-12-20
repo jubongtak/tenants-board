@@ -2,6 +2,11 @@ import React, { useMemo } from 'react';
 import { X, RotateCcw, CalendarCheck, CheckCircle2 } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { formatKoreanAmountPreview } from '../../utils/leaseHelpers';
+import {
+  formatAmountInput,
+  parseAmountInput,
+  AMOUNT_INPUT_PROPS,
+} from '../../utils/amountInput';
 
 const PAID_AMOUNT_STEPS = [
   { label: '+10만', delta: 100000 },
@@ -64,8 +69,9 @@ export default function PaymentModal({
       : []),
   ];
 
+  // 입금액 상태는 number('' 허용)로 유지, 화면에는 천 단위 쉼표로 표시
   function adjustPaidAmount(delta) {
-    setPaidAmountInput(String(Math.max(0, safePaidAmount + delta)));
+    setPaidAmountInput(Math.max(0, safePaidAmount + delta));
   }
 
   return (
@@ -155,17 +161,16 @@ export default function PaymentModal({
 
             <div className="flex items-center gap-1.5">
               <input
-                type="number"
-                min="0"
-                step="1000"
-                value={paidAmountInput}
-                onChange={(e) => setPaidAmountInput(e.target.value)}
+                {...AMOUNT_INPUT_PROPS}
+                aria-label="실제 입금액 (원)"
+                value={formatAmountInput(paidAmountInput)}
+                onChange={(e) => setPaidAmountInput(parseAmountInput(e.target.value))}
                 required
                 className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
                 type="button"
-                onClick={() => setPaidAmountInput(String(expectedTotal))}
+                onClick={() => setPaidAmountInput(expectedTotal)}
                 title="청구액으로 맞추기"
                 className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >

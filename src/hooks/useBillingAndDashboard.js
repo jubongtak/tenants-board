@@ -333,7 +333,8 @@ export default function useBillingAndDashboard({
     const grandBilled = paidAmountSum + overdueAmountSum + scheduledAmountSum;
     const paidPct = grandBilled > 0 ? Math.round((paidAmountSum / grandBilled) * 100) : 0;
     const overduePct = grandBilled > 0 ? Math.round((overdueAmountSum / grandBilled) * 100) : 0;
-    const scheduledPct = Math.max(0, 100 - paidPct - overduePct);
+    // 청구 합계가 0(기록 없음만 있는 달 등)이면 막대를 채우지 않음
+    const scheduledPct = grandBilled > 0 ? Math.max(0, 100 - paidPct - overduePct) : 0;
 
     return {
       leasedCount,
@@ -487,8 +488,14 @@ export default function useBillingAndDashboard({
 
   const preBillingDueItems = useMemo(() => {
     if (!notificationSettings.monthlyBilling) return [];
-    return buildingScopedUnits.filter((u) => u.activeLease && u.preBillingInfo?.isDueOrToday);
-  }, [buildingScopedUnits, notificationSettings.monthlyBilling]);
+    // 요약·필터칩과 같은 기준: 과거 달 '기록 없음' 호실은 선청구 발행 대상에서 제외
+    return buildingScopedUnits.filter(
+      (u) =>
+        u.activeLease &&
+        u.preBillingInfo?.isDueOrToday &&
+        !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr)
+    );
+  }, [buildingScopedUnits, notificationSettings.monthlyBilling, currentYearMonth, todayStr]);
 
   const ensurePaymentRecord = useCallback(
     async (item) => {
@@ -719,7 +726,7 @@ export default function useBillingAndDashboard({
       });
       setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
       setPaidAmountInput(
-        payment.paid_amount != null ? String(payment.paid_amount) : String(payment.total_amount || 0)
+        payment.paid_amount != null ? Number(payment.paid_amount) : Number(payment.total_amount || 0)
       );
     },
     [

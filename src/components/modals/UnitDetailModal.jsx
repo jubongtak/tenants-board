@@ -33,6 +33,12 @@ import {
   PHOTO_LIMIT_GUIDE,
   PHOTO_MAX_PER_UNIT,
 } from '../../utils/photoUpload';
+import {
+  formatAmountInput,
+  toAmountDigits,
+  parseAmountInput,
+  AMOUNT_INPUT_PROPS,
+} from '../../utils/amountInput';
 
 const PHOTO_STAGE_TABS = [
   { value: 'all', label: '전체' },
@@ -73,26 +79,6 @@ const MAINT_STEPS = [
   { label: '-1만', delta: -10000 },
 ];
 
-// 금액 입력칸 표시용: 숫자 → 천 단위 쉼표 문자열 (빈 값은 빈 칸)
-function formatAmountInput(value) {
-  if (value === '' || value === null || value === undefined) return '';
-  const num = Number(String(value).replace(/,/g, ''));
-  if (Number.isNaN(num)) return '';
-  return num.toLocaleString('ko-KR');
-}
-
-// 쉼표·문자 제거 후 숫자만 남김 (빈 값은 '')
-function toAmountDigits(rawValue) {
-  return String(rawValue || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
-}
-
-// 계약 금액 상태용: number 유지 (빈 값은 '')
-function parseAmountInput(rawValue) {
-  const digits = toAmountDigits(rawValue);
-  return digits === '' ? '' : Number(digits);
-}
-
-const AMOUNT_INPUT_PROPS = { type: 'text', inputMode: 'numeric', autoComplete: 'off' };
 const INFO_FORM_ID = 'unit-detail-info-form';
 
 export default function UnitDetailModal({
