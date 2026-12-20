@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useRef } from 'react';
+import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { X, Copy, Check, Send } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { SMS_TEMPLATES, formatPhoneDisplay } from '../../utils/leaseHelpers';
@@ -14,6 +15,10 @@ export default function SmsModal({
   onSelectTemplate,
   onCopyBody,
 }) {
+  const dialogRef = useRef(null);
+  // Esc 닫기·Tab 순환·포커스 복귀 (위에 확인창이 뜨면 확인창만 반응)
+  useDialogKeyboard(dialogRef, { onEscape: onClose });
+
   if (!smsModalItem) return null;
 
   // 완료형 템플릿 가드: 입금 전 '입금 확인' 문구, 미발행 '발행해 드렸습니다' 문구는 선택·복사·발송 불가
@@ -29,19 +34,26 @@ export default function SmsModal({
       translate="no"
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="sms-modal-title"
+        className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold text-blue-600">
               {APP_NAME} · 안내 문자 템플릿
             </span>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 id="sms-modal-title" className="text-lg font-bold text-slate-900">
               {smsModalItem.unit_no} · {smsModalItem.tenant?.company_name || '임차인'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="닫기"
             className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />

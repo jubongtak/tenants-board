@@ -143,6 +143,10 @@ export default function App() {
   const [filter, setFilter] = useState('all');
   // 오늘 할 일 건수를 눌렀을 때 여는 대상 목록 창 ({ key, label } | null)
   const [todayTaskModal, setTodayTaskModal] = useState(null);
+  // 오늘 할 일 목록에서 줄을 눌러 이동할 호실 { unitId, yearMonth, waitLoad, startedAt }
+  const [jumpTarget, setJumpTarget] = useState(null);
+  const [highlightUnitId, setHighlightUnitId] = useState(null);
+  const jumpLoadSeenRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [unitViewMode, setUnitViewMode] = useState(readUnitViewMode);
@@ -1360,6 +1364,51 @@ export default function App() {
     userSettings.expiryLeadDays,
   ]);
 
+  // 오늘 할 일 → 호실 이동: 해당 월 데이터가 화면에 다 그려진 뒤 그 호실로 스크롤·포커스·잠깐 강조
+  // (월이 바뀌면 불러오는 동안 목록이 로딩 화면으로 바뀌므로 로딩이 끝날 때까지 기다림)
+  useEffect(() => {
+    if (!jumpTarget) return undefined;
+    const retry = (ms) => setTimeout(() => setJumpTarget((cur) => (cur ? { ...cur } : cur)), ms);
+    if (jumpTarget.waitLoad && !jumpLoadSeenRef.current) {
+      if (loading) {
+        jumpLoadSeenRef.current = true; // 로딩 시작을 봄 → 끝나면(loading=false) 다시 실행됨
+        return undefined;
+      }
+      // 불러오기가 시작되지 않는 경우를 대비해 잠시 뒤 그대로 진행
+      const t = setTimeout(() => {
+        jumpLoadSeenRef.current = true;
+        setJumpTarget((cur) => (cur ? { ...cur } : cur));
+      }, 800);
+      return () => clearTimeout(t);
+    }
+    if (loading || currentYearMonth !== jumpTarget.yearMonth) return undefined;
+    if (!filteredAndSortedUnits.some((u) => u.id === jumpTarget.unitId)) {
+      // 검색어 등으로 목록에 없으면 월·필터 이동만 하고 끝냄
+      const expired = Date.now() - jumpTarget.startedAt > 5000;
+      const t = expired ? setTimeout(() => setJumpTarget(null), 0) : retry(300);
+      return () => clearTimeout(t);
+    }
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        const el = document.querySelector(`[data-unit-id="${CSS.escape(String(jumpTarget.unitId))}"]`);
+        if (el) {
+          const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+          el.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+          el.focus({ preventScroll: true });
+          setHighlightUnitId(jumpTarget.unitId);
+        }
+        setJumpTarget(null);
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [jumpTarget, loading, currentYearMonth, filteredAndSortedUnits]);
+
+  useEffect(() => {
+    if (!highlightUnitId) return undefined;
+    const t = setTimeout(() => setHighlightUnitId(null), 1800);
+    return () => clearTimeout(t);
+  }, [highlightUnitId]);
+
   // 공지 문구는 미리보기 창에서 확인·수정 후 복사 (바로 복사하지 않음)
   function handleCopyAllNoticeList() {
     const targets = buildingScopedUnits.filter((u) => u.activeLease && u.tenant);
@@ -1786,6 +1835,7 @@ export default function App() {
                       onOpenPaymentModal={guardedOpenPaymentModal}
                       onOpenSmsModal={openSmsModal}
                       onOpenTaxModal={openTaxModal}
+                      highlighted={highlightUnitId === item.id}
                     />
                   ))}
                 </div>
@@ -1810,6 +1860,7 @@ export default function App() {
                     onOpenPaymentModal={guardedOpenPaymentModal}
                     onOpenTaxModal={openTaxModal}
                     onSyncScheduledRent={guardedSyncScheduledRent}
+                    highlighted={highlightUnitId === item.id}
                   />
                 ))}
               </div>
@@ -1894,6 +1945,14 @@ export default function App() {
           setPickerYear(y);
           setFilter(TODAY_TASK_FILTER[todayTaskModal?.key] || 'all');
           setTodayTaskModal(null);
+          // 닫힌 뒤 그 호실로 스크롤 (월이 바뀌면 새 달 데이터를 다 불러온 뒤)
+          jumpLoadSeenRef.current = false;
+          setJumpTarget({
+            unitId: row.unitId,
+            yearMonth: row.yearMonth,
+            waitLoad: row.yearMonth !== currentYearMonth,
+            startedAt: Date.now(),
+          });
         }}
       />
 
@@ -1905,6 +1964,7 @@ export default function App() {
         onConfirm={guardedConfirmBulkMarkPaid}
       />
 
+      {smsModalItem && (
       <SmsModal
         smsModalItem={smsModalItem}
         smsTemplateKey={smsTemplateKey}
@@ -1915,6 +1975,7 @@ export default function App() {
         onSelectTemplate={handleSelectSmsTemplate}
         onCopyBody={handleCopySmsBody}
       />
+      )}
 
       {showSettingsModal && (
         <SettingsModal

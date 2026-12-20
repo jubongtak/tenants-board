@@ -40,6 +40,7 @@ export default function UnitCard({
   onOpenPaymentModal,
   onOpenTaxModal,
   onSyncScheduledRent,
+  highlighted = false,
 }) {
   const lease = item.activeLease;
   const tenant = item.tenant;
@@ -95,7 +96,14 @@ export default function UnitCard({
     selectedBuildingId === 'all' && buildingsCount > 1 && item.buildings?.name;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col justify-between gap-3.5">
+    <div
+      data-unit-id={item.id}
+      tabIndex={-1}
+      aria-label={`${item.unit_no} ${item.tenant?.company_name || '공실'}`}
+      className={`bg-white rounded-2xl border p-4 shadow-xs flex flex-col justify-between gap-3.5 scroll-mt-24 focus:outline-none transition-[background-color,border-color,box-shadow] duration-500 ${
+        highlighted ? 'border-blue-400 ring-2 ring-blue-400 bg-blue-50/40' : 'border-slate-200'
+      }`}
+    >
       <div className="space-y-3">
         {showBuildingName && (
           <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 min-w-0">

@@ -43,6 +43,7 @@ export default function UnitListRow({
   onOpenPaymentModal,
   onOpenSmsModal,
   onOpenTaxModal,
+  highlighted = false,
 }) {
   const lease = item.activeLease;
   const tenant = item.tenant;
@@ -145,7 +146,10 @@ export default function UnitListRow({
         }
       }}
       aria-label={`${item.unit_no} ${tenant?.company_name || '공실'} 상세 열기`}
-      className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-3 py-2.5 hover:bg-slate-50 focus:outline-none focus-visible:bg-blue-50/60 cursor-pointer transition"
+      data-unit-id={item.id}
+      className={`flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-3 py-2.5 hover:bg-slate-50 focus:outline-none focus-visible:bg-blue-50/60 cursor-pointer transition-[background-color,box-shadow] duration-500 scroll-mt-24 ${
+        highlighted ? 'bg-blue-50 ring-2 ring-inset ring-blue-400' : ''
+      }`}
     >
       {/* 호실·상호 / 주요 배지 */}
       <div className="flex-1 min-w-0">

@@ -14,16 +14,19 @@ const FOCUSABLE =
  *   다른 창(상세 모달·메뉴 등)의 Esc 처리까지 함께 실행되지 않도록 여기서 이벤트를 멈춤
  * - Tab: 포커스가 확인창 밖에 있으면 안으로 가져오고, 안에서는 처음↔끝으로 순환
  * - 열릴 때 initialFocusRef(없으면 첫 포커스 가능 요소)로 포커스, 닫힐 때 원래 요소로 복귀
+ * - restoreFocusRef.current === false 로 닫히면 원래 요소로 돌아가지 않음
+ *   (예: 오늘 할 일 목록에서 줄을 눌러 호실로 이동할 때 → 포커스는 그 호실로 감)
  * - 여러 창이 겹치면 맨 위 창만 처리. disabled 이면 키를 건드리지 않음
  *   (예: 호실 상세 창 안의 사진 크게 보기가 열려 있을 때 그 화면의 Esc·화살표 처리를 그대로 둠)
  */
 export default function useDialogKeyboard(
   dialogRef,
-  { onEscape, busy = false, initialFocusRef = null, disabled = false } = {}
+  { onEscape, busy = false, initialFocusRef = null, disabled = false, restoreFocusRef = null } = {}
 ) {
   const onEscapeRef = useRef(onEscape);
   const busyRef = useRef(busy);
   const disabledRef = useRef(disabled);
+  const previousFocusRef = useRef(null);
   useEffect(() => {
     onEscapeRef.current = onEscape;
     busyRef.current = busy;
@@ -32,22 +35,27 @@ export default function useDialogKeyboard(
 
   // 열릴 때 포커스 이동, 닫힐 때(언마운트) 원래 요소로 복귀
   useEffect(() => {
-    const previous = typeof document !== 'undefined' ? document.activeElement : null;
+    // 개발 모드에서 effect가 두 번 실행돼도 '창을 열기 전 요소'를 유지 (창 안 요소는 기억하지 않음)
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    if (active && !dialogRef.current?.contains(active)) previousFocusRef.current = active;
+    const previous = previousFocusRef.current;
     const target =
       initialFocusRef?.current || dialogRef.current?.querySelector(FOCUSABLE) || dialogRef.current;
     if (target && typeof target.focus === 'function') target.focus();
     const dialogNode = dialogRef.current;
+    const restoreFlag = restoreFocusRef; // 닫히는 순간의 값(줄 클릭 여부)을 읽기 위한 플래그 객체
     return () => {
       // 실제로 닫혀 화면에서 빠진 뒤에만 복귀 (개발 모드의 재실행 등으로 포커스를 뺏지 않도록)
       setTimeout(() => {
         if (dialogNode?.isConnected) return;
+        if (restoreFlag && restoreFlag.current === false) return;
         if (previous && typeof previous.focus === 'function' && document.contains(previous)) {
           previous.focus();
         }
       }, 0);
     };
     // ref 객체는 바뀌지 않으므로 열릴 때 한 번만 실행됨
-  }, [dialogRef, initialFocusRef]);
+  }, [dialogRef, initialFocusRef, restoreFocusRef]);
 
   useEffect(() => {
     dialogSeq += 1;

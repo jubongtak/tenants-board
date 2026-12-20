@@ -21,8 +21,10 @@ export default function TodayTaskListModal({ task, items, todayStr, onClose, onS
 function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(null);
+  // 줄을 눌러 호실로 이동할 때는 닫힌 뒤 '오늘 할 일' 버튼으로 포커스를 되돌리지 않음 (호실로 이동)
+  const restoreFocusRef = useRef(true);
   // Esc 닫기(포커스 위치 무관)·Tab 순환·첫 포커스(닫기)·닫힐 때 포커스 복귀
-  useDialogKeyboard(dialogRef, { onEscape: onClose, initialFocusRef: closeRef });
+  useDialogKeyboard(dialogRef, { onEscape: onClose, initialFocusRef: closeRef, restoreFocusRef });
   const todayYm = String(todayStr || '').slice(0, 7);
   const titleId = `today-task-title-${task.key}`;
 
@@ -78,7 +80,10 @@ function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
                 <li key={`${row.unitId}-${row.yearMonth}`}>
                   <button
                     type="button"
-                    onClick={() => onSelectItem(row)}
+                    onClick={() => {
+                      restoreFocusRef.current = false;
+                      onSelectItem(row);
+                    }}
                     className="w-full flex items-center gap-2 px-3.5 py-2.5 text-left hover:bg-slate-50 transition"
                   >
                     <div className="min-w-0 flex-1">
