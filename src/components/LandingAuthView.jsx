@@ -17,9 +17,11 @@ import {
   Copy,
   Check,
   PlayCircle,
+  ChevronDown,
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
 import PolicyModal from './modals/PolicyModal';
+import { GUIDE_ITEMS } from '../data/guide';
 import {
   OAUTH_PROVIDER_LABELS,
   markOAuthPending,
@@ -507,6 +509,32 @@ export default function LandingAuthView({
 
                 <FeaturePreview type={key} />
               </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 자주 묻는 질문: 이용 가이드와 같은 내용(src/data/guide.js)을 접이식으로 */}
+        <section id="faq" aria-labelledby="landing-faq-title" className="scroll-mt-20 space-y-3 pt-8 border-t border-slate-200/80">
+          <h2 id="landing-faq-title" className="text-lg sm:text-xl font-extrabold text-slate-900">
+            자주 묻는 질문
+          </h2>
+          <div className="space-y-2">
+            {GUIDE_ITEMS.map((item) => (
+              <details
+                key={item.q}
+                data-testid="landing-faq-item"
+                className="group bg-white rounded-2xl border border-slate-200 open:border-blue-200"
+              >
+                <summary className="flex items-start justify-between gap-3 px-4 py-3.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-bold text-slate-900">
+                  <span>Q. {item.q}</span>
+                  <ChevronDown aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                </summary>
+                <ul className="px-4 pb-4 -mt-1 space-y-1 text-xs sm:text-sm text-slate-600 leading-relaxed list-disc pl-8">
+                  {item.a.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </details>
             ))}
           </div>
         </section>

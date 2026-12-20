@@ -7,6 +7,7 @@ import {
   DEFAULT_NOTICE_TEMPLATE,
   NOTICE_PLACEHOLDERS,
   findEmptyNoticeFields,
+  findUnfilledNoticeTokens,
   getNoticeTemplate,
   renderNoticeTemplate,
 } from '../../utils/noticeTemplate';
@@ -36,6 +37,29 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
   const rendered = useMemo(() => renderNoticeTemplate(draft, preview), [draft, preview]);
   // '• 일시: ' 처럼 비어 있는 항목 → 복사 전 주의 안내
   const emptyFields = useMemo(() => findEmptyNoticeFields(rendered), [rendered]);
+  // '{계좌}'처럼 자동으로 채워지지 않는 낱말 → 그대로 복사되지 않게 안내
+  const unfilledTokens = useMemo(() => findUnfilledNoticeTokens(rendered), [rendered]);
+  const hasFillWarning = emptyFields.length > 0 || unfilledTokens.length > 0;
+
+  // 미리보기·작성 탭 공통 주의 안내 (비어 있는 항목, 채워지지 않는 낱말)
+  function renderFillWarning(where) {
+    if (!hasFillWarning) return null;
+    let action = ' 작성 탭에서 채운 뒤 복사해 주세요.';
+    if (!canEdit) action = ' 보내기 전에 채워 주세요.';
+    else if (where === 'edit') action = ' 복사하기 전에 채워 주세요.';
+    return (
+      <p
+        role="status"
+        data-testid={where === 'edit' ? 'notice-empty-warning-edit' : 'notice-empty-warning'}
+        className="mt-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 shrink-0"
+      >
+        {emptyFields.length > 0 && `${emptyFields.map((f) => `'${f}'`).join('·')}이(가) 비어 있습니다.`}
+        {emptyFields.length > 0 && unfilledTokens.length > 0 && ' '}
+        {unfilledTokens.length > 0 && `${unfilledTokens.join('·')}은(는) 자동으로 채워지지 않는 낱말입니다.`}
+        {action}
+      </p>
+    );
+  }
 
   async function requestClose() {
     if (saving || confirmingClose) return;
@@ -184,16 +208,7 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
                 {copied ? '복사됨' : '복사'}
               </button>
             )}
-            {emptyFields.length > 0 && (
-              <p
-                role="status"
-                data-testid="notice-empty-warning"
-                className="mt-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 shrink-0"
-              >
-                {emptyFields.map((f) => `'${f}'`).join('·')}이(가) 비어 있습니다.
-                {canEdit ? ' 작성 탭에서 채운 뒤 복사해 주세요.' : ' 보내기 전에 채워 주세요.'}
-              </p>
-            )}
+            {renderFillWarning('preview')}
             <p className="mt-1.5 text-[11px] text-slate-500 shrink-0">
               문구를 길게 누르거나 드래그해 원하는 부분만 선택할 수 있습니다.
             </p>
@@ -219,6 +234,7 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
                 {draft.length.toLocaleString()}/{NOTICE_TEMPLATE_MAX.toLocaleString()}
               </span>
             </div>
+            {renderFillWarning('edit')}
             {canEdit && (
               <div className="flex flex-wrap gap-1.5 shrink-0" aria-label="자동 채움 낱말 넣기">
                 {NOTICE_PLACEHOLDERS.map((ph) => (

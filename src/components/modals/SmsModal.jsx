@@ -4,6 +4,7 @@ import { X, Copy, Check, Send } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { SMS_TEMPLATES, formatPhoneDisplay } from '../../utils/leaseHelpers';
 import { getSmsTemplateBlockReason } from '../../utils/actionGuards';
+import { findEmptyNoticeFields } from '../../utils/noticeTemplate';
 
 export default function SmsModal({
   smsModalItem,
@@ -129,6 +130,19 @@ export default function SmsModal({
             onChange={(e) => setSmsBody(e.target.value)}
             className="w-full px-3.5 py-2.5 text-xs leading-relaxed border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+          {(() => {
+            // '• 입금 계좌: ' 처럼 값이 지워진 줄 → 보내기 전 주의 안내
+            const emptyFields = findEmptyNoticeFields(smsBody);
+            return emptyFields.length > 0 ? (
+              <p
+                role="status"
+                data-testid="sms-empty-warning"
+                className="mt-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5"
+              >
+                {emptyFields.map((f) => `'${f}'`).join('·')}이(가) 비어 있습니다. 보내기 전에 채워 주세요.
+              </p>
+            ) : null;
+          })()}
           <p data-testid="sms-account-source" className="mt-1 text-[11px] text-slate-500">
             {bankAccountText
               ? `입금 계좌: ☰ 설정 > 반복 설정에서 불러옴 (${bankAccountText})`

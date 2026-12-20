@@ -45,3 +45,9 @@ export function findEmptyNoticeFields(text) {
     });
   return labels;
 }
+
+// 채운 문구에 남은 '{계좌}' 같은 지원하지 않는 낱말 목록 (자동으로 채워지지 않으므로 복사 전 안내)
+export function findUnfilledNoticeTokens(text) {
+  const found = String(text ?? '').match(/\{[^{}\n]{1,12}\}/g) || [];
+  return [...new Set(found)];
+}
