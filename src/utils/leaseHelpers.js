@@ -42,6 +42,20 @@ export function addMonthsToDateStr(dateStr, monthsToAdd) {
   return formatDateYmd(new Date(targetYear, targetMonth, Math.min(base.getDate(), lastDay)));
 }
 
+// 계약 기간 만기일: 시작일부터 N개월 뒤 '같은 날의 전날' (예: 2022-05-26 + 1년 → 2023-05-25)
+// - 그 달에 같은 날이 없으면 그 달 말일 (예: 2024-02-29 + 1년 → 2025-02-28, 2026-01-31 + 1개월 → 2026-02-28)
+export function getTermEndDateStr(startStr, months) {
+  const base = new Date(`${startStr}T00:00:00`);
+  const n = Number(months || 0);
+  if (Number.isNaN(base.getTime()) || n < 1) return null;
+  const total = base.getFullYear() * 12 + base.getMonth() + n;
+  const targetYear = Math.floor(total / 12);
+  const targetMonth = total - targetYear * 12;
+  const lastDay = new Date(targetYear, targetMonth + 1, 0).getDate();
+  if (base.getDate() > lastDay) return formatDateYmd(new Date(targetYear, targetMonth, lastDay));
+  return formatDateYmd(new Date(targetYear, targetMonth, base.getDate() - 1));
+}
+
 // ─── 계약 기간(갱신 단위) ───────────────────────────────────────────
 // - 스키마 변경 없이 leases.start_date(현재 계약 기간 시작일) ~ end_date(만기일)로 기간을 계산합니다.
 // - start_date 가 비어 있는 기존 계약은 기본 1년(12개월)으로 봅니다. (기존 만기일·갱신 차수 유지)
@@ -69,17 +83,34 @@ export function getTermMonthsBetween(startStr, endStr) {
 // 1) start_date ~ end_date (기간을 지정·저장한 계약)
 // 2) start_date 가 없으면 contract_date ~ end_date 가 정확히 1년 또는 2년(전날 만기 포함)일 때만 그 기간으로 인정
 //    (이전 화면에서 만기일만 2년으로 바꾼 계약 대응. 그 밖의 값은 만기일을 현재 기간 끝으로 관리한 것일 수 있어 제외)
-// 3) 그 밖에는 기본 1년
+// 3) start_date 가 없고 contract_date ~ end_date 가 그 밖의 '딱 떨어지는' 기간(예: 5년 = 60개월)이면
+//    계약 기간은 실제 기간으로 표시하되, 묵시적 갱신 단위는 기존과 같이 기본 1년으로 유지 (source 'span')
+// 4) 그 밖에는 기본 1년
+// - months: 계약 기간(표시용), renewalMonths: 묵시적 갱신 계산 단위
 export function getLeaseTermInfo(lease) {
   if (lease?.start_date && lease?.end_date) {
     const months = getTermMonthsBetween(lease.start_date, lease.end_date);
-    if (months) return { months, source: 'anchor' };
+    if (months) return { months, renewalMonths: months, source: 'anchor' };
   }
   if (lease?.contract_date && lease?.end_date) {
     const months = getTermMonthsBetween(lease.contract_date, lease.end_date);
-    if (months === 12 || months === 24) return { months, source: 'inferred' };
+    if (months === 12 || months === 24) return { months, renewalMonths: months, source: 'inferred' };
+    if (months && isExactTermSpan(lease.contract_date, lease.end_date, months)) {
+      return { months, renewalMonths: DEFAULT_LEASE_TERM_MONTHS, source: 'span' };
+    }
   }
-  return { months: DEFAULT_LEASE_TERM_MONTHS, source: 'default' };
+  return {
+    months: DEFAULT_LEASE_TERM_MONTHS,
+    renewalMonths: DEFAULT_LEASE_TERM_MONTHS,
+    source: 'default',
+  };
+}
+
+// 만기일이 시작일 + N개월의 '같은 날' 또는 '전날(말일 보정 포함)'과 정확히 일치하는지
+function isExactTermSpan(startStr, endStr, months) {
+  return (
+    addMonthsToDateStr(startStr, months) === endStr || getTermEndDateStr(startStr, months) === endStr
+  );
 }
 
 export function getLeaseTermMonths(lease) {
@@ -345,7 +376,12 @@ export function getLeaseRenewalInfo(lease, todayStr) {
   if (!lease) return null;
 
   // 갱신 단위 = 해당 계약 기간 (start_date 없는 기존 계약은 1년)
-  const { months: termMonths, source: termSource } = getLeaseTermInfo(lease);
+  // termMonths: 묵시적 갱신 계산 단위, contractTermMonths: 표시용 계약 기간 (source 'span'일 때만 서로 다름)
+  const {
+    months: contractTermMonths,
+    renewalMonths: termMonths,
+    source: termSource,
+  } = getLeaseTermInfo(lease);
   const baseEndStr =
     lease.end_date ||
     (lease.contract_date ? addMonthsToDateStr(lease.contract_date, termMonths) : null);
@@ -390,6 +426,8 @@ export function getLeaseRenewalInfo(lease, todayStr) {
     termMonths,
     termLabel: formatLeaseTermLabel(termMonths),
     termSource,
+    contractTermMonths,
+    contractTermLabel: formatLeaseTermLabel(contractTermMonths),
     isPresetTerm: isPresetTermMonths(termMonths),
     isAutoRenewed: renewalCount > 0,
     diffDays,
@@ -636,7 +674,7 @@ export const createInitialNewUnitForm = (todayStr) => ({
   tax_email: '',
   contact_note: '',
   contract_date: todayStr,
-  end_date: addYearsToDateStr(todayStr, 1) || '',
+  end_date: getTermEndDateStr(todayStr, DEFAULT_LEASE_TERM_MONTHS) || '',
   move_in_date: '',
   payment_day: '',
   deposit: '',

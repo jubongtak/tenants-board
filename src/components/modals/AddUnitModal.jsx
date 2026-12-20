@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
-  addMonthsToDateStr,
+  getTermEndDateStr,
   getTermMonthsBetween,
   formatLeaseTermLabel,
   LEASE_TERM_OPTIONS,
@@ -818,7 +818,7 @@ export default function AddUnitModal({
                           contract_term: opt.key,
                           end_date:
                             opt.months && prev.contract_date
-                              ? addMonthsToDateStr(prev.contract_date, opt.months) || prev.end_date
+                              ? getTermEndDateStr(prev.contract_date, opt.months) || prev.end_date
                               : prev.end_date,
                         }))
                       }
@@ -851,7 +851,7 @@ export default function AddUnitModal({
                           contract_date: nextStart,
                           end_date:
                             preset && nextStart
-                              ? addMonthsToDateStr(nextStart, preset.months) || ''
+                              ? getTermEndDateStr(nextStart, preset.months) || ''
                               : prev.end_date,
                         };
                       });

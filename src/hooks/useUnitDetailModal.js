@@ -44,6 +44,7 @@ const INITIAL_EDIT_FORM = {
   has_term_anchor: false,
   // 저장된 계약 기준 기간(개월)과 판정 근거('anchor' | 'inferred' | 'default')
   base_term_months: 12,
+  base_renewal_months: 12,
   base_term_source: 'default',
   // 이번 수정에서 기간·만기일을 바꿨는지. true 일 때만 start_date 를 저장
   term_dirty: false,
@@ -150,6 +151,7 @@ export default function useUnitDetailModal({
         contract_term: getLeaseTermPresetKey(item.activeLease),
         has_term_anchor: Boolean(item.activeLease?.start_date),
         base_term_months: getLeaseTermInfo(item.activeLease).months,
+        base_renewal_months: getLeaseTermInfo(item.activeLease).renewalMonths,
         base_term_source: getLeaseTermInfo(item.activeLease).source,
         term_dirty: false,
         special_terms: item.activeLease?.special_terms || '',

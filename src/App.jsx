@@ -28,7 +28,7 @@ import {
   detectPasswordResetFromUrl,
   getFriendlyAuthError,
   getPreBillingInfo,
-  addMonthsToDateStr,
+  getTermEndDateStr,
   DEFAULT_LEASE_TERM_MONTHS,
   LEASE_TERM_OPTIONS,
   isPastMonthWithoutRecord,
@@ -1136,8 +1136,8 @@ export default function App() {
         (opt) => opt.key === newUnitForm.contract_term && opt.months
       );
       const computedEndDate =
-        (presetTerm ? addMonthsToDateStr(contractStart, presetTerm.months) : newUnitForm.end_date) ||
-        addMonthsToDateStr(contractStart, DEFAULT_LEASE_TERM_MONTHS) ||
+        (presetTerm ? getTermEndDateStr(contractStart, presetTerm.months) : newUnitForm.end_date) ||
+        getTermEndDateStr(contractStart, DEFAULT_LEASE_TERM_MONTHS) ||
         null;
       const invoiceTiming =
         newUnitForm.invoice_timing === 'pre_billing' ? 'pre_billing' : 'after_payment';

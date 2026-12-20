@@ -21,7 +21,7 @@ import {
   formatKoreanAmountPreview,
   formatPhoneInput,
   formatBusinessRegNoInput,
-  addMonthsToDateStr,
+  getTermEndDateStr,
   getTermMonthsBetween,
   formatLeaseTermLabel,
   LEASE_TERM_OPTIONS,
@@ -241,16 +241,28 @@ export default function UnitDetailModal({
   const editTermLabel = editTermMonths ? formatLeaseTermLabel(editTermMonths) : '';
   const isEditTermDefault =
     !editForm.term_dirty && !editForm.has_term_anchor && editForm.base_term_source === 'default';
+  const isEditTermSpan =
+    !editForm.term_dirty && !editForm.has_term_anchor && editForm.base_term_source === 'span';
+  // 묵시적 갱신 계산 단위 (기간을 바꾸지 않은 'span' 계약만 기본 1년, 그 밖에는 계약 기간과 같음)
+  const editRenewalLabel = isEditTermSpan
+    ? formatLeaseTermLabel(editForm.base_renewal_months)
+    : editTermLabel;
 
   // 상단 안내 박스: 1년/2년은 'N년 단위 계약', 직접 입력 기간은 '계약 기간 …(직접 입력)'
+  // 계약일~만기일이 12·24개월 외 기간인 기존 계약(source 'span'): 실제 기간 표시 + 갱신 단위 1년 안내
+  const isSpanTerm = detailRenewalInfo?.termSource === 'span';
   const renewalHeadline = detailRenewalInfo
-    ? detailRenewalInfo.isPresetTerm
+    ? isSpanTerm
+      ? `계약 기간 ${detailRenewalInfo.contractTermLabel} (계약일~만기일)`
+      : detailRenewalInfo.isPresetTerm
       ? `${detailRenewalInfo.termLabel} 단위 계약`
       : `계약 기간 ${detailRenewalInfo.termLabel} (직접 입력)`
     : '';
   const renewalStatus = detailRenewalInfo
     ? detailRenewalInfo.isAutoRenewed
       ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중 (${detailRenewalInfo.termLabel} 단위)`
+      : isSpanTerm
+      ? `최초 계약 기간 중 · 만기 후 ${detailRenewalInfo.termLabel} 단위 묵시적 갱신`
       : detailRenewalInfo.isPresetTerm
       ? `기본 ${detailRenewalInfo.termLabel} 계약 기간 중`
       : '최초 계약 기간 중'
@@ -264,7 +276,7 @@ export default function UnitDetailModal({
       term_dirty: true,
       end_date:
         opt.months && prev.contract_date
-          ? addMonthsToDateStr(prev.contract_date, opt.months) || prev.end_date
+          ? getTermEndDateStr(prev.contract_date, opt.months) || prev.end_date
           : prev.end_date,
     }));
   }
@@ -754,7 +766,7 @@ export default function UnitDetailModal({
                         term_dirty: prev.term_dirty || prev.has_term_anchor,
                         end_date:
                           prev.term_dirty && preset && nextStart
-                            ? addMonthsToDateStr(nextStart, preset.months) || prev.end_date
+                            ? getTermEndDateStr(nextStart, preset.months) || prev.end_date
                             : prev.end_date,
                       };
                     });
@@ -787,10 +799,12 @@ export default function UnitDetailModal({
             <div className="text-[11px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
               {editTermLabel
                 ? `${
-                    isPresetTermMonths(editTermMonths)
+                    isEditTermSpan
+                      ? `계약 기간 ${editTermLabel} (기존 계약)`
+                      : isPresetTermMonths(editTermMonths)
                       ? `${editTermLabel} 계약`
                       : `계약 기간 ${editTermLabel} (직접 입력)`
-                  } · 만기 후 ${editTermLabel} 단위로 묵시적 갱신 계산${
+                  } · 만기 후 ${editRenewalLabel} 단위로 묵시적 갱신 계산${
                     isEditTermDefault ? ' (기존 계약 기본값)' : ''
                   }`
                 : '만기일은 계약 시작일 이후로 입력해 주세요.'}
