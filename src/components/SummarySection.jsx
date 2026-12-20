@@ -33,12 +33,22 @@ export default function SummarySection({
   shortMonthLabel,
   onOpenTodayTask,
 }) {
-  const grandBilled =
-    Number(summary.paidAmountSum || 0) +
-    Number(summary.overdueAmountSum || 0) +
-    Number(summary.scheduledAmountSum || 0);
-  const collectionRate =
-    grandBilled > 0 ? Math.round((Number(summary.paidAmountSum || 0) / grandBilled) * 100) : 0;
+  // 수납률: 집계 훅(summary.collectionRate)과 같은 기준. 청구가 없거나 '기록 없음' 호실이 섞인 달은 —
+  const collectionRate = summary.collectionRate;
+  const noRecordCount = Number(summary.noRecordCount || 0);
+  const beforeStartCount = Number(summary.beforeStartCount || 0);
+  const excludedNote = [
+    noRecordCount > 0 ? `기록 없음 ${noRecordCount}건` : '',
+    beforeStartCount > 0 ? `입주 전 ${beforeStartCount}건` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const collectionRateTitle =
+    collectionRate == null
+      ? noRecordCount > 0
+        ? `기록 없음 ${noRecordCount}건이 있어 수납률을 계산하지 않습니다.`
+        : '이 달 청구 내역이 없어 수납률을 계산하지 않습니다.'
+      : undefined;
   const awaitingTotal = Number(summary.awaitingCount || 0) + Number(summary.scheduledCount || 0);
   // 좁은 화면에서는 월세·관리비·보증금 합계 줄을 접어 두고 [합계]로 펼침
   const [showMeta, setShowMeta] = useState(false);
@@ -142,8 +152,15 @@ export default function SummarySection({
               합계
               <ChevronDown className={`w-3 h-3 transition-transform ${showMeta ? 'rotate-180' : ''}`} />
             </button>
-            <span className="text-xs font-extrabold text-emerald-700 tabular-nums">
-              수납률 {collectionRate}%
+            <span
+              data-testid="collection-rate"
+              title={collectionRateTitle}
+              aria-label={collectionRate == null ? `수납률 계산 안 함. ${collectionRateTitle}` : undefined}
+              className={`text-xs font-extrabold tabular-nums ${
+                collectionRate == null ? 'text-slate-400' : 'text-emerald-700'
+              }`}
+            >
+              수납률 {collectionRate == null ? '—' : `${collectionRate}%`}
             </span>
           </span>
         </div>
@@ -174,6 +191,12 @@ export default function SummarySection({
             tone="bg-indigo-50/70 border-indigo-100 text-indigo-800"
           />
         </div>
+
+        {excludedNote && (
+          <p data-testid="excluded-note" className="text-[11px] text-slate-500 leading-snug">
+            {excludedNote}은(는) 건수·수납률에서 제외했습니다.
+          </p>
+        )}
 
         <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden flex">
           <div

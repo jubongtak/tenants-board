@@ -20,6 +20,8 @@ const FOCUSABLE =
  * - 여러 창이 겹치면 맨 위 창만 처리. disabled 이면 키를 건드리지 않음
  *   (예: 호실 상세 창 안의 사진 크게 보기가 열려 있을 때 그 화면의 Esc·화살표 처리를 그대로 둠)
  */
+export const DIALOG_OPEN_EVENT = 'imdaecheck:dialog-open';
+
 export default function useDialogKeyboard(
   dialogRef,
   {
@@ -52,6 +54,8 @@ export default function useDialogKeyboard(
     const target =
       initialFocusRef?.current || dialogRef.current?.querySelector(FOCUSABLE) || dialogRef.current;
     if (target && typeof target.focus === 'function') target.focus();
+    // 창이 열렸음을 알림 → ☰ 사이드바가 열려 있으면 먼저 닫아 레이어가 겹치지 않게 함
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(DIALOG_OPEN_EVENT));
     const dialogNode = dialogRef.current;
     const restoreFlag = restoreFocusRef; // 닫히는 순간의 값(줄 클릭 여부)을 읽기 위한 플래그 객체
     const fallbackHolder = fallbackRef;
@@ -65,7 +69,10 @@ export default function useDialogKeyboard(
           previous !== document.body &&
           typeof previous.focus === 'function' &&
           document.contains(previous);
-        const target = usable ? previous : fallbackHolder.current?.();
+        // 원래 요소가 사라졌으면(예: 사이드바 안 항목) 지정한 대체 요소, 없으면 ☰ 메뉴 버튼
+        const target = usable
+          ? previous
+          : fallbackHolder.current?.() || document.querySelector('button[data-nav-menu-button]');
         if (target && typeof target.focus === 'function') target.focus();
       }, 0);
     };

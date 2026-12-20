@@ -17,10 +17,11 @@ import {
   getTaxInvoiceDisplayStatus,
 } from '../utils/leaseHelpers';
 import { getCardPreBillingState } from '../utils/preBilling';
-import { FUTURE_PAYMENT_BLOCK_MESSAGE } from '../utils/actionGuards';
+import { FUTURE_PAYMENT_BLOCK_MESSAGE, getRecordlessMonthBlockMessage } from '../utils/actionGuards';
 import {
-  getPaymentStatus,
-  getTaxStatus,
+  getMonthPaymentStatus,
+  getMonthTaxStatus,
+  isRecordlessStatusKey,
   formatTaxStatusText,
   PAYMENT_STATUS_TONE,
 } from '../utils/statusLabels';
@@ -47,7 +48,7 @@ export default function UnitCard({
   const payment = item.currentPayment;
   const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
   // 납부 상태 라벨은 요약·필터칩과 같은 단일 헬퍼(statusLabels)로 판정
-  const status = getPaymentStatus(
+  const status = getMonthPaymentStatus(
     lease,
     payment,
     currentYearMonth,
@@ -55,7 +56,8 @@ export default function UnitCard({
     selectedMonth,
     todayStr
   );
-  const isNoRecord = status?.key === 'no_record';
+  // 기록 없음·입주 전 달은 같은 중립 표시 (납부일·선청구 정보 숨김, 입금확인·계산서 창 차단)
+  const isNoRecord = isRecordlessStatusKey(status?.key);
   const isOverdue = status?.key === 'overdue';
   const scheduleInfo = isNoRecord ? null : status?.scheduleInfo;
   const preBilling = isNoRecord
@@ -75,10 +77,17 @@ export default function UnitCard({
   const isPaid = Boolean(payment?.is_paid);
   // 미래 달 미입금: 버튼은 눌리되(무반응 방지) 입금 처리 대신 사유 안내
   const isFutureUnpaid = !isPaid && isFutureYearMonth(currentYearMonth, todayStr);
+  // 입주 전·기록 없음 달: 입금확인을 눌러도 청구 행을 만들지 않고 사유만 안내 (버튼은 흐리게)
+  const recordlessBlockMessage =
+    !isPaid && isNoRecord
+      ? getRecordlessMonthBlockMessage(status.key, { startYearMonth: status.startYearMonth })
+      : '';
+  const isPaymentBlocked = isFutureUnpaid || Boolean(recordlessBlockMessage);
+  const paymentBlockTitle = recordlessBlockMessage || (isFutureUnpaid ? FUTURE_PAYMENT_BLOCK_MESSAGE : undefined);
   // 과거 'prepaid_skip' 값은 getTaxInvoiceDisplayStatus 에서 정리됨
   const taxDisplay = getTaxInvoiceDisplayStatus(payment);
   const taxStatusText = formatTaxStatusText(
-    getTaxStatus(lease, payment, status?.key, status?.preBilling)
+    getMonthTaxStatus(lease, payment, status?.key, status?.preBilling)
   );
 
   const ddayBadgeClass =
@@ -150,7 +159,7 @@ export default function UnitCard({
               )}
               {isOverdue && (
                 <span className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-rose-50 text-rose-700 border border-rose-200 shrink-0 whitespace-nowrap">
-                  납부일 {status.overdueDays}일 경과
+                  납부일 경과 {status.overdueDays}일
                 </span>
               )}
               {scheduleInfo?.hasPayDay && !isOverdue && (
@@ -262,7 +271,7 @@ export default function UnitCard({
                 >
                   {status.key === 'paid' ? (
                     <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                  ) : status.key !== 'no_record' ? (
+                  ) : !isNoRecord ? (
                     <Clock className="w-3.5 h-3.5 shrink-0" />
                   ) : null}
                   <span>{status.label}</span>
@@ -319,12 +328,12 @@ export default function UnitCard({
           <button
             type="button"
             onClick={() => onOpenPaymentModal(item)}
-            aria-disabled={isFutureUnpaid || undefined}
-            title={isFutureUnpaid ? FUTURE_PAYMENT_BLOCK_MESSAGE : undefined}
+            aria-disabled={isPaymentBlocked || undefined}
+            title={paymentBlockTitle}
             className={`min-h-[44px] px-3 py-2.5 rounded-xl text-xs font-bold transition whitespace-nowrap cursor-pointer ${
               isPaid
                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
-                : isFutureUnpaid
+                : isPaymentBlocked
                 ? 'bg-slate-100 text-slate-400 border border-dashed border-slate-300 cursor-not-allowed'
                 : 'bg-blue-600 hover:bg-blue-700 text-white'
             }`}

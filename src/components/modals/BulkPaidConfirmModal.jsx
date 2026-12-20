@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, CheckCheck } from 'lucide-react';
 import { formatDateLong } from '../../utils/dateFormat';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
@@ -7,11 +7,28 @@ import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 // (브라우저 확인창 대신 화면 안 모달 — 일부 환경에서 확인창이 뜨지 않아 버튼이 무반응처럼 보이는 문제 방지)
 export default function BulkPaidConfirmModal({ preview, ...rest }) {
   if (!preview) return null;
-  return <BulkPaidConfirmDialog preview={preview} {...rest} />;
+  // 창을 열 때마다 선택 상태를 새로 시작 (기본: 전체 선택)
+  return (
+    <BulkPaidConfirmDialog
+      key={`${preview.yearMonth}:${preview.items.map((row) => row.id).join(',')}`}
+      preview={preview}
+      {...rest}
+    />
+  );
 }
 
 function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConfirm }) {
-  const { monthLabel, items, totalAmount } = preview;
+  const { monthLabel, items } = preview;
+  // 호실별 체크: 기본 전체 선택. 체크한 호실만 건수·합계·처리 대상에 반영
+  const [selectedIds, setSelectedIds] = useState(() => items.map((row) => row.id));
+  const selectedSet = new Set(selectedIds);
+  const selectedItems = items.filter((row) => selectedSet.has(row.id));
+  const selectedCount = selectedItems.length;
+  const selectedTotal = selectedItems.reduce((sum, row) => sum + row.amount, 0);
+  const allSelected = selectedCount === items.length;
+  const toggleOne = (id) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
+  const toggleAll = () => setSelectedIds(allSelected ? [] : items.map((row) => row.id));
   const dialogRef = useRef(null);
   const cancelRef = useRef(null);
   // Esc(포커스 위치 무관, 처리 중에는 닫지 않음)·Tab 순환·첫 포커스 '취소'·닫힐 때 포커스 복귀
@@ -47,41 +64,96 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
 
         <div className="grid grid-cols-2 gap-2 text-center">
           <div className="bg-emerald-50 rounded-2xl py-2.5">
-            <div className="text-[11px] font-semibold text-emerald-700">대상 호실</div>
-            <div className="text-lg font-extrabold text-emerald-900" data-testid="bulk-paid-count">
-              {items.length}개
+            <div className="text-[11px] font-semibold text-emerald-700">선택 호실</div>
+            <div
+              className="text-lg font-extrabold text-emerald-900"
+              data-testid="bulk-paid-count"
+              aria-live="polite"
+            >
+              {selectedCount}개
+              {selectedCount !== items.length && (
+                <span className="text-xs font-bold text-emerald-700"> / {items.length}</span>
+              )}
             </div>
           </div>
           <div className="bg-emerald-50 rounded-2xl py-2.5">
             <div className="text-[11px] font-semibold text-emerald-700">합계 금액</div>
-            <div className="text-lg font-extrabold text-emerald-900" data-testid="bulk-paid-total">
-              {totalAmount.toLocaleString()}원
+            <div
+              className="text-lg font-extrabold text-emerald-900"
+              data-testid="bulk-paid-total"
+              aria-live="polite"
+            >
+              {selectedTotal.toLocaleString()}원
             </div>
           </div>
         </div>
 
-        <ul
-          aria-label="일괄 입금 대상 호실"
-          className="border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-[40vh] overflow-y-auto"
-        >
-          {items.map((row) => (
-            <li key={row.id} className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-              <div className="min-w-0">
-                <div className="font-bold text-slate-900 truncate">
-                  {row.unitNo} · {row.companyName}
-                </div>
-                <div className="text-[11px] text-slate-500">{row.statusLabel}</div>
-              </div>
-              <div className="font-bold text-slate-900 whitespace-nowrap">
-                {row.amount.toLocaleString()}원
-              </div>
-            </li>
-          ))}
-        </ul>
+        <div className="space-y-1.5">
+          <label className="flex items-center gap-2 px-1 text-xs font-bold text-slate-700 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={allSelected}
+              ref={(el) => {
+                if (el) el.indeterminate = selectedCount > 0 && !allSelected;
+              }}
+              onChange={toggleAll}
+              disabled={processing}
+              aria-label="전체 선택"
+              className="w-4 h-4 accent-emerald-600 cursor-pointer"
+            />
+            <span>전체 선택</span>
+            <span className="font-semibold text-slate-500">
+              ({selectedCount}/{items.length})
+            </span>
+          </label>
+          <ul
+            aria-label="일괄 입금 대상 호실"
+            className="border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-[40vh] overflow-y-auto"
+          >
+            {items.map((row) => {
+              const checked = selectedSet.has(row.id);
+              return (
+                <li key={row.id}>
+                  <label
+                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs cursor-pointer ${
+                      checked ? '' : 'bg-slate-50 text-slate-400'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleOne(row.id)}
+                        disabled={processing}
+                        aria-label={`${row.unitNo} ${row.companyName} 선택`}
+                        className="w-4 h-4 shrink-0 accent-emerald-600 cursor-pointer"
+                      />
+                      <span className="min-w-0">
+                        <span
+                          className={`block font-bold truncate ${checked ? 'text-slate-900' : 'text-slate-400'}`}
+                        >
+                          {row.unitNo} · {row.companyName}
+                        </span>
+                        <span className="block text-[11px] text-slate-500">{row.statusLabel}</span>
+                      </span>
+                    </span>
+                    <span
+                      className={`font-bold whitespace-nowrap tabular-nums ${
+                        checked ? 'text-slate-900' : 'text-slate-400 line-through'
+                      }`}
+                    >
+                      {row.amount.toLocaleString()}원
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
 
         <p className="text-[11px] leading-relaxed text-slate-600 bg-slate-50 rounded-xl px-3.5 py-2.5">
-          입금일은 오늘({formatDateLong(todayStr)}), 입금액은 각 호실의 청구 금액으로 기록됩니다. '기록
-          없음' 호실과 이미 입금완료된 호실은 대상에서 제외했습니다.
+          입금일은 오늘({formatDateLong(todayStr)}), 입금액은 각 호실의 청구 금액으로 기록됩니다. 체크한
+          호실만 처리됩니다. '기록 없음'·입주 전 호실과 이미 입금완료된 호실은 대상에서 제외했습니다.
         </p>
 
         <div className="grid grid-cols-2 gap-2">
@@ -96,12 +168,16 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
           </button>
           <button
             type="button"
-            onClick={onConfirm}
-            disabled={processing}
+            onClick={() => onConfirm(selectedIds)}
+            disabled={processing || selectedCount === 0}
             className="min-h-[44px] py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50"
           >
             <CheckCheck className="w-4 h-4" />
-            <span>{processing ? '처리 중...' : `${items.length}개 호실 입금완료`}</span>
+            <span>{processing
+                ? '처리 중...'
+                : selectedCount === 0
+                ? '호실을 선택하세요'
+                : `${selectedCount}개 호실 입금완료`}</span>
           </button>
         </div>
       </div>

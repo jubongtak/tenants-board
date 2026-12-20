@@ -3,7 +3,12 @@ import { APP_NAME } from '../lib/supabase';
 import { db } from '../lib/dataClient';
 import useNotificationAcks from './useNotificationAcks';
 import { showNotice, showConfirm } from '../utils/appDialog';
-import { getPaymentStatus, getTaxStatus, formatTaxStatusText } from '../utils/statusLabels';
+import {
+  getMonthPaymentStatus,
+  getMonthTaxStatus,
+  formatTaxStatusText,
+  isRecordlessStatusKey,
+} from '../utils/statusLabels';
 import {
   formatYearMonth,
   getUnitBillingSummary,
@@ -16,9 +21,10 @@ import {
   isTaxInvoicePending,
   isPastMonthWithoutRecord,
   isFutureYearMonth,
+  isBeforeLeaseStart,
 } from '../utils/leaseHelpers';
 import { formatMonthDay } from '../utils/dateFormat';
-import { FUTURE_PAYMENT_BLOCK_MESSAGE } from '../utils/actionGuards';
+import { FUTURE_PAYMENT_BLOCK_MESSAGE, getRecordlessMonthBlockMessage } from '../utils/actionGuards';
 
 export default function useBillingAndDashboard({
   session,
@@ -265,11 +271,21 @@ export default function useBillingAndDashboard({
     let scheduledCount = 0;
     let awaitingCount = 0;
     let taxNeededCount = 0;
+    let beforeStartCount = 0;
 
     buildingScopedUnits.forEach((item) => {
       if (item.status === 'leased' && item.activeLease) {
         leasedCount += 1;
         const lease = item.activeLease;
+        // 입주 전 달: 청구·납부·계산서 집계에서 모두 제외 (보증금·만기 정보만 유지)
+        if (isBeforeLeaseStart(lease, currentYearMonth)) {
+          beforeStartCount += 1;
+          totalDeposit += Number(lease.deposit || 0);
+          const renewalBefore = getLeaseRenewalInfo(lease, todayStr);
+          if (renewalBefore?.isAutoRenewed) autoRenewedCount += 1;
+          if (renewalBefore && renewalBefore.diffDays <= expiryLeadDays) expiring90Count += 1;
+          return;
+        }
         const { displayedRent, displayedMaint, totalAmount: totalBilled } = getUnitBillingSummary(
           lease,
           item.currentPayment,
@@ -281,7 +297,7 @@ export default function useBillingAndDashboard({
         currentTotalMaint += displayedMaint;
 
         // 납부·계산서 상태는 카드·리스트·필터칩과 같은 단일 헬퍼로 판정
-        const status = getPaymentStatus(
+        const status = getMonthPaymentStatus(
           lease,
           item.currentPayment,
           currentYearMonth,
@@ -329,7 +345,7 @@ export default function useBillingAndDashboard({
           unissuedTaxCount += 1;
         }
 
-        if (getTaxStatus(lease, item.currentPayment, status.key, preBilling)?.key === 'needed') {
+        if (getMonthTaxStatus(lease, item.currentPayment, status.key, preBilling)?.key === 'needed') {
           taxNeededCount += 1;
         }
       } else {
@@ -342,6 +358,10 @@ export default function useBillingAndDashboard({
     const overduePct = grandBilled > 0 ? Math.round((overdueAmountSum / grandBilled) * 100) : 0;
     // 청구 합계가 0(기록 없음만 있는 달 등)이면 막대를 채우지 않음
     const scheduledPct = grandBilled > 0 ? Math.max(0, 100 - paidPct - overduePct) : 0;
+    // 수납률: 청구가 하나도 없거나 '기록 없음' 호실이 섞인 달은 계산하지 않음(—).
+    // 기록 없는 호실을 빼고 나머지만으로 나누면 100%처럼 보여 실제와 다르게 읽히기 때문
+    const collectionRate =
+      grandBilled > 0 && noRecordCount === 0 ? Math.round((paidAmountSum / grandBilled) * 100) : null;
 
     return {
       leasedCount,
@@ -367,6 +387,8 @@ export default function useBillingAndDashboard({
       scheduledCount,
       awaitingCount,
       taxNeededCount,
+      beforeStartCount,
+      collectionRate,
     };
   }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr, expiryLeadDays]);
 
@@ -414,8 +436,9 @@ export default function useBillingAndDashboard({
       months.forEach((ym) => {
         const [y, m] = ym.split('-').map(Number);
         const payment = rows.find((r) => r.year_month === ym) || null;
-        const st = getPaymentStatus(lease, payment, ym, y, m, todayStr);
-        if (!st || st.key === 'no_record') return;
+        // 입주 전 달(계약 시작 월 이전)에 남은 청구 행은 경과·발행필요로 세지 않음
+        const st = getMonthPaymentStatus(lease, payment, ym, y, m, todayStr);
+        if (!st || isRecordlessStatusKey(st.key)) return;
         if (st.key === 'overdue') {
           overdueCount += 1;
           const amount = getUnitBillingSummary(lease, payment, ym).totalAmount;
@@ -442,7 +465,7 @@ export default function useBillingAndDashboard({
             statusLabel: `${st.label} · 납부일 ${formatMonthDay(due)}`,
           });
         }
-        const taxStatus = getTaxStatus(lease, payment, st.key, st.preBilling);
+        const taxStatus = getMonthTaxStatus(lease, payment, st.key, st.preBilling);
         if (taxStatus?.key === 'needed') {
           taxNeededCount += 1;
           taxNeededItems.push({
@@ -617,7 +640,8 @@ export default function useBillingAndDashboard({
       (u) =>
         u.activeLease &&
         u.preBillingInfo?.isDueOrToday &&
-        !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr)
+        !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr) &&
+        !isBeforeLeaseStart(u.activeLease, currentYearMonth)
     );
   }, [buildingScopedUnits, notificationSettings.monthlyBilling, currentYearMonth, todayStr]);
 
@@ -625,6 +649,13 @@ export default function useBillingAndDashboard({
     async (item) => {
       if (item.currentPayment) return item.currentPayment;
       if (!item.activeLease?.id || !session?.user?.id) return null;
+      // 입주 전 달·기록 없는 지난 달에는 청구 행을 새로 만들지 않음 (열었다 닫기만 해도 '경과'로 잡히던 문제)
+      if (
+        isBeforeLeaseStart(item.activeLease, currentYearMonth) ||
+        isPastMonthWithoutRecord(item.activeLease, null, currentYearMonth, todayStr)
+      ) {
+        return null;
+      }
 
       const ownerUserId = item.user_id || item.buildings?.user_id || session.user.id;
       const lease = item.activeLease;
@@ -698,7 +729,11 @@ export default function useBillingAndDashboard({
   const handleBulkGenerateSchedule = useCallback(async () => {
     if (!canEditData || !session?.user?.id) return;
     const targets = buildingScopedUnits.filter(
-      (u) => u.status === 'leased' && u.activeLease && !u.currentPayment
+      (u) =>
+        u.status === 'leased' &&
+        u.activeLease &&
+        !u.currentPayment &&
+        !isBeforeLeaseStart(u.activeLease, currentYearMonth)
     );
     if (targets.length === 0) {
       showNotice(`${currentMonthLabel} 청구 스케줄을 새로 만들 임대 호실이 없습니다.`, { tone: 'info' });
@@ -725,6 +760,7 @@ export default function useBillingAndDashboard({
     session?.user?.id,
     buildingScopedUnits,
     currentMonthLabel,
+    currentYearMonth,
     runBulkGenerate,
     fetchDashboardData,
     showToast,
@@ -780,7 +816,8 @@ export default function useBillingAndDashboard({
           u.status === 'leased' &&
           u.activeLease &&
           (!u.currentPayment || !u.currentPayment.is_paid) &&
-          !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr)
+          !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr) &&
+          !isBeforeLeaseStart(u.activeLease, currentYearMonth)
       ),
     [buildingScopedUnits, currentYearMonth, todayStr]
   );
@@ -800,7 +837,7 @@ export default function useBillingAndDashboard({
     }
     // 금액: 청구 행이 있으면 그 청구액, 없으면 청구 행 생성 때와 같은 계산(getUnitBillingSummary)
     const items = targets.map((u) => {
-      const status = getPaymentStatus(
+      const status = getMonthPaymentStatus(
         u.activeLease,
         u.currentPayment,
         currentYearMonth,
@@ -842,14 +879,21 @@ export default function useBillingAndDashboard({
   }, [bulkProcessing]);
 
   // 2단계: 확인한 대상만 처리 (모달을 연 뒤 달이 바뀌었거나 그사이 입금된 호실은 제외)
-  const handleConfirmBulkMarkPaid = useCallback(async () => {
+  const handleConfirmBulkMarkPaid = useCallback(async (selectedUnitIds) => {
     if (!canEditData || !session?.user?.id || !bulkPaidPreview) return;
     if (bulkPaidPreview.yearMonth !== currentYearMonth) {
       setBulkPaidPreview(null);
       showToast('선택한 달이 바뀌어 일괄 입금을 취소했습니다. 다시 시도해 주세요.');
       return;
     }
-    const previewIds = new Set(bulkPaidPreview.items.map((row) => row.id));
+    // 모달에서 체크한 호실만 처리 (기본 전체 선택)
+    const selectedIds = Array.isArray(selectedUnitIds)
+      ? selectedUnitIds
+      : bulkPaidPreview.items.map((row) => row.id);
+    const previewIds = new Set(
+      bulkPaidPreview.items.map((row) => row.id).filter((id) => selectedIds.includes(id))
+    );
+    if (previewIds.size === 0) return;
     const unpaidItems = getBulkPaidTargets().filter((u) => previewIds.has(u.id));
 
     setBulkProcessing(true);
@@ -894,7 +938,7 @@ export default function useBillingAndDashboard({
         return;
       }
       // 모달에 표시할 상태는 카드·리스트와 같은 헬퍼로, 청구 행 자동 생성 전 기준으로 판정
-      const status = getPaymentStatus(
+      const status = getMonthPaymentStatus(
         item.activeLease,
         item.currentPayment,
         currentYearMonth,
@@ -902,8 +946,18 @@ export default function useBillingAndDashboard({
         selectedMonth,
         todayStr
       );
+      // 입주 전·기록 없는 달: 창을 열지 않고(청구 행도 만들지 않고) 사유만 안내
+      if (isRecordlessStatusKey(status?.key)) {
+        showToast(
+          getRecordlessMonthBlockMessage(status.key, {
+            monthLabel: currentMonthLabel,
+            startYearMonth: status.startYearMonth,
+          })
+        );
+        return;
+      }
       const taxStatusText = formatTaxStatusText(
-        getTaxStatus(item.activeLease, item.currentPayment, status?.key, status?.preBilling)
+        getMonthTaxStatus(item.activeLease, item.currentPayment, status?.key, status?.preBilling)
       );
       const payment = await ensurePaymentRecord(item);
       if (!payment) return;
@@ -933,12 +987,32 @@ export default function useBillingAndDashboard({
       selectedMonth,
       todayStr,
       currentYearMonth,
+      currentMonthLabel,
       showToast,
     ]
   );
 
   const openTaxModal = useCallback(
     async (item) => {
+      // 입주 전·기록 없는 달: 계산서 창도 열지 않음 (창을 열면 청구 행이 생겨 '경과'로 잡히던 문제,
+      // 입주 전 달에 예전에 만들어진 청구 행이 남아 있어도 발행 기록 대상이 아님)
+      const st = getMonthPaymentStatus(
+        item.activeLease,
+        item.currentPayment,
+        currentYearMonth,
+        selectedYear,
+        selectedMonth,
+        todayStr
+      );
+      if (isRecordlessStatusKey(st?.key)) {
+        showToast(
+          getRecordlessMonthBlockMessage(st.key, {
+            monthLabel: currentMonthLabel,
+            startYearMonth: st.startYearMonth,
+          })
+        );
+        return;
+      }
       const payment = await ensurePaymentRecord(item);
       const preBilling = getPreBillingInfo(
         item.activeLease,
@@ -971,7 +1045,7 @@ export default function useBillingAndDashboard({
       );
       setCopiedField('');
     },
-    [ensurePaymentRecord, selectedYear, selectedMonth, todayStr, currentYearMonth, currentMonthLabel]
+    [ensurePaymentRecord, selectedYear, selectedMonth, todayStr, currentYearMonth, currentMonthLabel, showToast]
   );
 
   const handleConfirmPayment = useCallback(

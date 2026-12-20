@@ -25,6 +25,7 @@ import {
   BookOpen,
   Sparkles,
 } from 'lucide-react';
+import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
 import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
 
@@ -114,6 +115,16 @@ export default function HeaderBar({
     setIsNavDrawerOpen(false);
     setDrawerView('main');
   };
+
+  // 다른 창(모달)이 열리면 사이드바를 먼저 닫음 (사이드바 항목이 아닌 경로로 열려도 겹치지 않게)
+  useEffect(() => {
+    function handleDialogOpen() {
+      setIsNavDrawerOpen(false);
+      setDrawerView('main');
+    }
+    window.addEventListener(DIALOG_OPEN_EVENT, handleDialogOpen);
+    return () => window.removeEventListener(DIALOG_OPEN_EVENT, handleDialogOpen);
+  }, []);
 
   useEffect(() => {
     function handleOutsideClick(event) {
@@ -379,6 +390,11 @@ export default function HeaderBar({
                     )}
                   </div>
                 </div>
+                {onAcknowledgeNotification && visibleNotificationItems.length > 0 && (
+                  <p data-testid="bell-ack-hint" className="text-[11px] text-slate-400 leading-snug -mt-0.5">
+                    확인은 배지만 읽음 처리합니다 · 오늘 할 일 건수는 그대로 유지
+                  </p>
+                )}
 
                 {visibleNotificationItems.length === 0 ? (
                   <div className="py-5 text-center space-y-1.5">

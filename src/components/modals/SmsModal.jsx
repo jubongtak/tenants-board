@@ -14,6 +14,7 @@ export default function SmsModal({
   onClose,
   onSelectTemplate,
   onCopyBody,
+  bankAccountText = '',
 }) {
   const dialogRef = useRef(null);
   // Esc 닫기·Tab 순환·포커스 복귀 (위에 확인창이 뜨면 확인창만 반응)
@@ -128,6 +129,11 @@ export default function SmsModal({
             onChange={(e) => setSmsBody(e.target.value)}
             className="w-full px-3.5 py-2.5 text-xs leading-relaxed border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+          <p data-testid="sms-account-source" className="mt-1 text-[11px] text-slate-500">
+            {bankAccountText
+              ? `입금 계좌: ☰ 설정 > 반복 설정에서 불러옴 (${bankAccountText})`
+              : '입금 계좌: 반복 설정에 등록된 계좌가 없어 계좌 줄을 넣지 않았습니다. (☰ 설정 > 반복 설정)'}
+          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-2">

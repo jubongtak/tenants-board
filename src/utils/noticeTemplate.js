@@ -33,3 +33,15 @@ export function renderNoticeTemplate(template, { buildingName = '', monthLabel =
   if (!buildingName) text = text.replace(/\[\s*\]\s?/g, '');
   return text;
 }
+
+// 채운 문구에서 '• 일시: ' 처럼 이름표 뒤가 비어 있는 줄의 이름표 목록 (복사 전 주의 안내용)
+export function findEmptyNoticeFields(text) {
+  const labels = [];
+  String(text ?? '')
+    .split('\n')
+    .forEach((line) => {
+      const m = line.match(/^\s*(?:[•·\-*]\s*)?([^:：\n]{1,12}?)\s*[:：]\s*$/);
+      if (m && m[1].trim()) labels.push(m[1].trim());
+    });
+  return labels;
+}

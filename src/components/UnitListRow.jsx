@@ -8,10 +8,11 @@ import {
   getTaxInvoiceDisplayStatus,
 } from '../utils/leaseHelpers';
 import { getCardPreBillingState } from '../utils/preBilling';
-import { FUTURE_PAYMENT_BLOCK_MESSAGE } from '../utils/actionGuards';
+import { FUTURE_PAYMENT_BLOCK_MESSAGE, getRecordlessMonthBlockMessage } from '../utils/actionGuards';
 import {
-  getPaymentStatus,
-  getTaxStatus,
+  getMonthPaymentStatus,
+  getMonthTaxStatus,
+  isRecordlessStatusKey,
   formatTaxStatusText,
   PAYMENT_STATUS_TONE,
 } from '../utils/statusLabels';
@@ -51,7 +52,7 @@ export default function UnitListRow({
   // 금액·상태 계산은 카드 보기와 동일한 공통 함수 사용
   const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
   // 납부 상태 라벨은 요약·필터칩과 같은 단일 헬퍼(statusLabels)로 판정
-  const status = getPaymentStatus(
+  const status = getMonthPaymentStatus(
     lease,
     payment,
     currentYearMonth,
@@ -59,7 +60,8 @@ export default function UnitListRow({
     selectedMonth,
     todayStr
   );
-  const isNoRecord = status?.key === 'no_record';
+  // 기록 없음·입주 전 달은 같은 중립 표시 (납부일·선청구 정보 숨김, 입금확인·계산서 창 차단)
+  const isNoRecord = isRecordlessStatusKey(status?.key);
   const isOverdue = status?.key === 'overdue';
   const preBilling = isNoRecord
     ? null
@@ -74,8 +76,15 @@ export default function UnitListRow({
   const isPaid = Boolean(payment?.is_paid);
   // 미래 달 미입금: 버튼은 눌리되(무반응 방지) 입금 처리 대신 사유 안내
   const isFutureUnpaid = !isPaid && isFutureYearMonth(currentYearMonth, todayStr);
+  // 입주 전·기록 없음 달: 입금확인을 눌러도 청구 행을 만들지 않고 사유만 안내 (버튼은 흐리게)
+  const recordlessBlockMessage =
+    !isPaid && isNoRecord
+      ? getRecordlessMonthBlockMessage(status.key, { startYearMonth: status.startYearMonth })
+      : '';
+  const isPaymentBlocked = isFutureUnpaid || Boolean(recordlessBlockMessage);
+  const paymentBlockTitle = recordlessBlockMessage || (isFutureUnpaid ? FUTURE_PAYMENT_BLOCK_MESSAGE : undefined);
   const taxLabel = formatTaxStatusText(
-    getTaxStatus(lease, payment, status?.key, status?.preBilling)
+    getMonthTaxStatus(lease, payment, status?.key, status?.preBilling)
   );
 
   // 문자·계산서 버튼: 카드 보기와 같은 조건·같은 처리 함수(4차 가드 포함)를 사용
@@ -190,7 +199,7 @@ export default function UnitListRow({
           )}
           {isOverdue && (
             <span className={`${BADGE_BASE} bg-rose-50 text-rose-700 border border-rose-200`}>
-              납부일 {status.overdueDays}일 경과
+              납부일 경과 {status.overdueDays}일
             </span>
           )}
           {lease?.next_rent_agreed && (
@@ -241,7 +250,7 @@ export default function UnitListRow({
                   >
                     {status.key === 'paid' ? (
                       <CheckCircle2 className="w-3 h-3 shrink-0" />
-                    ) : status.key !== 'no_record' ? (
+                    ) : !isNoRecord ? (
                       <Clock className="w-3 h-3 shrink-0" />
                     ) : null}
                     {status.label}
@@ -269,12 +278,12 @@ export default function UnitListRow({
                 e.stopPropagation();
                 onOpenPaymentModal(item);
               }}
-              aria-disabled={isFutureUnpaid || undefined}
-              title={isFutureUnpaid ? FUTURE_PAYMENT_BLOCK_MESSAGE : undefined}
+              aria-disabled={isPaymentBlocked || undefined}
+              title={paymentBlockTitle}
               className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
                 isPaid
                   ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
-                  : isFutureUnpaid
+                  : isPaymentBlocked
                   ? 'bg-slate-100 text-slate-400 border border-dashed border-slate-300 cursor-not-allowed'
                   : 'bg-blue-600 hover:bg-blue-700 text-white'
               }`}

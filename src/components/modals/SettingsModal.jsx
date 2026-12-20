@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { X, Landmark, MessageSquareText, BellRing, CheckCircle2 } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
+import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { SMS_TEMPLATES } from '../../utils/leaseHelpers';
 import {
   EXPIRY_LEAD_OPTIONS,
@@ -44,6 +45,9 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
   const update = (patch) => setForm((prev) => ({ ...prev, ...patch }));
   const accountPreview = formatBankAccountText(form);
   const [saving, setSaving] = useState(false);
+  const dialogRef = useRef(null);
+  // Esc 닫기(저장 중 제외)·Tab 순환·닫힐 때 포커스 복귀 (사이드바에서 열면 ☰ 버튼으로)
+  useDialogKeyboard(dialogRef, { onEscape: onClose, busy: saving });
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -62,6 +66,9 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
       <form
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
         onSubmit={handleSubmit}
         aria-label="반복 설정"
         className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-xl max-h-[92vh] overflow-y-auto"

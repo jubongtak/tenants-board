@@ -32,6 +32,7 @@ import {
   DEFAULT_LEASE_TERM_MONTHS,
   LEASE_TERM_OPTIONS,
   isPastMonthWithoutRecord,
+  isBeforeLeaseStart,
   isFutureYearMonth,
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
@@ -47,7 +48,7 @@ import SummarySection from './components/SummarySection';
 import FilterBar from './components/FilterBar';
 import EmptyDashboardState from './components/EmptyDashboardState';
 import LoadingDashboardSkeleton from './components/LoadingDashboardSkeleton';
-import { getPaymentStatus, getTaxStatus } from './utils/statusLabels';
+import { getMonthPaymentStatus, getMonthTaxStatus } from './utils/statusLabels';
 import UnitCard from './components/UnitCard';
 import UnitListRow, { UnitListHeader } from './components/UnitListRow';
 import DemoModeBanner from './components/DemoModeBanner';
@@ -349,9 +350,9 @@ export default function App() {
     return handleBulkMarkPaid();
   }, [canEditData, handleBulkMarkPaid]);
 
-  const guardedConfirmBulkMarkPaid = useCallback(() => {
+  const guardedConfirmBulkMarkPaid = useCallback((selectedUnitIds) => {
     if (!canEditData) return;
-    return handleConfirmBulkMarkPaid();
+    return handleConfirmBulkMarkPaid(selectedUnitIds);
   }, [canEditData, handleConfirmBulkMarkPaid]);
 
   const guardedConfirmTaxIssued = useCallback(() => {
@@ -1261,13 +1262,10 @@ export default function App() {
 
   const filteredAndSortedUnits = useMemo(() => {
     const filtered = buildingScopedUnits.filter((item) => {
-      // 과거 달 + 청구 행 없음('기록 없음')은 미납·경과·청구 필요 필터에서 제외
-      const isNoRecord = isPastMonthWithoutRecord(
-        item.activeLease,
-        item.currentPayment,
-        currentYearMonth,
-        todayStr
-      );
+      // 과거 달 + 청구 행 없음('기록 없음')·입주 전 달은 미납·경과·청구 필요 필터에서 제외
+      const isNoRecord =
+        isPastMonthWithoutRecord(item.activeLease, item.currentPayment, currentYearMonth, todayStr) ||
+        isBeforeLeaseStart(item.activeLease, currentYearMonth);
       if (filter === 'pre_billing_due') {
         if (isNoRecord) return false;
         const pb =
@@ -1283,7 +1281,7 @@ export default function App() {
       }
       // 납부·계산서 상태 필터는 카드·리스트 배지와 같은 단일 헬퍼로 판정
       if (filter === 'unpaid' || filter === 'scheduled' || filter === 'overdue' || filter === 'tax_needed') {
-        const st = getPaymentStatus(
+        const st = getMonthPaymentStatus(
           item.activeLease,
           item.currentPayment,
           currentYearMonth,
@@ -1296,7 +1294,7 @@ export default function App() {
         if (filter === 'scheduled') return st.key === 'scheduled';
         if (filter === 'overdue') return st.key === 'overdue';
         return (
-          getTaxStatus(item.activeLease, item.currentPayment, st.key, st.preBilling)?.key === 'needed'
+          getMonthTaxStatus(item.activeLease, item.currentPayment, st.key, st.preBilling)?.key === 'needed'
         );
       }
       if (filter === 'expiring_90') {
@@ -1348,8 +1346,12 @@ export default function App() {
           todayStr
         );
         // '기록 없음'(과거 달·청구 행 없음)은 미납보다 뒤, 공실보다 앞
-        const noRecA = isPastMonthWithoutRecord(a.activeLease, a.currentPayment, currentYearMonth, todayStr);
-        const noRecB = isPastMonthWithoutRecord(b.activeLease, b.currentPayment, currentYearMonth, todayStr);
+        const noRecA =
+          isPastMonthWithoutRecord(a.activeLease, a.currentPayment, currentYearMonth, todayStr) ||
+          isBeforeLeaseStart(a.activeLease, currentYearMonth);
+        const noRecB =
+          isPastMonthWithoutRecord(b.activeLease, b.currentPayment, currentYearMonth, todayStr) ||
+          isBeforeLeaseStart(b.activeLease, currentYearMonth);
         const rankA = !a.activeLease ? 4 : noRecA ? 3 : scA?.isOverdue ? 0 : !scA?.isPaid ? 1 : 2;
         const rankB = !b.activeLease ? 4 : noRecB ? 3 : scB?.isOverdue ? 0 : !scB?.isPaid ? 1 : 2;
         if (rankA !== rankB) return rankA - rankB;
@@ -1463,7 +1465,10 @@ export default function App() {
 
   // 공지 문구 창: 저장된 틀(계정)을 지금 건물·월·대상 호실로 채워 보여 줌. 작성·저장·선택·복사
   function handleCopyAllNoticeList() {
-    const targets = buildingScopedUnits.filter((u) => u.activeLease && u.tenant);
+    // 입주 전 달(계약 시작 월 이전)인 호실은 그 달 공지 대상에서 제외
+    const targets = buildingScopedUnits.filter(
+      (u) => u.activeLease && u.tenant && !isBeforeLeaseStart(u.activeLease, currentYearMonth)
+    );
     if (targets.length === 0) {
       showNotice('공지 문구를 만들 임대 호실이 없습니다.', { tone: 'info' });
       return;
@@ -1476,7 +1481,7 @@ export default function App() {
     });
   }
 
-  async function handleCopyNoticePreview(text) {
+  async function handleCopyNoticePreview(text, { emptyFields = [] } = {}) {
     try {
       if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
       await navigator.clipboard.writeText(text);
@@ -1487,7 +1492,11 @@ export default function App() {
     }
     const count = noticePreview?.count || 0;
     setCopiedBroadcast(true);
-    showToast(`입주사 ${count}곳 안내 공지 문구가 복사되었습니다.`);
+    showToast(
+      emptyFields.length > 0
+        ? `공지 문구가 복사되었습니다. ${emptyFields.map((f) => `'${f}'`).join('·')}이(가) 비어 있으니 보내기 전에 채워 주세요.`
+        : `입주사 ${count}곳 안내 공지 문구가 복사되었습니다.`
+    );
     setTimeout(() => setCopiedBroadcast(false), 1800);
     return true;
   }
@@ -2078,6 +2087,7 @@ export default function App() {
         smsCopied={smsCopied}
         onClose={() => setSmsModalItem(null)}
         onSelectTemplate={handleSelectSmsTemplate}
+        bankAccountText={formatBankAccountText(userSettings)}
         onCopyBody={handleCopySmsBody}
       />
       )}

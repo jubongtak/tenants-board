@@ -434,7 +434,7 @@ export default function LandingAuthView({
               <div className="min-w-0 text-xs">
                 <div className="font-extrabold text-slate-900">리마인드 알림 준비됨</div>
                 <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                  901호 납부일 3일 경과 · 문자 문구 원클릭 복사
+                  901호 납부일 경과 3일 · 문자 문구 원클릭 복사
                 </p>
               </div>
             </div>
@@ -449,7 +449,7 @@ export default function LandingAuthView({
                   </div>
                 </div>
                 <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">
-                  납부일 3일 경과
+                  납부일 경과 3일
                 </span>
               </div>
 

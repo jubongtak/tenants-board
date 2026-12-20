@@ -6,6 +6,7 @@ import { NOTICE_TEMPLATE_MAX } from '../../hooks/useUserSettings';
 import {
   DEFAULT_NOTICE_TEMPLATE,
   NOTICE_PLACEHOLDERS,
+  findEmptyNoticeFields,
   getNoticeTemplate,
   renderNoticeTemplate,
 } from '../../utils/noticeTemplate';
@@ -33,6 +34,8 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
 
   const dirty = canEdit && draft !== baseline;
   const rendered = useMemo(() => renderNoticeTemplate(draft, preview), [draft, preview]);
+  // '• 일시: ' 처럼 비어 있는 항목 → 복사 전 주의 안내
+  const emptyFields = useMemo(() => findEmptyNoticeFields(rendered), [rendered]);
 
   async function requestClose() {
     if (saving || confirmingClose) return;
@@ -90,7 +93,7 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
     if (copying) return;
     setCopying(true);
     try {
-      const ok = await onCopy?.(rendered);
+      const ok = await onCopy?.(rendered, { emptyFields });
       if (ok) {
         setCopied(true);
         setTimeout(() => setCopied(false), 1800);
@@ -180,6 +183,16 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 {copied ? '복사됨' : '복사'}
               </button>
+            )}
+            {emptyFields.length > 0 && (
+              <p
+                role="status"
+                data-testid="notice-empty-warning"
+                className="mt-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 shrink-0"
+              >
+                {emptyFields.map((f) => `'${f}'`).join('·')}이(가) 비어 있습니다.
+                {canEdit ? ' 작성 탭에서 채운 뒤 복사해 주세요.' : ' 보내기 전에 채워 주세요.'}
+              </p>
             )}
             <p className="mt-1.5 text-[11px] text-slate-500 shrink-0">
               문구를 길게 누르거나 드래그해 원하는 부분만 선택할 수 있습니다.
