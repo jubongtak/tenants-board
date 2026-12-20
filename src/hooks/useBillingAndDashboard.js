@@ -26,6 +26,8 @@ export default function useBillingAndDashboard({
   todayStr,
   notificationSettings,
   showToast,
+  expiryLeadDays = 90,
+  paymentLeadDays = 3,
 }) {
   const currentUserId = session?.user?.id || null;
 
@@ -291,7 +293,7 @@ export default function useBillingAndDashboard({
 
         const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
         if (renewalInfo?.isAutoRenewed) autoRenewedCount += 1;
-        if (renewalInfo && renewalInfo.diffDays <= 90) expiring90Count += 1;
+        if (renewalInfo && renewalInfo.diffDays <= expiryLeadDays) expiring90Count += 1;
 
         if (!item.currentPayment) missingScheduleCount += 1;
 
@@ -361,7 +363,7 @@ export default function useBillingAndDashboard({
       awaitingCount,
       taxNeededCount,
     };
-  }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr]);
+  }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr, expiryLeadDays]);
 
   const activeTaxAlerts = useMemo(() => {
     const rawAlerts = getActiveTaxEventsForDate(todayStr);
@@ -370,18 +372,82 @@ export default function useBillingAndDashboard({
     );
   }, [todayStr, notificationSettings.propertyTax, notificationSettings.filingTax]);
 
-  // 만기 90일 이내 계약별 알림 키 (요약 카드 건수와 같은 조건, 키에 현재 유효 만기일 포함)
+  // '오늘 할 일': 상단 달력의 선택 월과 무관하게 실제 오늘 날짜 기준으로 집계
+  // - 이미 불러온 계약별 전체 청구 행을 사용 (추가 조회 없음)
+  // - 지난 달의 실제 청구 행(미입금·계산서 발행필요)과 이번 달 상태를 함께 본다
+  const todaySummary = useMemo(() => {
+    const todayYm = todayStr.slice(0, 7);
+    const [ty, tm, td] = todayStr.split('-').map(Number);
+    const limit = new Date(ty, tm - 1, td + Number(paymentLeadDays || 0));
+    const dueLimitStr = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, '0')}-${String(
+      limit.getDate()
+    ).padStart(2, '0')}`;
+
+    let overdueCount = 0;
+    let overdueAmountSum = 0;
+    let dueSoonCount = 0;
+    let taxNeededCount = 0;
+    let expiringCount = 0;
+
+    buildingScopedUnits.forEach((item) => {
+      if (item.status !== 'leased' || !item.activeLease) return;
+      const lease = item.activeLease;
+      const rows = lease.rent_invoices_payments || [];
+      const months = new Set(rows.filter((r) => r.year_month < todayYm).map((r) => r.year_month));
+      months.add(todayYm);
+
+      months.forEach((ym) => {
+        const [y, m] = ym.split('-').map(Number);
+        const payment = rows.find((r) => r.year_month === ym) || null;
+        const st = getPaymentStatus(lease, payment, ym, y, m, todayStr);
+        if (!st || st.key === 'no_record') return;
+        if (st.key === 'overdue') {
+          overdueCount += 1;
+          overdueAmountSum += getUnitBillingSummary(lease, payment, ym).totalAmount;
+        }
+        const due = st.scheduleInfo?.dueDateStr;
+        if (
+          ym === todayYm &&
+          (st.key === 'awaiting' || st.key === 'scheduled') &&
+          due &&
+          due >= todayStr &&
+          due <= dueLimitStr
+        ) {
+          dueSoonCount += 1;
+        }
+        if (getTaxStatus(lease, payment, st.key, st.preBilling)?.key === 'needed') {
+          taxNeededCount += 1;
+        }
+      });
+
+      const renewalInfo = getLeaseRenewalInfo(lease, todayStr);
+      if (renewalInfo && renewalInfo.diffDays <= expiryLeadDays) expiringCount += 1;
+    });
+
+    return {
+      todayStr,
+      overdueCount,
+      overdueAmountSum,
+      dueSoonCount,
+      taxNeededCount,
+      expiringCount,
+      paymentLeadDays,
+      expiryLeadDays,
+    };
+  }, [buildingScopedUnits, todayStr, paymentLeadDays, expiryLeadDays]);
+
+  // 만기 N일(설정, 기본 90일) 이내 계약별 알림 키 (요약 카드 건수와 같은 조건, 키에 현재 유효 만기일 포함)
   const expiringNotificationKeys = useMemo(() => {
     const keys = [];
     buildingScopedUnits.forEach((item) => {
       if (item.status !== 'leased' || !item.activeLease) return;
       const renewalInfo = getLeaseRenewalInfo(item.activeLease, todayStr);
-      if (renewalInfo && renewalInfo.diffDays <= 90) {
+      if (renewalInfo && renewalInfo.diffDays <= expiryLeadDays) {
         keys.push(`expiry:${item.activeLease.id}:${renewalInfo.effectiveEndStr}`);
       }
     });
     return keys;
-  }, [buildingScopedUnits, todayStr]);
+  }, [buildingScopedUnits, todayStr, expiryLeadDays]);
 
   const { ackedKeys, acknowledgeKeys } = useNotificationAcks(currentUserId);
 
@@ -418,7 +484,7 @@ export default function useBillingAndDashboard({
       items.push({
         key: 'expiring_90',
         filterKey: 'expiring_90',
-        title: '계약 만기 90일 이내',
+        title: `계약 만기 ${expiryLeadDays}일 이내`,
         subtitle: '갱신·협의 안내가 필요한 계약',
         count: summary.expiring90Count,
       });
@@ -459,6 +525,7 @@ export default function useBillingAndDashboard({
     summary.unissuedTaxCount,
     summary.preBillingDueCount,
     summary.expiring90Count,
+    expiryLeadDays,
     currentMonthLabel,
     activeTaxAlerts,
     ackedKeys,
@@ -924,6 +991,7 @@ export default function useBillingAndDashboard({
     isViewerOnly,
     buildingScopedUnits,
     summary,
+    todaySummary,
     notificationItems,
     unreadNotificationCount,
     acknowledgeNotification,

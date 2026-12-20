@@ -37,6 +37,7 @@ import {
 import { generateUuid } from './utils/uuid';
 import { readOAuthReturnError, clearOAuthPending } from './utils/oauth';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
+import useUserSettings, { formatBankAccountText } from './hooks/useUserSettings';
 import useUnitDetailModal from './hooks/useUnitDetailModal';
 import LandingAuthView from './components/LandingAuthView';
 import LoginLoadingScreen from './components/LoginLoadingScreen';
@@ -52,6 +53,7 @@ import UnitListRow, { UnitListHeader } from './components/UnitListRow';
 import DemoModeBanner from './components/DemoModeBanner';
 import SmsModal from './components/modals/SmsModal';
 import MyPageModal from './components/modals/MyPageModal';
+import SettingsModal from './components/modals/SettingsModal';
 import MembersModal from './components/modals/MembersModal';
 import BuildingModal from './components/modals/BuildingModal';
 import AddUnitModal from './components/modals/AddUnitModal';
@@ -132,6 +134,8 @@ export default function App() {
   const [isBuildingMenuOpen, setIsBuildingMenuOpen] = useState(false);
 
   const [filter, setFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [unitViewMode, setUnitViewMode] = useState(readUnitViewMode);
   const changeUnitViewMode = useCallback((mode) => {
     setUnitViewMode(mode);
@@ -207,6 +211,12 @@ export default function App() {
     [showToast]
   );
 
+  // 반복 설정(계좌·기본 템플릿·알림 기준일): 실제 계정은 기기 localStorage, 체험 모드는 메모리만
+  const { userSettings, saveUserSettings } = useUserSettings(
+    dataSession?.user?.id || 'guest',
+    !isDemoMode
+  );
+
   const dashboard = useBillingAndDashboard({
     session: dataSession,
     selectedYear,
@@ -216,6 +226,8 @@ export default function App() {
     todayStr,
     notificationSettings,
     showToast,
+    expiryLeadDays: userSettings.expiryLeadDays,
+    paymentLeadDays: userSettings.paymentLeadDays,
   });
 
   const {
@@ -238,6 +250,7 @@ export default function App() {
     isViewerOnly,
     buildingScopedUnits,
     summary,
+    todaySummary,
     notificationItems,
     unreadNotificationCount,
     acknowledgeNotification,
@@ -966,13 +979,22 @@ export default function App() {
     const hasPreBillingTemplate = SMS_TEMPLATES.some((t) => t.key === 'pre_billing');
     // '청구 발행해 드렸습니다' 템플릿은 계산서가 실제 발행완료(issued)인 경우에만 기본 선택
     const isTaxIssued = item.currentPayment?.tax_invoice_status === 'issued';
-    const initialKey = item.currentPayment?.is_paid
+    const autoKey = item.currentPayment?.is_paid
       ? 'paid_tax'
       : isPreBilling && hasPreBillingTemplate && isTaxIssued
       ? 'pre_billing'
       : schedule?.isOverdue
       ? 'overdue'
       : 'upcoming';
+    // 설정의 기본 템플릿: 미입금 호실에만 적용, 미발행 상태의 '청구 발행해 드렸습니다' 템플릿은 제외
+    const preferredKey = userSettings.defaultSmsTemplate;
+    const canUsePreferred =
+      preferredKey &&
+      preferredKey !== 'auto' &&
+      SMS_TEMPLATES.some((t) => t.key === preferredKey) &&
+      !item.currentPayment?.is_paid &&
+      !(preferredKey === 'pre_billing' && !isTaxIssued);
+    const initialKey = canUsePreferred ? preferredKey : autoKey;
 
     const tmpl = SMS_TEMPLATES.find((t) => t.key === initialKey) || SMS_TEMPLATES[0];
     setSmsModalItem({
@@ -994,6 +1016,7 @@ export default function App() {
         issueDay: item.activeLease?.invoice_issue_day || null,
         payDay: schedule?.payDay || null,
         overdueDays: schedule?.overdueDays || 0,
+        bankAccount: formatBankAccountText(userSettings),
       })
     );
     setSmsCopied(false);
@@ -1015,6 +1038,7 @@ export default function App() {
         issueDay: smsModalItem.activeLease?.invoice_issue_day || null,
         payDay: smsModalItem.scheduleInfo?.payDay || null,
         overdueDays: smsModalItem.scheduleInfo?.overdueDays || 0,
+        bankAccount: formatBankAccountText(userSettings),
       })
     );
     setSmsCopied(false);
@@ -1222,7 +1246,9 @@ export default function App() {
       }
       if (filter === 'expiring_90') {
         const renewalInfo = getLeaseRenewalInfo(item.activeLease, todayStr);
-        return Boolean(item.activeLease && renewalInfo && renewalInfo.diffDays <= 90);
+        return Boolean(
+          item.activeLease && renewalInfo && renewalInfo.diffDays <= userSettings.expiryLeadDays
+        );
       }
       if (filter === 'auto_renewed') {
         const renewalInfo = getLeaseRenewalInfo(item.activeLease, todayStr);
@@ -1237,8 +1263,21 @@ export default function App() {
       return true;
     });
 
+    // 검색: 상태 필터 결과 안에서 호실 번호·상호·임차인명·건물명으로 한 번 더 거름
+    const q = searchQuery.trim().toLowerCase().replace(/\s+/g, '');
+    const searched = q
+      ? filtered.filter((item) =>
+          [
+            item.unit_no,
+            item.tenant?.company_name,
+            item.tenant?.tenant_name,
+            item.buildings?.name,
+          ].some((v) => String(v || '').toLowerCase().replace(/\s+/g, '').includes(q))
+        )
+      : filtered;
+
     if (sortBy === 'payment_day') {
-      return [...filtered].sort((a, b) => {
+      return [...searched].sort((a, b) => {
         const scA = getPaymentScheduleInfo(
           a.activeLease,
           a.currentPayment,
@@ -1267,8 +1306,18 @@ export default function App() {
       });
     }
 
-    return filtered;
-  }, [buildingScopedUnits, filter, sortBy, selectedYear, selectedMonth, currentYearMonth, todayStr]);
+    return searched;
+  }, [
+    buildingScopedUnits,
+    filter,
+    sortBy,
+    selectedYear,
+    selectedMonth,
+    currentYearMonth,
+    todayStr,
+    searchQuery,
+    userSettings.expiryLeadDays,
+  ]);
 
   function handleCopyAllNoticeList() {
     const targets = buildingScopedUnits.filter((u) => u.activeLease && u.tenant);
@@ -1445,6 +1494,7 @@ export default function App() {
         />
       )}
       <HeaderBar
+        onOpenRecurringSettings={() => setShowSettingsModal(true)}
         isDelegatedActiveBuilding={isDelegatedActiveBuilding}
         selectedYear={selectedYear}
         selectedMonth={selectedMonth}
@@ -1585,6 +1635,7 @@ export default function App() {
           <>
             <SummarySection
               summary={summary}
+              todaySummary={todaySummary}
               currentMonthLabel={currentMonthLabel}
               shortMonthLabel={shortMonthLabel}
             />
@@ -1605,6 +1656,9 @@ export default function App() {
               onBulkGenerateSchedule={guardedBulkGenerateSchedule}
               onBulkMarkPaid={guardedBulkMarkPaid}
               isFutureMonth={isFutureYearMonth(currentYearMonth, todayStr)}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              expiryLeadDays={userSettings.expiryLeadDays}
               viewToggle={
               <div
                 role="group"
@@ -1766,6 +1820,19 @@ export default function App() {
         onSelectTemplate={handleSelectSmsTemplate}
         onCopyBody={handleCopySmsBody}
       />
+
+      {showSettingsModal && (
+        <SettingsModal
+          userSettings={userSettings}
+          isDemoMode={isDemoMode}
+          onClose={() => setShowSettingsModal(false)}
+          onSave={(next) => {
+            saveUserSettings(next);
+            setShowSettingsModal(false);
+            showToast(isDemoMode ? '설정이 이번 체험에만 적용되었습니다.' : '설정이 저장되었습니다.');
+          }}
+        />
+      )}
 
       <MyPageModal
         showMyPageModal={showMyPageModal}

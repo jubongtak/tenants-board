@@ -44,7 +44,7 @@ const NOTIFICATION_TOGGLE_ITEMS = [
   {
     key: 'leaseExpiry',
     title: '계약 만기 알림',
-    desc: '만기 90일 이내 계약 갱신·협의 안내',
+    desc: '만기 임박 계약 갱신·협의 안내 (기준일은 반복 설정)',
   },
 ];
 
@@ -87,6 +87,7 @@ export default function HeaderBar({
   onSelectPickerMonth,
   onJumpToTodayMonth,
   onOpenMyPage,
+  onOpenRecurringSettings,
   onSignOut,
 }) {
   const monthPickerRef = useRef(null);
@@ -660,6 +661,30 @@ export default function HeaderBar({
                   </div>
                   <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                 </button>
+
+                {onOpenRecurringSettings && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeDrawer();
+                      onOpenRecurringSettings();
+                    }}
+                    className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <SlidersHorizontal className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-extrabold text-slate-900">반복 설정</div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          입금 계좌 · 기본 문자 템플릿 · 만기·납부 알림 기준일
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                )}
               </div>
             )}
 

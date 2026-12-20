@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Megaphone, Sparkles, CheckCheck, ArrowUpDown } from 'lucide-react';
+import { Check, Megaphone, Sparkles, CheckCheck, ArrowUpDown, Search, X } from 'lucide-react';
 
 export default function FilterBar({
   buildingScopedUnits,
@@ -18,6 +18,9 @@ export default function FilterBar({
   onBulkMarkPaid,
   viewToggle = null,
   isFutureMonth = false,
+  searchQuery = '',
+  onSearchChange = null,
+  expiryLeadDays = 90,
 }) {
   const filterTabs = [
     { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
@@ -25,7 +28,7 @@ export default function FilterBar({
     { key: 'unpaid', label: `입금대기 (${summary.awaitingCount})` },
     { key: 'scheduled', label: `청구예정 (${summary.scheduledCount})` },
     { key: 'tax_needed', label: `계산서 발행필요 (${summary.taxNeededCount})` },
-    { key: 'expiring_90', label: `만기 90일내 (${summary.expiring90Count})` },
+    { key: 'expiring_90', label: `만기 ${expiryLeadDays}일내 (${summary.expiring90Count})` },
     { key: 'auto_renewed', label: `묵시적 갱신 (${summary.autoRenewedCount})` },
     { key: 'special', label: '인상예정·선청구' },
   ];
@@ -116,8 +119,32 @@ export default function FilterBar({
           ))}
         </div>
 
-        {/* 정렬 + 보기 방식(리스트|카드): 공간이 부족하면 필터 아래 줄로 내려감 */}
-        <div className="flex items-center gap-2 shrink-0 ml-auto">
+        {/* 검색 + 정렬 + 보기 방식(리스트|카드): 공간이 부족하면 필터 아래 줄로 내려감 */}
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap justify-end ml-auto w-full sm:w-auto">
+        {onSearchChange && (
+          <div className="relative w-full sm:w-52">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="호실·상호·임차인 검색"
+              aria-label="호실·상호·임차인 검색"
+              autoComplete="off"
+              className="w-full min-h-[36px] pl-8 pr-8 py-1.5 text-xs bg-white border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-search-cancel-button]:hidden"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => onSearchChange('')}
+                aria-label="검색어 지우기"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded-full cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
         <button
           type="button"
           onClick={() =>

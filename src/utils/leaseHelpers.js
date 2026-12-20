@@ -443,6 +443,7 @@ const RAW_SMS_TEMPLATES = [
       totalAmount,
       maintenanceFee = 0,
       payDay,
+      bankAccount = '',
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
       const dayText = payDay ? `매월 ${payDay}일` : '이번 달 약정일';
@@ -452,6 +453,7 @@ const RAW_SMS_TEMPLATES = [
         `${monthLabel}분 ${chargeLabel} 청구 내역과 일정 공유드립니다.`,
         `• 합계 금액: ${Number(totalAmount || 0).toLocaleString()}원 (VAT 포함)`,
         `• 약정 납부일: ${dayText}`,
+        ...(bankAccount ? [`• 입금 계좌: ${bankAccount}`] : []),
         `입금 확인 후 전자세금계산서 바로 발행해 드리겠습니다. 늘 번창하세요. 감사합니다.`,
       ].join('\n');
     },
@@ -468,6 +470,7 @@ const RAW_SMS_TEMPLATES = [
       maintenanceFee = 0,
       issueDay,
       payDay,
+      bankAccount = '',
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
       const issueText = issueDay ? `매월 ${issueDay}일` : '약정일';
@@ -476,6 +479,7 @@ const RAW_SMS_TEMPLATES = [
       return [
         `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
         `${monthLabel}분 ${chargeLabel} ${Number(totalAmount || 0).toLocaleString()}원(VAT 포함) 전자세금계산서를 ${issueText} 기준으로 '청구' 발행해 드렸습니다.`,
+        ...(bankAccount ? [`• 입금 계좌: ${bankAccount}`] : []),
         `내역 확인 부탁드리며, 약정된 ${payText} 일정에 맞춰 편하실 때 입금 부탁드립니다. 감사합니다.`,
       ].join('\n');
     },
@@ -491,6 +495,7 @@ const RAW_SMS_TEMPLATES = [
       totalAmount,
       maintenanceFee = 0,
       payDay,
+      bankAccount = '',
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
       const vatAndDay = payDay ? `(VAT 포함, 약정일 매월 ${payDay}일)` : '(VAT 포함)';
@@ -499,6 +504,7 @@ const RAW_SMS_TEMPLATES = [
         `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
         `바쁘신 중에 정산 일정 확인차 연락드립니다.`,
         `${monthLabel}분 ${chargeLabel} 합계 ${Number(totalAmount || 0).toLocaleString()}원${vatAndDay} 내역 공유드리니 확인 후 편하실 때 처리 부탁드립니다.`,
+        ...(bankAccount ? [`• 입금 계좌: ${bankAccount}`] : []),
         `혹시 이미 입금하셨다면 번거로우시겠지만 짧은 회신 주시면 바로 확인하겠습니다. 감사합니다.`,
       ].join('\n');
     },
