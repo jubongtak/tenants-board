@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { connectAppDialogHost } from '../utils/appDialog';
+import useDialogKeyboard from '../hooks/useDialogKeyboard';
 
 const AUTO_HIDE_MS = 4000;
-const FOCUSABLE =
-  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const NOTICE_TONE = {
   error: { box: 'bg-rose-50 border-rose-200 text-rose-800', Icon: AlertTriangle, icon: 'text-rose-600' },
@@ -58,11 +57,8 @@ function ConfirmDialog({ request, onDone }) {
     }
   }, [action, onDone, textMatches]);
 
-  // 열릴 때 첫 입력칸(텍스트 확인) 또는 첫 버튼(취소)으로 포커스
-  useEffect(() => {
-    const target = firstFieldRef.current;
-    if (target) target.focus();
-  }, []);
+  // Esc(포커스 위치 무관, 처리 중 제외)·Tab 순환·첫 포커스(입력칸 또는 취소)·닫힐 때 포커스 복귀
+  useDialogKeyboard(dialogRef, { onEscape: cancel, busy, initialFocusRef: firstFieldRef });
 
   // 모바일 뒤로가기: 기록(history)을 새로 쌓지 않고, 열려 있는 동안 발생한 뒤로가기는 '취소'로 처리
   useEffect(() => {
@@ -72,29 +68,10 @@ function ConfirmDialog({ request, onDone }) {
   }, [cancel]);
 
   function handleKeyDown(e) {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      cancel();
-      return;
-    }
+    // 문구 입력칸에서 Enter: 일치할 때만 확인
     if (e.key === 'Enter' && requireText && e.target?.tagName === 'INPUT') {
       e.preventDefault();
       if (canConfirm) confirm();
-      return;
-    }
-    if (e.key !== 'Tab' || !dialogRef.current) return;
-    // 배경으로 포커스가 나가지 않도록 대화상자 안에서 순환
-    const nodes = [...dialogRef.current.querySelectorAll(FOCUSABLE)];
-    if (nodes.length === 0) return;
-    const first = nodes[0];
-    const last = nodes[nodes.length - 1];
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
     }
   }
 
@@ -185,7 +162,6 @@ function ConfirmDialog({ request, onDone }) {
 export default function AppDialogHost() {
   const [confirmQueue, setConfirmQueue] = useState([]);
   const [notices, setNotices] = useState([]);
-  const returnFocusRef = useRef(new Map());
   const timersRef = useRef(new Map());
 
   const dismissNotice = useCallback((id) => {
@@ -201,9 +177,6 @@ export default function AppDialogHost() {
     const timers = timersRef.current;
     const disconnect = connectAppDialogHost((event) => {
       if (event.type === 'confirm') {
-        // 닫힌 뒤 포커스를 돌려줄 원래 요소(대화상자를 연 버튼 등)
-        const active = typeof document !== 'undefined' ? document.activeElement : null;
-        returnFocusRef.current.set(event.id, active);
         setConfirmQueue((prev) => [...prev, event]);
       } else if (event.type === 'notice') {
         // 같은 문구가 연달아 오면 하나만 표시
@@ -230,12 +203,7 @@ export default function AppDialogHost() {
 
   const handleConfirmDone = useCallback((request, result) => {
     setConfirmQueue((prev) => prev.filter((r) => r.id !== request.id));
-    const back = returnFocusRef.current.get(request.id);
-    returnFocusRef.current.delete(request.id);
     request.resolve(result);
-    if (back && typeof back.focus === 'function' && document.contains(back)) {
-      setTimeout(() => back.focus(), 0);
-    }
   }, []);
 
   const current = confirmQueue[0] || null;

@@ -1,12 +1,21 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { X, CheckCheck } from 'lucide-react';
 import { formatDateLong } from '../../utils/dateFormat';
+import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 
 // 일괄 입금 대상 확인: 실행 전에 대상 호실·건수·합계 금액을 보여 주고 확인을 받는다.
 // (브라우저 확인창 대신 화면 안 모달 — 일부 환경에서 확인창이 뜨지 않아 버튼이 무반응처럼 보이는 문제 방지)
-export default function BulkPaidConfirmModal({ preview, processing, todayStr, onCancel, onConfirm }) {
+export default function BulkPaidConfirmModal({ preview, ...rest }) {
   if (!preview) return null;
+  return <BulkPaidConfirmDialog preview={preview} {...rest} />;
+}
+
+function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConfirm }) {
   const { monthLabel, items, totalAmount } = preview;
+  const dialogRef = useRef(null);
+  const cancelRef = useRef(null);
+  // Esc(포커스 위치 무관, 처리 중에는 닫지 않음)·Tab 순환·첫 포커스 '취소'·닫힐 때 포커스 복귀
+  useDialogKeyboard(dialogRef, { onEscape: onCancel, busy: processing, initialFocusRef: cancelRef });
 
   return (
     <div
@@ -14,6 +23,7 @@ export default function BulkPaidConfirmModal({ preview, processing, todayStr, on
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="일괄 입금 대상 확인"
@@ -77,6 +87,7 @@ export default function BulkPaidConfirmModal({ preview, processing, todayStr, on
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
+            ref={cancelRef}
             onClick={onCancel}
             disabled={processing}
             className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold rounded-xl transition disabled:opacity-50"
