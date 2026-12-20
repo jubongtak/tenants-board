@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { X, RotateCcw, CalendarCheck, CheckCircle2 } from 'lucide-react';
+import { X, RotateCcw, CalendarCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { formatKoreanAmountPreview } from '../../utils/leaseHelpers';
 import {
@@ -81,7 +81,7 @@ export default function PaymentModal({
     >
       <form
         onSubmit={onConfirmPayment}
-        className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-xl"
+        className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-xl max-h-[92vh] overflow-y-auto"
       >
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -215,6 +215,17 @@ export default function PaymentModal({
             </div>
           </div>
         </div>
+
+        {/* 선청구 발행 호실 안내: 화면 하단 고정 대신 버튼 위 일반 흐름에 배치 (좁은 화면에서 버튼 가림 방지) */}
+        {paymentModalItem.preBillingInfo?.isBilled && (
+          <div className="bg-amber-900 text-amber-50 text-xs rounded-2xl px-4 py-3 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+            <span>
+              이미 {paymentModalItem.preBillingInfo.billedDate || '선발행일'}에{' '}
+              <strong>청구 세금계산서</strong>가 발행된 건입니다. 입금 처리만 진행되며 계산서를 다시 발행하지 않습니다.
+            </span>
+          </div>
+        )}
 
         <div className="space-y-2 pt-1">
           <button

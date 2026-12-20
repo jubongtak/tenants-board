@@ -2,7 +2,6 @@
 import {
   Eye,
   FileClock,
-  AlertTriangle,
   CheckCircle2,
   X,
   LayoutGrid,
@@ -1858,15 +1857,6 @@ export default function App() {
         onCancelPayment={handleCancelPayment}
       />
 
-      {paymentModalItem?.preBillingInfo?.isBilled && (
-        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] max-w-md w-[calc(100%-2rem)] bg-amber-900 text-amber-50 text-xs rounded-2xl px-4 py-3 shadow-lg flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
-          <span>
-            이미 {paymentModalItem.preBillingInfo.billedDate || '선발행일'}에{' '}
-            <strong>청구 세금계산서</strong>가 발행된 건입니다. 입금 처리만 진행되며 계산서를 다시 발행하지 않습니다.
-          </span>
-        </div>
-      )}
 
       <TaxInvoiceModal
         selectedInvoiceItem={selectedInvoiceItem}
