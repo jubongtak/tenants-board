@@ -39,6 +39,7 @@ import {
   parseAmountInput,
   AMOUNT_INPUT_PROPS,
 } from '../../utils/amountInput';
+import { formatDateLong, formatDateShort } from '../../utils/dateFormat';
 
 const PHOTO_STAGE_TABS = [
   { value: 'all', label: '전체' },
@@ -560,8 +561,8 @@ export default function UnitDetailModal({
               {renewalHeadline} · {renewalStatus}
             </div>
             <div className="text-[11px] text-teal-800">
-              최초 만기일 {detailRenewalInfo.baseEndStr} → 현재 유효 만기일{' '}
-              <strong>{detailRenewalInfo.effectiveEndStr}</strong> ({detailRenewalInfo.ddayLabel})
+              최초 만기일 {formatDateLong(detailRenewalInfo.baseEndStr)} → 현재 유효 만기일{' '}
+              <strong>{formatDateLong(detailRenewalInfo.effectiveEndStr)}</strong> ({detailRenewalInfo.ddayLabel})
             </div>
           </div>
         )}
@@ -1474,7 +1475,7 @@ export default function UnitDetailModal({
                           </div>
 
                           <div className="text-[10px] text-slate-400 pt-0.5">
-                            {new Date(insp.created_at).toLocaleDateString('ko-KR')}
+                            {formatDateShort(insp.created_at)}
                           </div>
                         </>
                       )}
@@ -1964,7 +1965,7 @@ export default function UnitDetailModal({
             <div className="flex items-center justify-between gap-2 text-xs text-slate-300 px-1">
               <p className="truncate">{previewInspection.memo || ''}</p>
               <span className="shrink-0">
-                {new Date(previewInspection.created_at).toLocaleDateString('ko-KR')}
+                {formatDateLong(previewInspection.created_at)}
               </span>
             </div>
           </div>

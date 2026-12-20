@@ -21,6 +21,7 @@ import {
   formatPhoneInput,
   formatBusinessRegNoInput,
 } from '../../utils/leaseHelpers';
+import { formatDateLong } from '../../utils/dateFormat';
 
 const DEPOSIT_STEPS = [
   { label: '+1천만', delta: 10000000 },
@@ -1033,7 +1034,8 @@ export default function AddUnitModal({
                 <div className="flex justify-between text-slate-600">
                   <span>계약 기간</span>
                   <span className="font-semibold text-slate-900 tabular-nums">
-                    {newUnitForm.contract_date || '-'} ~ {newUnitForm.end_date || '-'}
+                    {formatDateLong(newUnitForm.contract_date, undefined, '-')} ~{' '}
+                    {formatDateLong(newUnitForm.end_date, undefined, '-')}
                     {newTermLabel ? ` (${newTermLabel})` : ''}
                   </span>
                 </div>
@@ -1041,7 +1043,7 @@ export default function AddUnitModal({
                   <div className="flex justify-between text-slate-600">
                     <span>입주일</span>
                     <span className="font-semibold text-slate-900 tabular-nums">
-                      {newUnitForm.move_in_date}
+                      {formatDateLong(newUnitForm.move_in_date)}
                     </span>
                   </div>
                 )}

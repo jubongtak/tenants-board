@@ -7,6 +7,7 @@ import {
   parseAmountInput,
   AMOUNT_INPUT_PROPS,
 } from '../../utils/amountInput';
+import { formatDateLong, formatMonthDay } from '../../utils/dateFormat';
 
 const PAID_AMOUNT_STEPS = [
   { label: '+10만', delta: 100000 },
@@ -62,10 +63,10 @@ export default function PaymentModal({
   const dateQuickPresets = [
     { label: '오늘', value: todayStr },
     ...(scheduledDate && scheduledDate !== todayStr
-      ? [{ label: `약정일(${scheduledDate.slice(5)})`, value: scheduledDate }]
+      ? [{ label: `약정일(${formatMonthDay(scheduledDate)})`, value: scheduledDate }]
       : []),
     ...(moveInDate && moveInDate !== todayStr && moveInDate !== scheduledDate
-      ? [{ label: `입주일(${moveInDate.slice(5)})`, value: moveInDate }]
+      ? [{ label: `입주일(${formatMonthDay(moveInDate)})`, value: moveInDate }]
       : []),
   ];
 
@@ -221,7 +222,7 @@ export default function PaymentModal({
           <div className="bg-amber-900 text-amber-50 text-xs rounded-2xl px-4 py-3 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
             <span>
-              이미 {paymentModalItem.preBillingInfo.billedDate || '선발행일'}에{' '}
+              이미 {formatDateLong(paymentModalItem.preBillingInfo.billedDate, undefined, '선발행일')}에{' '}
               <strong>청구 세금계산서</strong>가 발행된 건입니다. 입금 처리만 진행되며 계산서를 다시 발행하지 않습니다.
             </span>
           </div>

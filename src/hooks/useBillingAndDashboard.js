@@ -16,6 +16,7 @@ import {
   isPastMonthWithoutRecord,
   isFutureYearMonth,
 } from '../utils/leaseHelpers';
+import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
 
 export default function useBillingAndDashboard({
   session,
@@ -494,7 +495,7 @@ export default function useBillingAndDashboard({
       items.push({
         key: `tax_${ev.code}`,
         actionType: 'tax_settings',
-        title: `${ev.title} (${ev.dueDateStr.slice(5)})`,
+        title: `${ev.title} (${formatMonthDay(ev.dueDateStr)})`,
         subtitle: `${ev.agency} · ${ev.periodLabel}`,
         count: 1,
         ackKeys: [`tax:${ev.code}:${ev.dueDateStr}`],
@@ -719,7 +720,7 @@ export default function useBillingAndDashboard({
     }
     if (
       !window.confirm(
-        `${currentMonthLabel} 입금 전(청구예정·입금대기·납부일 경과) ${unpaidItems.length}개 호실을 오늘(${todayStr}) 입금완료로 일괄 처리할까요?`
+        `${currentMonthLabel} 입금 전(청구예정·입금대기·납부일 경과) ${unpaidItems.length}개 호실을 오늘(${formatDateLong(todayStr)}) 입금완료로 일괄 처리할까요?`
       )
     ) {
       return;

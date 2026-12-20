@@ -1,10 +1,10 @@
 import React from 'react';
 import { CalendarCheck } from 'lucide-react';
 import { formatKoreanAmountPreview } from '../utils/leaseHelpers';
+import { formatMonthDay } from '../utils/dateFormat';
 
 function formatTodayLabel(todayStr) {
-  if (!todayStr) return '';
-  return `${Number(todayStr.slice(5, 7))}월 ${Number(todayStr.slice(8, 10))}일`;
+  return formatMonthDay(todayStr);
 }
 
 // 선택 월 핵심 숫자 타일
