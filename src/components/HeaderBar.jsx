@@ -107,6 +107,7 @@ export default function HeaderBar({
   const [isBellOpen, setIsBellOpen] = useState(false);
   const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
   const [drawerView, setDrawerView] = useState('main'); // 'main' | 'settings' | 'notifications'
+  const [isThemeOpen, setIsThemeOpen] = useState(false); // 설정 > 화면 테마 아코디언 (기본 접힘)
 
   // 배지·'새 알림' 건수: 확인(읽음) 처리하지 않은 알림만
   const totalPendingCount =
@@ -119,6 +120,7 @@ export default function HeaderBar({
   const closeDrawer = () => {
     setIsNavDrawerOpen(false);
     setDrawerView('main');
+    setIsThemeOpen(false);
   };
 
   // 다른 창(모달)이 열리면 사이드바를 먼저 닫음 (사이드바 항목이 아닌 경로로 열려도 겹치지 않게)
@@ -157,6 +159,8 @@ export default function HeaderBar({
     function handleKeyDown(e) {
       if (e.key === 'Escape') {
         closeDrawer();
+        // 키보드 사용자를 위해 포커스를 메뉴 버튼으로 되돌림 (드로어 안 요소가 사라져 body로 빠지지 않게)
+        requestAnimationFrame(() => document.querySelector('button[data-nav-menu-button]')?.focus());
       }
     }
     window.addEventListener('keydown', handleKeyDown);
@@ -693,7 +697,10 @@ export default function HeaderBar({
 
                   <button
                     type="button"
-                    onClick={() => setDrawerView('settings')}
+                    onClick={() => {
+                      setIsThemeOpen(false);
+                      setDrawerView('settings');
+                    }}
                     className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 hover:bg-slate-100 transition cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-2.5">
@@ -727,55 +734,77 @@ export default function HeaderBar({
                   </button>
                 </div>
 
-                {/* 화면 테마: 이 기기에만 저장 (계정·서버 저장 없음 → viewer·체험 모드도 사용) */}
-                <div className="px-3.5 py-3 rounded-2xl border border-slate-200 space-y-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                      {themeResolved === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
-                    </div>
-                    <div>
-                      <div id="theme-setting-title" className="text-xs font-extrabold text-slate-900">
-                        화면 테마
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">이 기기에만 적용됩니다.</p>
-                    </div>
-                  </div>
-                  <div
-                    role="radiogroup"
-                    aria-labelledby="theme-setting-title"
-                    className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100"
+                {/* 화면 테마: 이 기기에만 저장 (계정·서버 저장 없음 → viewer·체험 모드도 사용). 기본 접힘 아코디언 */}
+                <div className="rounded-2xl border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setIsThemeOpen((v) => !v)}
+                    aria-expanded={isThemeOpen}
+                    aria-controls="theme-setting-panel"
+                    data-testid="theme-accordion-toggle"
+                    className="w-full flex items-center justify-between gap-2 px-3.5 py-3.5 rounded-2xl hover:bg-slate-50 transition text-left cursor-pointer"
                   >
-                    {THEME_OPTIONS.map((opt) => {
-                      const selected = themePreference === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          onClick={() => setThemePreference(opt.value)}
-                          className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-lg text-[11px] leading-tight whitespace-nowrap font-bold transition cursor-pointer ${
-                            selected
-                              ? 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200'
-                              : 'text-slate-600 hover:text-slate-900'
-                          }`}
-                        >
-                          {opt.value === 'system' ? (
-                            <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          ) : opt.value === 'light' ? (
-                            <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          ) : (
-                            <Moon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                          )}
-                          <span>{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {themePreference === 'system' && (
-                    <p className="text-[11px] text-slate-500">
-                      지금 기기 설정에 따라 {themeResolved === 'dark' ? '다크' : '라이트'} 모드로 보입니다.
-                    </p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        {themeResolved === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                      </div>
+                      <div className="min-w-0">
+                        <div id="theme-setting-title" className="text-xs font-extrabold text-slate-900">
+                          화면 테마
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">이 기기에만 적용됩니다.</p>
+                      </div>
+                    </div>
+                    <span className="flex items-center gap-1 shrink-0">
+                      <span data-testid="theme-current-value" className="text-[11px] font-bold text-slate-600">
+                        {themePreference === 'system' ? '시스템' : themePreference === 'dark' ? '다크' : '라이트'}
+                      </span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className={`w-4 h-4 text-slate-400 transition-transform ${isThemeOpen ? 'rotate-180' : ''}`}
+                      />
+                    </span>
+                  </button>
+                  {isThemeOpen && (
+                    <div id="theme-setting-panel" className="px-3.5 pb-3 space-y-2">
+                      <div
+                        role="radiogroup"
+                        aria-labelledby="theme-setting-title"
+                        className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100"
+                      >
+                        {THEME_OPTIONS.map((opt) => {
+                          const selected = themePreference === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              onClick={() => setThemePreference(opt.value)}
+                              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-lg text-[11px] leading-tight whitespace-nowrap font-bold transition cursor-pointer ${
+                                selected
+                                  ? 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200'
+                                  : 'text-slate-600 hover:text-slate-900'
+                              }`}
+                            >
+                              {opt.value === 'system' ? (
+                                <Monitor className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              ) : opt.value === 'light' ? (
+                                <Sun className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              ) : (
+                                <Moon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              )}
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {themePreference === 'system' && (
+                        <p className="text-[11px] text-slate-500">
+                          지금 기기 설정에 따라 {themeResolved === 'dark' ? '다크' : '라이트'} 모드로 보입니다.
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -829,7 +858,10 @@ export default function HeaderBar({
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <button
                     type="button"
-                    onClick={() => setDrawerView('settings')}
+                    onClick={() => {
+                      setIsThemeOpen(false);
+                      setDrawerView('settings');
+                    }}
                     className="inline-flex items-center gap-1.5 text-sm font-extrabold text-slate-900 hover:text-blue-600 transition cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
