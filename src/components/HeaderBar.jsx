@@ -659,7 +659,7 @@ export default function HeaderBar({
                       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                     >
                       <Users className="w-4 h-4 text-slate-600" />
-                      <span>대리인 · 멤버 관리</span>
+                      <span>공동 운영·대리인 관리</span>
                     </button>
                   )}
 

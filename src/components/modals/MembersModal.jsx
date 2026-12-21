@@ -31,7 +31,7 @@ export default function MembersModal({
             <span className="text-xs font-semibold text-indigo-600">
               {APP_NAME} · 공동 운영 권한
             </span>
-            <h2 className="text-lg font-bold text-slate-900">경리·실무 대리인 관리</h2>
+            <h2 className="text-lg font-bold text-slate-900">공동 운영·대리인 관리</h2>
           </div>
           <button
             type="button"
@@ -43,7 +43,7 @@ export default function MembersModal({
         </div>
 
         <p className="text-xs text-slate-500 leading-relaxed">
-          경리 담당자나 가족·대리인이 먼저 <strong>임대체크</strong>에 회원가입한 뒤, 가입
+          함께 관리할 공동 임대인·담당자가 먼저 <strong>임대체크</strong>에 회원가입한 뒤, 가입
           이메일을 아래에 등록하면 해당 건물의 업무 대행 권한이 부여됩니다.
         </p>
 
