@@ -44,12 +44,13 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
   // 미리보기·작성 탭 공통 주의 안내 (비어 있는 항목, 채워지지 않는 낱말)
   function renderFillWarning(where) {
     if (!hasFillWarning) return null;
-    let action = ' 작성 탭에서 채운 뒤 복사해 주세요.';
-    if (!canEdit) action = ' 보내기 전에 채워 주세요.';
-    else if (where === 'edit') action = ' 복사하기 전에 채워 주세요.';
+    let action = ' 작성 탭에서 채우면 복사할 수 있습니다.';
+    if (!canEdit) action = ' 채워진 뒤에 복사할 수 있습니다.';
+    else if (where === 'edit') action = ' 채우면 복사할 수 있습니다.';
     return (
       <p
         role="status"
+        id={`notice-fill-warning-${where}`}
         data-testid={where === 'edit' ? 'notice-empty-warning-edit' : 'notice-empty-warning'}
         className="mt-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 shrink-0"
       >
@@ -114,7 +115,8 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
   }
 
   async function handleCopy() {
-    if (copying) return;
+    // 비어 있는 항목·채워지지 않는 낱말이 있으면 복사하지 않음 (빈 공지가 그대로 나가는 것 방지)
+    if (copying || hasFillWarning) return;
     setCopying(true);
     try {
       const ok = await onCopy?.(rendered, { emptyFields });
@@ -199,10 +201,11 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
               <button
                 type="button"
                 onClick={handleCopy}
-                disabled={copying || !rendered.trim()}
+                disabled={copying || !rendered.trim() || hasFillWarning}
                 aria-label="공지 문구 복사"
-                title="복사"
-                className="absolute top-2 right-2 inline-flex items-center gap-1 min-h-[32px] px-2 rounded-lg bg-white/90 border border-slate-200 text-[11px] font-semibold text-slate-600 hover:bg-white disabled:opacity-50"
+                aria-describedby={hasFillWarning ? 'notice-fill-warning-preview' : undefined}
+                title={hasFillWarning ? '비어 있는 항목을 채운 뒤 복사할 수 있습니다' : '복사'}
+                className="absolute top-2 right-2 inline-flex items-center gap-1 min-h-[32px] px-2 rounded-lg bg-white/90 border border-slate-200 text-[11px] font-semibold text-slate-600 hover:bg-white disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 {copied ? '복사됨' : '복사'}

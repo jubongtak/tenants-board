@@ -95,12 +95,12 @@ export default function FilterBar({
                     ? '아직 도래하지 않은 달은 일괄 입금할 수 없습니다. 해당 달이 되면 처리해 주세요.'
                     : undefined
                 }
-                aria-label="입금 전 일괄 입금"
+                aria-label="선택 호실 일괄 입금 기록"
                 className="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
-                <span className="sm:hidden">일괄 입금</span>
-                <span className="hidden sm:inline">입금 전 일괄 입금</span>
+                <span className="sm:hidden">일괄 입금 기록</span>
+                <span className="hidden sm:inline">선택 호실 일괄 입금 기록</span>
               </button>
             )}
             {canEditData && summary.unpaidCount > 0 && isFutureMonth && (

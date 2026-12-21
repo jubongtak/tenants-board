@@ -83,6 +83,8 @@ export default function UnitCard({
       ? getRecordlessMonthBlockMessage(status.key, { startYearMonth: status.startYearMonth })
       : '';
   const isPaymentBlocked = isFutureUnpaid || Boolean(recordlessBlockMessage);
+  // 문자도 같은 기준: 입주 전·기록 없음 달은 흐리게 표시 (눌러도 창에서 이유만 보여 주고 복사·발송 불가)
+  const isSmsBlocked = Boolean(recordlessBlockMessage);
   const paymentBlockTitle = recordlessBlockMessage || (isFutureUnpaid ? FUTURE_PAYMENT_BLOCK_MESSAGE : undefined);
   // 과거 'prepaid_skip' 값은 getTaxInvoiceDisplayStatus 에서 정리됨
   const taxDisplay = getTaxInvoiceDisplayStatus(payment);
@@ -223,9 +225,12 @@ export default function UnitCard({
                 type="button"
                 onClick={() => onOpenSmsModal(item)}
                 aria-label="안내 문자 모달 열기"
-                title="안내 문자 보내기"
+                aria-disabled={isSmsBlocked || undefined}
+                title={isSmsBlocked ? '이 달은 보낼 청구 내용이 없어 문자를 보낼 수 없습니다' : '안내 문자 보내기'}
                 className={`w-9 h-9 inline-flex items-center justify-center rounded-xl border transition cursor-pointer ${
-                  isOverdue
+                  isSmsBlocked
+                    ? 'bg-slate-50 text-slate-300 border-dashed border-slate-300'
+                    : isOverdue
                     ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200'
                     : 'bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200/80'
                 }`}
@@ -338,7 +343,7 @@ export default function UnitCard({
                 : 'bg-blue-600 hover:bg-blue-700 text-white'
             }`}
           >
-            {isPaid ? '입금내역 수정' : '입금확인 처리'}
+            {isPaid ? '입금내역 수정' : '입금 완료로 기록'}
           </button>
 
           <button

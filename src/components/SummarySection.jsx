@@ -49,6 +49,8 @@ export default function SummarySection({
         ? `기록 없음 ${noRecordCount}건이 있어 수납률을 계산하지 않습니다.`
         : '이 달 청구 내역이 없어 수납률을 계산하지 않습니다.'
       : undefined;
+  // 이 달 청구 기록이 아직 없는 호실 수(입주 전 달 제외) — 수납 숫자 옆에 함께 표시
+  const missingCount = Number(summary.missingScheduleCount || 0);
   const awaitingTotal = Number(summary.awaitingCount || 0) + Number(summary.scheduledCount || 0);
   // 좁은 화면에서는 월세·관리비·보증금 합계 줄을 접어 두고 [합계]로 펼침
   const [showMeta, setShowMeta] = useState(false);
@@ -162,6 +164,15 @@ export default function SummarySection({
             >
               수납률 {collectionRate == null ? '—' : `${collectionRate}%`}
             </span>
+            {missingCount > 0 && (
+              <span
+                data-testid="missing-bill-count"
+                title={`${shortMonthLabel} 청구 기록이 아직 만들어지지 않은 호실 ${missingCount}건`}
+                className="text-[11px] font-bold tabular-nums text-slate-500"
+              >
+                미생성 {missingCount}건
+              </span>
+            )}
           </span>
         </div>
 
@@ -198,7 +209,16 @@ export default function SummarySection({
           </p>
         )}
 
-        <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden flex">
+        {/* 수납률을 계산하지 않는 달(—)은 진행 막대를 채우지 않고 회색 빈 막대로 표시 */}
+        {collectionRate == null ? (
+          <div
+            data-testid="collection-bar"
+            data-empty="true"
+            title={collectionRateTitle}
+            className="w-full h-1.5 rounded-full bg-slate-100 border border-dashed border-slate-300"
+          />
+        ) : (
+        <div data-testid="collection-bar" className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden flex">
           <div
             style={{ width: `${summary.paidPct}%` }}
             className="bg-emerald-500 h-full transition-all duration-300"
@@ -212,6 +232,7 @@ export default function SummarySection({
             className="bg-rose-500 h-full transition-all duration-300"
           />
         </div>
+        )}
 
         <div className={`text-[11px] text-slate-500 flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums ${showMeta ? "flex" : "hidden sm:flex"}`}>
           <span>

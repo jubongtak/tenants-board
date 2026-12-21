@@ -48,13 +48,13 @@ import SummarySection from './components/SummarySection';
 import FilterBar from './components/FilterBar';
 import EmptyDashboardState from './components/EmptyDashboardState';
 import LoadingDashboardSkeleton from './components/LoadingDashboardSkeleton';
-import { getMonthPaymentStatus, getMonthTaxStatus } from './utils/statusLabels';
+import { getMonthPaymentStatus, getMonthTaxStatus, isRecordlessStatusKey } from './utils/statusLabels';
 import UnitCard from './components/UnitCard';
 import UnitListRow, { UnitListHeader } from './components/UnitListRow';
 import DemoModeBanner from './components/DemoModeBanner';
 import SmsModal from './components/modals/SmsModal';
 import BulkPaidConfirmModal from './components/modals/BulkPaidConfirmModal';
-import { getSmsTemplateBlockReason } from './utils/actionGuards';
+import { getSmsTemplateBlockReason, getRecordlessSmsBlockMessage } from './utils/actionGuards';
 import { showNotice, showConfirm } from './utils/appDialog';
 import MyPageModal from './components/modals/MyPageModal';
 import SettingsModal from './components/modals/SettingsModal';
@@ -1034,6 +1034,22 @@ export default function App() {
     const initialKey = canUsePreferred ? preferredKey : autoKey;
 
     const tmpl = SMS_TEMPLATES.find((t) => t.key === initialKey) || SMS_TEMPLATES[0];
+    // 입주 전·기록 없음 달: 창은 열어 이유를 보여 주되 복사·발송은 막음 (입금확인 차단과 같은 기준)
+    const monthStatus = getMonthPaymentStatus(
+      item.activeLease,
+      item.currentPayment,
+      currentYearMonth,
+      selectedYear,
+      selectedMonth,
+      todayStr
+    );
+    const recordlessBlockReason =
+      !isPaid && isRecordlessStatusKey(monthStatus?.key)
+        ? getRecordlessSmsBlockMessage(monthStatus.key, {
+            monthLabel: currentMonthLabel,
+            startYearMonth: monthStatus.startYearMonth,
+          })
+        : '';
     setSmsModalItem({
       ...item,
       computedTotalAmount: totalAmount,
@@ -1041,6 +1057,7 @@ export default function App() {
       scheduleInfo: schedule,
       isTaxIssued,
       isPaid,
+      recordlessBlockReason,
     });
     setSmsTemplateKey(initialKey);
     setSmsBody(
@@ -1093,6 +1110,7 @@ export default function App() {
 
   function handleCopySmsBody() {
     if (!smsBody) return;
+    if (smsModalItem?.recordlessBlockReason) return;
     if (
       smsModalItem &&
       getSmsTemplateBlockReason(smsTemplateKey, {

@@ -48,7 +48,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <span className="text-xs font-semibold text-emerald-700">{monthLabel} 일괄 입금</span>
+            <span className="text-xs font-semibold text-emerald-700">{monthLabel} 선택 호실 일괄 입금 기록</span>
             <h2 className="text-lg font-bold text-slate-900">입금 처리 대상 확인</h2>
           </div>
           <button
@@ -177,7 +177,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
                 ? '처리 중...'
                 : selectedCount === 0
                 ? '호실을 선택하세요'
-                : `${selectedCount}개 호실 입금완료`}</span>
+                : `${selectedCount}개 호실 입금 완료로 기록`}</span>
           </button>
         </div>
       </div>

@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
 import PolicyModal from './modals/PolicyModal';
-import { GUIDE_ITEMS } from '../data/guide';
+import { GUIDE_ITEMS, LANDING_EXTRA_FAQ } from '../data/guide';
 import {
   OAUTH_PROVIDER_LABELS,
   markOAuthPending,
@@ -65,12 +65,12 @@ const FEATURES = [
     key: 'tax',
     icon: FileText,
     title: '세금계산서 정보 정리',
-    desc: '사업자 정보·공급가액·이메일을 복사하고 발행 이력을 기록합니다.',
+    desc: '사업자 정보·공급가액·이메일을 복사해 홈택스에서 발급하고, 발급일을 기록합니다.',
   },
   {
     key: 'photo',
     icon: Camera,
-    title: '입·퇴실 사진 & 중개 기록',
+    title: '입·퇴실 사진 & 부동산 기록',
     desc: '현장 점검 사진과 매물 진행 내역을 호실별로 모아 보관합니다.',
   },
 ];
@@ -119,6 +119,9 @@ function FeaturePreview({ type }) {
             발행완료
           </span>
         </div>
+        <p data-testid="landing-hometax-flow" className="text-[10px] text-slate-500 leading-snug">
+          정보 복사 → 홈택스에서 발급 → 임대체크에 발급일 기록
+        </p>
       </div>
     );
   }
@@ -133,7 +136,7 @@ function FeaturePreview({ type }) {
           퇴실 점검
         </span>
         <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[10px]">
-          중개 기록
+          부동산 기록
         </span>
       </div>
       <div className="grid grid-cols-4 gap-1.5">
@@ -421,6 +424,9 @@ export default function LandingAuthView({
                 주요 기능
               </a>
             </div>
+            <p data-testid="landing-signup-note" className="text-xs text-slate-500">
+              카드 등록 없이 무료로 시작 · 베타 기간 모든 기능 무료
+            </p>
           </div>
 
           {/* 벤치마킹 플로팅 알림 프리뷰 카드 */}
@@ -513,13 +519,13 @@ export default function LandingAuthView({
           </div>
         </section>
 
-        {/* 자주 묻는 질문: 이용 가이드와 같은 내용(src/data/guide.js)을 접이식으로 */}
+        {/* 자주 묻는 질문: 요금·보안(랜딩 전용) + 이용 가이드와 같은 내용(src/data/guide.js)을 접이식으로 */}
         <section id="faq" aria-labelledby="landing-faq-title" className="scroll-mt-20 space-y-3 pt-8 border-t border-slate-200/80">
           <h2 id="landing-faq-title" className="text-lg sm:text-xl font-extrabold text-slate-900">
             자주 묻는 질문
           </h2>
           <div className="space-y-2">
-            {GUIDE_ITEMS.map((item) => (
+            {[...LANDING_EXTRA_FAQ, ...GUIDE_ITEMS].map((item) => (
               <details
                 key={item.q}
                 data-testid="landing-faq-item"

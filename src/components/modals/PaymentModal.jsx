@@ -246,7 +246,7 @@ export default function PaymentModal({
               ? '저장 중...'
               : isAlreadyPaid
               ? '입금내역 수정 저장'
-              : '입금완료 처리하기'}
+              : '입금 완료로 기록하기'}
           </button>
 
           {isAlreadyPaid && (
