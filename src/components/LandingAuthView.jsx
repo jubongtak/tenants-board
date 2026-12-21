@@ -18,6 +18,9 @@ import {
   Check,
   PlayCircle,
   ChevronDown,
+  ClipboardList,
+  CalendarCheck,
+  Receipt,
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
 import PolicyModal from './modals/PolicyModal';
@@ -81,6 +84,40 @@ const businessInfoRows = BUSINESS_INFO_FIELDS.map((f) => ({
   value: String(BUSINESS_INFO[f.key] || '').trim(),
 })).filter((f) => f.value);
 
+// 처음 쓰는 흐름 3단계 (실제 앱 흐름: 호실·계약 등록 → 오늘 할 일 → 입금·계산서 기록)
+const STEPS = [
+  {
+    key: 'register',
+    icon: ClipboardList,
+    title: '호실·계약 등록',
+    desc: '호실과 임차인, 월세·관리비·납부일을 한 번만 입력해요.',
+  },
+  {
+    key: 'today',
+    icon: CalendarCheck,
+    title: '오늘 할 일 확인',
+    desc: '납부일 경과·계산서 발행필요·만기 임박을 오늘 날짜 기준으로 모아 보여 드려요.',
+  },
+  {
+    key: 'record',
+    icon: Receipt,
+    title: '입금·계산서 기록',
+    desc: '입금 완료로 기록하고, 홈택스에서 발급한 계산서의 발급일을 남겨요.',
+  },
+];
+
+function SectionHeading({ id, eyebrow, title, desc }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-bold tracking-wide text-blue-600">{eyebrow}</p>
+      <h2 id={id} className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
+        {title}
+      </h2>
+      {desc && <p className="text-sm text-slate-500">{desc}</p>}
+    </div>
+  );
+}
+
 function FeaturePreview({ type }) {
   if (type === 'payment') {
     return (
@@ -88,7 +125,7 @@ function FeaturePreview({ type }) {
         <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-slate-200/70">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="font-extrabold text-slate-800 shrink-0">901호</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px] inline-flex items-center gap-0.5 shrink-0">
+            <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px] inline-flex items-center gap-0.5 shrink-0">
               <Check className="w-2.5 h-2.5" />
               완납
             </span>
@@ -98,7 +135,7 @@ function FeaturePreview({ type }) {
         <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-amber-200/80">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="font-extrabold text-slate-800 shrink-0">526호</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-[10px] shrink-0">
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-[11px] shrink-0">
               입금대기
             </span>
           </div>
@@ -116,16 +153,16 @@ function FeaturePreview({ type }) {
           <span className="font-extrabold text-slate-900 tabular-nums">350,000원</span>
         </div>
         <div className="flex items-center gap-1.5 pt-0.5">
-          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[10px] group-hover:border-blue-300 group-hover:text-blue-700 transition">
+          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[11px] group-hover:border-blue-300 group-hover:text-blue-700 transition">
             <Copy className="w-3 h-3" />
             정보 복사
           </span>
-          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[10px]">
+          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px]">
             <CheckCircle2 className="w-3 h-3" />
             발행완료
           </span>
         </div>
-        <p data-testid="landing-hometax-flow" className="text-[10px] text-slate-500 leading-snug">
+        <p data-testid="landing-hometax-flow" className="text-[11px] text-slate-500 leading-snug">
           정보 복사 → 홈택스에서 발급 → 임대체크에 발급일 기록
         </p>
       </div>
@@ -135,13 +172,13 @@ function FeaturePreview({ type }) {
   return (
     <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[11px]">
       <div className="flex items-center gap-1.5">
-        <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white font-bold text-[10px]">
+        <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white font-bold text-[11px]">
           입실 시
         </span>
-        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[10px]">
+        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[11px]">
           퇴실 점검
         </span>
-        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[10px]">
+        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[11px]">
           부동산 기록
         </span>
       </div>
@@ -164,7 +201,7 @@ function FeaturePreview({ type }) {
         >
           <Wrench className="w-4 h-4" />
         </div>
-        <div className="h-9 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center text-[10px] font-bold text-slate-400">
+        <div className="h-9 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center text-[11px] font-bold text-slate-400">
           +3
         </div>
       </div>
@@ -385,7 +422,7 @@ export default function LandingAuthView({
 
       <main
         id="top"
-        className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-14"
+        className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-16 space-y-12 sm:space-y-16"
       >
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-7 space-y-4 animate-fade-up">
@@ -401,34 +438,30 @@ export default function LandingAuthView({
             </h1>
 
             <p className="text-sm sm:text-base text-slate-600 max-w-xl">
-              월세 수납, 세금계산서 정보, 입·퇴실 기록을 한곳에서 관리하세요.
+              호실 몇 개부터 건물 하나까지, 월세 수납·세금계산서·입퇴실 기록을 한 화면에서 챙기세요.
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => openAuthModal('signup')}
-                className="min-h-[46px] inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer"
+                className="min-h-[48px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-3 bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer"
               >
                 <span>무료로 시작하기</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
               {onStartDemo && (
                 <button
                   type="button"
                   onClick={onStartDemo}
-                  className="min-h-[46px] inline-flex items-center gap-1.5 px-5 py-3 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-sm font-bold rounded-xl transition cursor-pointer"
+                  aria-label="샘플 데이터로 둘러보기"
+                  className="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-5 py-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-sm font-bold rounded-xl transition cursor-pointer"
                 >
-                  <PlayCircle className="w-4 h-4" />
-                  <span>샘플 데이터로 둘러보기</span>
+                  <PlayCircle className="w-4 h-4 shrink-0 text-blue-600" />
+                  <span className="sm:hidden">샘플로 둘러보기</span>
+                  <span className="hidden sm:inline">샘플 데이터로 둘러보기</span>
                 </button>
               )}
-              <a
-                href="#features"
-                className="min-h-[46px] inline-flex items-center px-5 py-3 bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-sm font-semibold rounded-xl transition"
-              >
-                주요 기능
-              </a>
             </div>
             <p data-testid="landing-signup-note" className="text-xs text-slate-500">
               카드 등록 없이 무료로 시작 · 베타 기간 모든 기능 무료
@@ -441,14 +474,14 @@ export default function LandingAuthView({
             style={{ animationDelay: '0.1s' }}
           >
             {/* 상단 우측 플로팅 알림 뱃지 */}
-            <div className="sm:ml-auto sm:max-w-[270px] mb-2.5 bg-white border border-amber-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-start gap-2.5 animate-float-gentle transition hover:-translate-y-0.5">
+            <div className="sm:ml-auto sm:max-w-[300px] mb-3 bg-white border border-amber-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-start gap-2.5 animate-float-gentle transition hover:-translate-y-0.5">
               <div className="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
                 <BellRing className="w-4 h-4" />
               </div>
               <div className="min-w-0 text-xs">
                 <div className="font-extrabold text-slate-900">리마인드 알림 준비됨</div>
                 <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
-                  901호 납부일 경과 3일 · 문자 문구 원클릭 복사
+                  901호 납부일 경과 3일 · 안내 문자 바로 복사
                 </p>
               </div>
             </div>
@@ -482,7 +515,7 @@ export default function LandingAuthView({
 
             {/* 하단 좌측 세금계산서 알림 뱃지 */}
             <div
-              className="max-w-[280px] -mt-2 ml-2 bg-white border border-indigo-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-center gap-2.5 relative z-10 animate-float-gentle transition hover:-translate-y-0.5"
+              className="max-w-[300px] mt-3 sm:ml-auto sm:mr-3 bg-white border border-indigo-200/90 rounded-2xl px-3.5 py-2.5 shadow-md flex items-center gap-2.5 relative z-10 animate-float-gentle transition hover:-translate-y-0.5"
               style={{ animationDelay: '1.2s' }}
             >
               <div className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
@@ -498,12 +531,45 @@ export default function LandingAuthView({
           </div>
         </section>
 
+        {/* 이렇게 써요: 처음 쓰는 흐름 3단계 */}
+        <section aria-labelledby="landing-steps-title" data-testid="landing-steps" className="space-y-5">
+          <SectionHeading
+            id="landing-steps-title"
+            eyebrow="이렇게 써요"
+            title="등록은 한 번, 매달은 확인과 기록만"
+          />
+          <ol className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4">
+            {STEPS.map(({ key, icon: Icon, title, desc }, idx) => (
+              <li
+                key={key}
+                className="relative bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 flex md:flex-col gap-3"
+              >
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="w-7 h-7 rounded-full bg-blue-600 text-white text-xs font-extrabold flex items-center justify-center tabular-nums">
+                    {idx + 1}
+                  </span>
+                  <Icon aria-hidden="true" className="hidden md:block w-5 h-5 text-blue-600" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <h3 className="text-sm sm:text-base font-bold text-slate-900">{title}</h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{desc}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
         <section
           id="features"
-          className="scroll-mt-20 space-y-4 pt-8 border-t border-slate-200/80 animate-fade-up"
+          aria-labelledby="landing-features-title"
+          className="scroll-mt-20 space-y-5 animate-fade-up"
           style={{ animationDelay: '0.18s' }}
         >
-          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">주요 기능</h2>
+          <SectionHeading
+            id="landing-features-title"
+            eyebrow="주요 기능"
+            title="임대인이 매달 챙기는 일을 한곳에"
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {FEATURES.map(({ key, icon: Icon, title, desc }) => (
@@ -516,7 +582,7 @@ export default function LandingAuthView({
                     <Icon className="w-5 h-5" />
                   </div>
                   <h3 className="text-sm sm:text-base font-bold text-slate-900">{title}</h3>
-                  <p className="text-xs sm:text-sm text-slate-500">{desc}</p>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{desc}</p>
                 </div>
 
                 <FeaturePreview type={key} />
@@ -526,10 +592,8 @@ export default function LandingAuthView({
         </section>
 
         {/* 자주 묻는 질문: 요금·보안(랜딩 전용) + 이용 가이드와 같은 내용(src/data/guide.js)을 접이식으로 */}
-        <section id="faq" aria-labelledby="landing-faq-title" className="scroll-mt-20 space-y-3 pt-8 border-t border-slate-200/80">
-          <h2 id="landing-faq-title" className="text-lg sm:text-xl font-extrabold text-slate-900">
-            자주 묻는 질문
-          </h2>
+        <section id="faq" aria-labelledby="landing-faq-title" className="scroll-mt-20 space-y-5">
+          <SectionHeading id="landing-faq-title" eyebrow="FAQ" title="자주 묻는 질문" />
           <div className="space-y-2">
             {[...LANDING_EXTRA_FAQ, ...GUIDE_ITEMS].map((item) => (
               <details
@@ -548,6 +612,41 @@ export default function LandingAuthView({
                 </ul>
               </details>
             ))}
+          </div>
+        </section>
+
+        {/* 마무리 가입 영역: FAQ까지 읽은 뒤 맨 위로 올라가지 않고 바로 시작. 브랜드 파랑 고정(theme-keep) */}
+        <section
+          data-testid="landing-final-cta"
+          aria-labelledby="landing-final-cta-title"
+          className="theme-keep rounded-3xl bg-blue-600 text-white px-5 py-8 sm:px-10 sm:py-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5"
+        >
+          <div className="space-y-1.5">
+            <h2 id="landing-final-cta-title" className="text-xl sm:text-2xl font-extrabold tracking-tight">
+              베타 기간에는 모든 기능이 무료예요
+            </h2>
+            <p className="text-sm text-blue-100">
+              카드 등록 없이 가입하고, 먼저 샘플 데이터로 둘러볼 수도 있어요.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:flex gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => openAuthModal('signup')}
+              className="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-4 sm:px-6 py-3 bg-white hover:bg-blue-50 text-blue-700 text-sm font-bold rounded-xl transition cursor-pointer"
+            >
+              <span>무료로 시작하기</span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </button>
+            {onStartDemo && (
+              <button
+                type="button"
+                onClick={onStartDemo}
+                className="min-h-[48px] inline-flex items-center justify-center px-4 sm:px-5 py-3 bg-blue-700 hover:bg-blue-800 text-white border border-blue-400/60 text-sm font-bold rounded-xl transition cursor-pointer"
+              >
+                샘플로 둘러보기
+              </button>
+            )}
           </div>
         </section>
       </main>

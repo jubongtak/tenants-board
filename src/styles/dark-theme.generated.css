@@ -85,7 +85,6 @@ html.dark .focus-visible\:bg-blue-50\/60:not(:where(.theme-keep, .theme-keep *))
 html.dark .focus\:bg-white:not(:where(.theme-keep, .theme-keep *)):focus { background-color: oklch(20.8% 0.042 265.755); }
 html.dark .group:hover .group-hover\:border-blue-300:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 55%, transparent); }
 html.dark .group:hover .group-hover\:text-blue-700:not(:where(.theme-keep, .theme-keep *)) { color: oklch(80.9% 0.105 251.813); }
-html.dark .hover\:bg-amber-100:not(:where(.theme-keep, .theme-keep *)):hover { background-color: color-mix(in oklab, oklch(76.9% 0.188 70.08) 18%, transparent); }
 html.dark .hover\:bg-blue-100:not(:where(.theme-keep, .theme-keep *)):hover { background-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent); }
 html.dark .hover\:bg-blue-100\/70:not(:where(.theme-keep, .theme-keep *)):hover { background-color: color-mix(in oklab, color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent) 70%, transparent); }
 html.dark .hover\:bg-blue-100\/80:not(:where(.theme-keep, .theme-keep *)):hover { background-color: color-mix(in oklab, color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent) 80%, transparent); }
