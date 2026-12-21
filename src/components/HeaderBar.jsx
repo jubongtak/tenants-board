@@ -6,7 +6,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  User,
   LogOut,
   Bell,
   AlertCircle,
@@ -27,11 +26,31 @@ import {
   Sun,
   Moon,
   Monitor,
+  Download,
+  UserCog,
+  UserX,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import { THEME_OPTIONS, setThemePreference, useThemePreference } from '../utils/theme';
 import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
 import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
+
+const ROLE_BADGES = {
+  owner: { label: '임대인', tone: 'bg-blue-50 text-blue-700 border-blue-200' },
+  staff: { label: '실무 담당', tone: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  viewer: { label: '조회 전용', tone: 'bg-amber-50 text-amber-800 border-amber-200' },
+};
+
+const UNIT_VIEW_OPTIONS = [
+  { value: 'card', label: '카드', Icon: LayoutGrid },
+  { value: 'list', label: '리스트', Icon: List },
+];
+
+function DrawerGroupLabel({ children }) {
+  return <div className="px-1 text-[11px] font-bold text-slate-400">{children}</div>;
+}
 
 const NOTIFICATION_TOGGLE_ITEMS = [
   {
@@ -101,6 +120,15 @@ export default function HeaderBar({
   onOpenChangelog,
   hasNewChangelog = false,
   onSignOut,
+  onDeleteAccount,
+  onExportCsv,
+  canExportCsv = false,
+  isDemoMode = false,
+  accountEmail = '',
+  currentRole = 'viewer',
+  delegatedBuildingsCount = 0,
+  unitViewMode = 'list',
+  onChangeUnitViewMode,
 }) {
   const monthPickerRef = useRef(null);
   const bellMenuRef = useRef(null);
@@ -527,49 +555,6 @@ export default function HeaderBar({
                     <span>대시보드 홈</span>
                   </button>
 
-                  {onOpenChangelog && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        closeDrawer();
-                        onOpenChangelog();
-                      }}
-                      aria-label={hasNewChangelog ? '업데이트 소식 (새 소식 있음)' : '업데이트 소식'}
-                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-2.5">
-                        <Sparkles className="w-4 h-4 text-blue-600" />
-                        <span>업데이트 소식</span>
-                        {hasNewChangelog && (
-                          <span
-                            data-testid="changelog-new-badge"
-                            className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold leading-none"
-                          >
-                            NEW
-                          </span>
-                        )}
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
-                    </button>
-                  )}
-
-                  {onOpenGuide && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        closeDrawer();
-                        onOpenGuide();
-                      }}
-                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                    >
-                      <span className="inline-flex items-center gap-2.5">
-                        <BookOpen className="w-4 h-4 text-blue-600" />
-                        <span>이용 가이드</span>
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
-                    </button>
-                  )}
-
                   {onOpenTaxChecklist && (
                     <button
                       type="button"
@@ -701,11 +686,21 @@ export default function HeaderBar({
                       setIsThemeOpen(false);
                       setDrawerView('settings');
                     }}
+                    aria-label={hasNewChangelog ? '설정 · 도움말 (새 업데이트 소식 있음)' : '설정 · 도움말'}
+                    data-testid="drawer-settings-button"
                     className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 hover:bg-slate-100 transition cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <Settings className="w-4 h-4 text-slate-600" />
-                      <span>설정</span>
+                      <span>설정 · 도움말</span>
+                      {hasNewChangelog && (
+                        <span
+                          data-testid="settings-new-badge"
+                          className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold leading-none"
+                        >
+                          NEW
+                        </span>
+                      )}
                     </span>
                     <ChevronRight className="w-4 h-4 text-slate-400" />
                   </button>
@@ -734,6 +729,50 @@ export default function HeaderBar({
                   </button>
                 </div>
 
+                <div className="space-y-2" data-testid="settings-group-work">
+                  <DrawerGroupLabel>업무 설정</DrawerGroupLabel>
+                {onOpenRecurringSettings && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeDrawer();
+                      onOpenRecurringSettings();
+                    }}
+                    className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <SlidersHorizontal className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs font-extrabold text-slate-900">반복 설정</div>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          입금 계좌 · 기본 문자 템플릿 · 만기·납부 알림 기준일
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDrawerView('notifications')}
+                  className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <Bell className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-extrabold text-slate-900">알림</div>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        보유세·신고세금·수납·만기 알림 각각 켜고 끄기
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                </button>
+
                 {/* 화면 테마: 이 기기에만 저장 (계정·서버 저장 없음 → viewer·체험 모드도 사용). 기본 접힘 아코디언 */}
                 <div className="rounded-2xl border border-slate-200">
                   <button
@@ -752,7 +791,7 @@ export default function HeaderBar({
                         <div id="theme-setting-title" className="text-xs font-extrabold text-slate-900">
                           화면 테마
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">이 기기에만 적용됩니다.</p>
+                        <p className="text-[11px] text-slate-500 mt-0.5">테마 · 기본 보기 방식 (이 기기에만 적용)</p>
                       </div>
                     </div>
                     <span className="flex items-center gap-1 shrink-0">
@@ -804,52 +843,176 @@ export default function HeaderBar({
                           지금 기기 설정에 따라 {themeResolved === 'dark' ? '다크' : '라이트'} 모드로 보입니다.
                         </p>
                       )}
+                      {onChangeUnitViewMode && (
+                        <div className="pt-2 space-y-1.5">
+                          <div id="unit-view-setting-title" className="text-[11px] font-bold text-slate-700">
+                            기본 보기 방식
+                          </div>
+                          <div
+                            role="radiogroup"
+                            aria-labelledby="unit-view-setting-title"
+                            data-testid="unit-view-setting"
+                            className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100"
+                          >
+                            {UNIT_VIEW_OPTIONS.map(({ value, label, Icon }) => {
+                              const selected = unitViewMode === value;
+                              return (
+                                <button
+                                  key={value}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={selected}
+                                  onClick={() => onChangeUnitViewMode(value)}
+                                  className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                                    selected
+                                      ? 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200'
+                                      : 'text-slate-600 hover:text-slate-900'
+                                  }`}
+                                >
+                                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                                  <span>{label}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          <p className="text-[11px] text-slate-500">호실 목록을 처음 열 때 보이는 방식입니다.</p>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setDrawerView('notifications')}
-                  className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                      <Bell className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-extrabold text-slate-900">알림</div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        보유세·신고세금·수납·만기 알림 각각 켜고 끄기
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                </button>
+                </div>
 
-                {onOpenRecurringSettings && (
+                <div className="space-y-2" data-testid="settings-group-data">
+                  <DrawerGroupLabel>데이터 · 계정</DrawerGroupLabel>
+                  {onExportCsv && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!canExportCsv) return;
+                        closeDrawer();
+                        onExportCsv();
+                      }}
+                      aria-disabled={!canExportCsv || undefined}
+                      aria-describedby={!canExportCsv ? 'export-csv-disabled-reason' : undefined}
+                      data-testid="export-csv-button"
+                      className={`w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border transition text-left ${
+                        canExportCsv
+                          ? 'border-slate-200 hover:bg-slate-50 cursor-pointer'
+                          : 'border-dashed border-slate-300 cursor-not-allowed'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                            canExportCsv ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-400'
+                          }`}
+                        >
+                          <Download className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className={`text-xs font-extrabold ${canExportCsv ? 'text-slate-900' : 'text-slate-500'}`}>
+                            데이터 내보내기 (CSV)
+                          </div>
+                          <p
+                            id={!canExportCsv ? 'export-csv-disabled-reason' : undefined}
+                            className="text-[11px] text-slate-500 mt-0.5"
+                          >
+                            {canExportCsv
+                              ? isDemoMode
+                                ? `샘플 데이터 · ${currentMonthLabel} 호실·수납 내역 (엑셀용)`
+                                : `${currentMonthLabel} 호실·수납 내역 (엑셀용)`
+                              : '건물 소유자(임대인) 계정만 내보낼 수 있습니다.'}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  )}
+
                   <button
                     type="button"
                     onClick={() => {
                       closeDrawer();
-                      onOpenRecurringSettings();
+                      onOpenMyPage?.();
                     }}
+                    data-testid="account-card"
                     className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                        <SlidersHorizontal className="w-4 h-4" />
+                        <UserCog className="w-4 h-4" />
                       </div>
-                      <div>
-                        <div className="text-xs font-extrabold text-slate-900">반복 설정</div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          입금 계좌 · 기본 문자 템플릿 · 만기·납부 알림 기준일
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-xs font-extrabold text-slate-900">내 계정 · 권한</span>
+                          <span
+                            data-testid="account-role-badge"
+                            className={`px-1.5 py-0.5 rounded-full border text-[10px] font-bold leading-none ${
+                              (ROLE_BADGES[currentRole] || ROLE_BADGES.viewer).tone
+                            }`}
+                          >
+                            {(ROLE_BADGES[currentRole] || ROLE_BADGES.viewer).label}
+                          </span>
+                        </div>
+                        <p data-testid="account-email" className="text-[11px] text-slate-500 mt-0.5 truncate">
+                          {isDemoMode ? '체험 모드 (로그인 계정 없음)' : accountEmail || '로그인 계정'}
                         </p>
+                        {(ownedBuildingsCount > 0 || delegatedBuildingsCount > 0) && (
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            보유 건물 {ownedBuildingsCount}개 · 업무 대행 {delegatedBuildingsCount}개
+                          </p>
+                        )}
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
                   </button>
-                )}
+                </div>
+
+                <div className="space-y-2" data-testid="settings-group-help">
+                  <DrawerGroupLabel>도움말 · 소식</DrawerGroupLabel>
+                  {onOpenGuide && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeDrawer();
+                        onOpenGuide();
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <BookOpen className="w-4 h-4 text-blue-600" />
+                        <span>이용 가이드</span>
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </button>
+                  )}
+                  {onOpenChangelog && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        closeDrawer();
+                        onOpenChangelog();
+                      }}
+                      aria-label={hasNewChangelog ? '업데이트 소식 (새 소식 있음)' : '업데이트 소식'}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <Sparkles className="w-4 h-4 text-blue-600" />
+                        <span>업데이트 소식</span>
+                        {hasNewChangelog && (
+                          <span
+                            data-testid="changelog-new-badge"
+                            className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold leading-none"
+                          >
+                            NEW
+                          </span>
+                        )}
+                      </span>
+                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -919,30 +1082,34 @@ export default function HeaderBar({
               </div>
             )}
 
-            <div className="pt-3 border-t border-slate-100 space-y-1">
-              <button
-                type="button"
-                onClick={() => {
-                  closeDrawer();
-                  onOpenMyPage?.();
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-              >
-                <User className="w-4 h-4 text-slate-600" />
-                <span>마이페이지</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  closeDrawer();
-                  onSignOut?.();
-                }}
-                className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-              >
-                <LogOut className="w-4 h-4" />
-                <span>로그아웃</span>
-              </button>
-            </div>
+            {drawerView !== 'notifications' && (
+              <div className="pt-3 border-t border-slate-100 space-y-1" data-testid="drawer-bottom-actions">
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeDrawer();
+                    onSignOut?.();
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>로그아웃</span>
+                </button>
+                {drawerView === 'settings' && onDeleteAccount && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeDrawer();
+                      onDeleteAccount();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer"
+                  >
+                    <UserX className="w-4 h-4" />
+                    <span>회원 탈퇴</span>
+                  </button>
+                )}
+              </div>
+            )}
           </aside>
         </div>
       )}

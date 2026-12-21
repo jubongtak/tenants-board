@@ -1,7 +1,7 @@
 import React, { useRef } from 'react';
 import { BookOpen, X } from 'lucide-react';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
-import { GUIDE_ITEMS } from '../../data/guide';
+import { GUIDE_SECTIONS } from '../../data/guide';
 
 export default function GuideModal({ open, onClose }) {
   if (!open) return null;
@@ -44,15 +44,30 @@ function GuideDialog({ onClose }) {
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="min-h-0 overflow-y-auto space-y-2.5 pr-0.5">
-          {GUIDE_ITEMS.map((item) => (
-            <section key={item.q} className="border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
-              <h3 className="text-sm font-bold text-slate-900">Q. {item.q}</h3>
-              <ul className="space-y-1 text-xs text-slate-600 leading-relaxed list-disc pl-4">
-                {item.a.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
+        <div className="min-h-0 overflow-y-auto space-y-4 pr-0.5">
+          {GUIDE_SECTIONS.map((section, sectionIndex) => (
+            <section
+              key={section.id}
+              data-testid={`guide-section-${section.id}`}
+              aria-labelledby={`guide-section-${section.id}-title`}
+              className="space-y-2"
+            >
+              <h3
+                id={`guide-section-${section.id}-title`}
+                className="text-xs font-extrabold text-blue-700 tracking-tight"
+              >
+                {sectionIndex + 1}. {section.title}
+              </h3>
+              {section.items.map((item) => (
+                <article key={item.q} className="border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
+                  <h4 className="text-sm font-bold text-slate-900">Q. {item.q}</h4>
+                  <ul className="space-y-1 text-xs text-slate-600 leading-relaxed list-disc pl-4">
+                    {item.a.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </article>
+              ))}
             </section>
           ))}
         </div>

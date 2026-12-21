@@ -73,6 +73,7 @@ import { LATEST_CHANGELOG_ID } from './data/changelog';
 import { readLastSeenChangelogId, writeLastSeenChangelogId } from './utils/changelogSeen';
 import { getOnboardingStatus, setOnboardingStatus } from './utils/onboarding';
 import TodayTaskListModal from './components/modals/TodayTaskListModal';
+import { buildPaymentCsvRows, buildPaymentCsvFilename, toCsv, downloadCsvFile } from './utils/csvExport';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const LAST_ACTIVITY_KEY = 'imdaecheck_last_activity_at';
@@ -272,6 +273,7 @@ export default function App() {
     delegatedBuildings,
     isDelegatedActiveBuilding,
     canEditData,
+    currentRole,
     isViewerOnly,
     buildingScopedUnits,
     summary,
@@ -741,6 +743,10 @@ export default function App() {
             type: 'error',
             text: '회원탈퇴 처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.',
           });
+          // 메뉴(설정)에서 바로 탈퇴를 누른 경우: 마이페이지가 닫혀 있으므로 안내를 따로 띄움
+          if (!showMyPageModal) {
+            showNotice('회원탈퇴 처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'warning' });
+          }
           return false;
         }
         deleted = true;
@@ -753,6 +759,42 @@ export default function App() {
     setShowMyPageModal(false);
     showNotice('회원탈퇴가 완료되었습니다.', { tone: 'success' });
     setSession(null);
+  }
+
+  // 데이터 내보내기(CSV): 건물 소유자(임대인)만. 대행 중인 남의 건물 호실은 빼고, 내가 소유한 건물 호실만 담음.
+  // 체험 모드는 메모리의 샘플 데이터만 사용(Supabase 호출 없음)하고 파일 이름에 '샘플_'을 붙임
+  function handleExportPaymentCsv() {
+    if (currentRole !== 'owner') {
+      showNotice('데이터 내보내기는 건물 소유자(임대인) 계정만 할 수 있습니다.', { tone: 'warning' });
+      return;
+    }
+    const ownedIds = new Set(ownedBuildings.map((b) => b.id));
+    const units = buildingScopedUnits.filter((u) => ownedIds.has(u.building_id));
+    const skipped = buildingScopedUnits.length - units.length;
+    if (units.length === 0) {
+      showToast('내보낼 호실이 없습니다.');
+      return;
+    }
+    const rows = buildPaymentCsvRows({
+      units,
+      yearMonth: currentYearMonth,
+      year: selectedYear,
+      month: selectedMonth,
+      todayStr,
+    });
+    const scopeName = selectedBuildingId === 'all' ? '전체' : activeBuilding?.name || '건물';
+    const filename = buildPaymentCsvFilename({ scopeName, yearMonth: currentYearMonth, isSample: isDemoMode });
+    try {
+      downloadCsvFile(filename, toCsv(rows));
+    } catch {
+      showNotice('파일을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'warning' });
+      return;
+    }
+    showToast(
+      `${isDemoMode ? '샘플 데이터로 ' : ''}${currentMonthLabel} 수납 내역 ${units.length}개 호실을 CSV로 내보냈습니다.${
+        skipped > 0 ? ` (업무 대행 중인 건물 ${skipped}개 호실 제외)` : ''
+      }`
+    );
   }
 
   function handleShiftMonth(delta) {
@@ -1737,6 +1779,19 @@ export default function App() {
             : handleOpenMyPage
         }
         onSignOut={isDemoMode ? () => handleExitDemo() : () => supabase.auth.signOut()}
+        onDeleteAccount={
+          isDemoMode
+            ? () => showToast('체험 모드에서는 회원탈퇴를 할 수 없습니다. [나가기]로 체험을 끝낼 수 있습니다.')
+            : handleDeleteAccount
+        }
+        onExportCsv={handleExportPaymentCsv}
+        canExportCsv={currentRole === 'owner'}
+        isDemoMode={isDemoMode}
+        accountEmail={isDemoMode ? '' : session?.user?.email || ''}
+        currentRole={currentRole}
+        delegatedBuildingsCount={delegatedBuildings.length}
+        unitViewMode={unitViewMode}
+        onChangeUnitViewMode={changeUnitViewMode}
       />
       </div>
 
