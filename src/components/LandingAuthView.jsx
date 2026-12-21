@@ -22,6 +22,7 @@ import {
 import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
 import PolicyModal from './modals/PolicyModal';
 import { GUIDE_ITEMS, LANDING_EXTRA_FAQ } from '../data/guide';
+import { BUSINESS_INFO, BUSINESS_INFO_FIELDS } from '../data/businessInfo';
 import {
   OAUTH_PROVIDER_LABELS,
   markOAuthPending,
@@ -74,6 +75,11 @@ const FEATURES = [
     desc: '현장 점검 사진과 매물 진행 내역을 호실별로 모아 보관합니다.',
   },
 ];
+
+const businessInfoRows = BUSINESS_INFO_FIELDS.map((f) => ({
+  ...f,
+  value: String(BUSINESS_INFO[f.key] || '').trim(),
+})).filter((f) => f.value);
 
 function FeaturePreview({ type }) {
   if (type === 'payment') {
@@ -572,6 +578,27 @@ export default function LandingAuthView({
             </button>
           </div>
         </div>
+        {/* 사업자 정보 (카카오 비즈니스 채널 등 서비스명-사업자 연관 확인용). 값이 있는 항목만 표시 */}
+        {businessInfoRows.length > 0 && (
+          <address
+            data-testid="landing-business-info"
+            aria-label={`${APP_NAME} 사업자 정보`}
+            className="max-w-5xl mx-auto mt-3 pt-3 border-t border-slate-100 not-italic text-[11px] leading-relaxed text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5"
+          >
+            {businessInfoRows.map((f) => (
+              <span key={f.key} className="break-keep">
+                <span className="text-slate-400">{f.label}</span>{' '}
+                {f.isEmail ? (
+                  <a href={`mailto:${f.value}`} className="hover:text-slate-800 underline underline-offset-2">
+                    {f.value}
+                  </a>
+                ) : (
+                  f.value
+                )}
+              </span>
+            ))}
+          </address>
+        )}
       </footer>
 
       <PolicyModal
