@@ -645,6 +645,33 @@ export default function useBillingAndDashboard({
     );
   }, [buildingScopedUnits, notificationSettings.monthlyBilling, currentYearMonth, todayStr]);
 
+  // 새 청구 행 값 (현재 선택한 달 기준): 실제 생성과 미래 달 임시값이 같은 계산을 쓰도록 공용화
+  const buildNewPaymentRow = useCallback(
+    (item) => {
+      const ownerUserId = item.user_id || item.buildings?.user_id || session?.user?.id;
+      const lease = item.activeLease;
+      const { displayedMaint, supplyAmount, vatAmount, totalAmount } = getUnitBillingSummary(
+        lease,
+        null,
+        currentYearMonth
+      );
+      return {
+        user_id: ownerUserId,
+        lease_id: lease.id,
+        year_month: currentYearMonth,
+        is_paid: false,
+        paid_date: null,
+        paid_amount: null,
+        supply_amount: supplyAmount,
+        vat_amount: vatAmount,
+        maintenance_fee: displayedMaint,
+        total_amount: totalAmount,
+        tax_invoice_status: 'unissued',
+      };
+    },
+    [session?.user?.id, currentYearMonth]
+  );
+
   const ensurePaymentRecord = useCallback(
     async (item) => {
       if (item.currentPayment) return item.currentPayment;
@@ -657,36 +684,26 @@ export default function useBillingAndDashboard({
         return null;
       }
 
-      const ownerUserId = item.user_id || item.buildings?.user_id || session.user.id;
-      const lease = item.activeLease;
-      const { displayedMaint, supplyAmount, vatAmount, totalAmount } = getUnitBillingSummary(
-        lease,
-        null,
-        currentYearMonth
-      );
-
       const { data, error } = await db
         .from('rent_invoices_payments')
-        .insert({
-          user_id: ownerUserId,
-          lease_id: lease.id,
-          year_month: currentYearMonth,
-          is_paid: false,
-          paid_date: null,
-          paid_amount: null,
-          supply_amount: supplyAmount,
-          vat_amount: vatAmount,
-          maintenance_fee: displayedMaint,
-          total_amount: totalAmount,
-          tax_invoice_status: 'unissued',
-        })
+        .insert(buildNewPaymentRow(item))
         .select()
         .single();
 
       if (error || !data) return null;
       return data;
     },
-    [session?.user?.id, currentYearMonth, todayStr]
+    [session?.user?.id, currentYearMonth, todayStr, buildNewPaymentRow]
+  );
+
+  // 미래 달 세금계산서 창: 열기만으로는 DB에 행을 만들지 않고 화면용 임시 청구값만 사용
+  // (금액은 실제 생성 때와 같은 계산). '발행완료 기록'을 확정할 때 한 번에 생성한다.
+  const buildDraftPaymentRecord = useCallback(
+    (item) => {
+      if (!item.activeLease?.id || !session?.user?.id) return null;
+      return { ...buildNewPaymentRow(item), id: null, isDraft: true };
+    },
+    [session?.user?.id, buildNewPaymentRow]
   );
 
   const runBulkGenerate = useCallback(async (targets) => {
@@ -992,28 +1009,9 @@ export default function useBillingAndDashboard({
     ]
   );
 
-  const openTaxModal = useCallback(
-    async (item) => {
-      // 입주 전·기록 없는 달: 계산서 창도 열지 않음 (창을 열면 청구 행이 생겨 '경과'로 잡히던 문제,
-      // 입주 전 달에 예전에 만들어진 청구 행이 남아 있어도 발행 기록 대상이 아님)
-      const st = getMonthPaymentStatus(
-        item.activeLease,
-        item.currentPayment,
-        currentYearMonth,
-        selectedYear,
-        selectedMonth,
-        todayStr
-      );
-      if (isRecordlessStatusKey(st?.key)) {
-        showToast(
-          getRecordlessMonthBlockMessage(st.key, {
-            monthLabel: currentMonthLabel,
-            startYearMonth: st.startYearMonth,
-          })
-        );
-        return;
-      }
-      const payment = await ensurePaymentRecord(item);
+  // 세금계산서 창 상태 설정 (처음 열 때, 충돌 후 최신 기록을 다시 불러올 때 공용)
+  const presentTaxModal = useCallback(
+    (item, payment) => {
       const preBilling = getPreBillingInfo(
         item.activeLease,
         payment,
@@ -1048,7 +1046,47 @@ export default function useBillingAndDashboard({
       );
       setCopiedField('');
     },
-    [ensurePaymentRecord, selectedYear, selectedMonth, todayStr, currentYearMonth, currentMonthLabel, showToast]
+    [selectedYear, selectedMonth, todayStr, currentYearMonth, currentMonthLabel]
+  );
+
+  const openTaxModal = useCallback(
+    async (item) => {
+      // 입주 전·기록 없는 달: 계산서 창도 열지 않음 (창을 열면 청구 행이 생겨 '경과'로 잡히던 문제,
+      // 입주 전 달에 예전에 만들어진 청구 행이 남아 있어도 발행 기록 대상이 아님)
+      const st = getMonthPaymentStatus(
+        item.activeLease,
+        item.currentPayment,
+        currentYearMonth,
+        selectedYear,
+        selectedMonth,
+        todayStr
+      );
+      if (isRecordlessStatusKey(st?.key)) {
+        showToast(
+          getRecordlessMonthBlockMessage(st.key, {
+            monthLabel: currentMonthLabel,
+            startYearMonth: st.startYearMonth,
+          })
+        );
+        return;
+      }
+      const payment =
+        !item.currentPayment && isFutureYearMonth(currentYearMonth, todayStr)
+          ? buildDraftPaymentRecord(item)
+          : await ensurePaymentRecord(item);
+      presentTaxModal(item, payment);
+    },
+    [
+      ensurePaymentRecord,
+      buildDraftPaymentRecord,
+      presentTaxModal,
+      selectedYear,
+      selectedMonth,
+      todayStr,
+      currentYearMonth,
+      currentMonthLabel,
+      showToast,
+    ]
   );
 
   const handleConfirmPayment = useCallback(
@@ -1188,16 +1226,52 @@ export default function useBillingAndDashboard({
     const finalIssuedDate = issuedDateInput || todayStr;
     const isPreBilling = selectedInvoiceItem.activeLease?.invoice_timing === 'pre_billing';
 
-    const { error } = await db
-      .from('rent_invoices_payments')
-      .update({
-        tax_invoice_status: 'issued',
-        tax_invoice_issued_date: finalIssuedDate,
-        tax_invoice_billed_date: isPreBilling
-          ? selectedInvoiceItem.currentPayment.tax_invoice_billed_date || finalIssuedDate
-          : selectedInvoiceItem.currentPayment.tax_invoice_billed_date || null,
-      })
-      .eq('id', selectedInvoiceItem.currentPayment.id);
+    const issuedFields = {
+      tax_invoice_status: 'issued',
+      tax_invoice_issued_date: finalIssuedDate,
+      tax_invoice_billed_date: isPreBilling
+        ? selectedInvoiceItem.currentPayment.tax_invoice_billed_date || finalIssuedDate
+        : selectedInvoiceItem.currentPayment.tax_invoice_billed_date || null,
+    };
+
+    let error = null;
+    if (selectedInvoiceItem.currentPayment.isDraft) {
+      // 미래 달 임시 청구값: 저장을 확정한 지금 처음으로 행 생성 (발행 정보 포함, INSERT 1회)
+      const draftRow = { ...selectedInvoiceItem.currentPayment };
+      delete draftRow.id;
+      delete draftRow.isDraft;
+      ({ error } = await db
+        .from('rent_invoices_payments')
+        .insert({ ...draftRow, ...issuedFields })
+        .select()
+        .single());
+      if (error) {
+        // 그 사이 다른 기기·일괄 생성으로 같은 달 행이 먼저 생긴 경우(유일 제약): 덮어쓰지 않고 최신 기록을 다시 불러옴
+        const { data: latest } = await db
+          .from('rent_invoices_payments')
+          .select('*')
+          .eq('lease_id', draftRow.lease_id)
+          .eq('year_month', draftRow.year_month)
+          .maybeSingle();
+        setSubmitting(false);
+        if (latest) {
+          presentTaxModal(selectedInvoiceItem, latest);
+          // 사용자가 입력한 이메일·발행일은 유지 (이미 발행 기록된 최신 행이면 그 발행일을 보여 줌)
+          setEditableTaxEmail(editableTaxEmail);
+          if (latest.tax_invoice_status !== 'issued') setIssuedDateInput(finalIssuedDate);
+          fetchDashboardData();
+          showToast('이미 만들어진 최신 청구 기록을 불러왔습니다. 내용을 확인한 뒤 다시 기록해 주세요.');
+        } else {
+          showNotice('발행 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        }
+        return;
+      }
+    } else {
+      ({ error } = await db
+        .from('rent_invoices_payments')
+        .update(issuedFields)
+        .eq('id', selectedInvoiceItem.currentPayment.id));
+    }
 
     setSubmitting(false);
     if (!error) {
@@ -1213,6 +1287,7 @@ export default function useBillingAndDashboard({
     todayStr,
     fetchDashboardData,
     showToast,
+    presentTaxModal,
   ]);
 
   return {

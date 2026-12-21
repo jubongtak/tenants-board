@@ -136,6 +136,13 @@ class DemoQuery {
           );
           if (dup) return { data: null, error: { message: 'duplicate unit_no' } };
         }
+        // 실제 DB의 UNIQUE (lease_id, year_month)와 같게: 같은 계약·같은 달 청구 행 중복 생성 거부
+        if (table === 'rent_invoices_payments' && this.action === 'insert') {
+          const dup = tables.rent_invoices_payments.some(
+            (r) => r.lease_id === item.lease_id && r.year_month === item.year_month
+          );
+          if (dup) return { data: null, error: { code: '23505', message: 'duplicate key value' } };
+        }
         const existingIdx =
           this.action === 'upsert' && item.id != null
             ? tables[table].findIndex((r) => r.id === item.id)
