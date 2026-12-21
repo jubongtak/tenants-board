@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from '../lib/supabase';
 import PolicyModal from './modals/PolicyModal';
-import { GUIDE_ITEMS, LANDING_EXTRA_FAQ } from '../data/guide';
+import { GUIDE_ITEMS, LANDING_EXTRA_FAQ, LANDING_TAIL_FAQ } from '../data/guide';
 import { BUSINESS_INFO, BUSINESS_INFO_FIELDS } from '../data/businessInfo';
 import {
   OAUTH_PROVIDER_LABELS,
@@ -595,7 +595,7 @@ export default function LandingAuthView({
         <section id="faq" aria-labelledby="landing-faq-title" className="scroll-mt-20 space-y-5">
           <SectionHeading id="landing-faq-title" eyebrow="FAQ" title="자주 묻는 질문" />
           <div className="space-y-2">
-            {[...LANDING_EXTRA_FAQ, ...GUIDE_ITEMS].map((item) => (
+            {[...LANDING_EXTRA_FAQ, ...GUIDE_ITEMS, ...LANDING_TAIL_FAQ].map((item) => (
               <details
                 key={item.q}
                 data-testid="landing-faq-item"

@@ -11,6 +11,11 @@
   - 이전 운영 기준(`9bc1c40`·`7019876`)의 호실 상세 모달 수정·문서 규칙 포함
 
 ## 진행 중
+### 랜딩 FAQ 2건 추가 (총 8개)
+- 브랜치: `claude/relaxed-ride-vjxnjj` (`main` 미병합, QA 검수 대기)
+- 한 것: 자동화 범위·휴대폰/PC 사용 FAQ를 기존 6개 아래에 추가 (`src/data/guide.js` `LANDING_TAIL_FAQ`), 업데이트 소식 추가
+- 남은 것: QA 통과 → 사용자 머지 승인 → `main` 병합
+
 ### 랜딩 하단 사업자 정보 푸터 (보류)
 - 사용자 지시로 보류. 구조만 `main`에 들어가 있고 값이 비어 있어 화면에는 나오지 않음
   (`src/data/businessInfo.js` 값 입력 시 `src/components/LandingAuthView.jsx` 푸터에 표시)
