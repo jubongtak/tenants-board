@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { X, Copy, Check, AlertCircle } from 'lucide-react';
+import { formatDateLong } from '../../utils/dateFormat';
 
 export default function TaxInvoiceModal(props) {
   if (!props.selectedInvoiceItem) return null;
@@ -101,6 +102,18 @@ function TaxInvoiceDialog({
             />
           </div>
 
+          {selectedInvoiceItem.preBillingInfo && (
+            <div
+              data-testid="tax-scheduled-issue-date"
+              className="flex justify-between gap-2 px-3 py-2 rounded-xl bg-blue-50 border border-blue-100"
+            >
+              <span className="text-slate-600">예정 발행일 (선청구)</span>
+              <span className="font-bold text-blue-700">
+                {formatDateLong(selectedInvoiceItem.preBillingInfo.scheduledIssueDate)}
+              </span>
+            </div>
+          )}
+
           <div className="space-y-1">
             <label className="block text-slate-500">계산서 발행 완료일</label>
             <input
@@ -110,6 +123,13 @@ function TaxInvoiceDialog({
               disabled={!canEditData}
               className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
             />
+            {selectedInvoiceItem.preBillingInfo &&
+              selectedInvoiceItem.isFutureMonth &&
+              selectedInvoiceItem.currentPayment?.tax_invoice_status !== 'issued' && (
+                <p data-testid="tax-future-hint" className="text-[11px] text-amber-700">
+                  아직 오지 않은 달입니다. 기록하기 전에 예정 발행일과 한 번 더 확인합니다.
+                </p>
+              )}
           </div>
 
           <div className="border-t border-slate-200 pt-2 space-y-1">

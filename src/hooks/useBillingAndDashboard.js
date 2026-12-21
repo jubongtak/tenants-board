@@ -23,7 +23,7 @@ import {
   isFutureYearMonth,
   isBeforeLeaseStart,
 } from '../utils/leaseHelpers';
-import { formatMonthDay } from '../utils/dateFormat';
+import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
 import { FUTURE_PAYMENT_BLOCK_MESSAGE, getRecordlessMonthBlockMessage } from '../utils/actionGuards';
 
 export default function useBillingAndDashboard({
@@ -1038,6 +1038,9 @@ export default function useBillingAndDashboard({
         currentPayment: payment,
         preBillingInfo: preBilling,
         issueBlockReason,
+        // 선청구 호실의 미래 달 기록은 막지 않고, 저장 직전 확인 창으로 한 번 더 확인
+        isFutureMonth: isFutureYearMonth(currentYearMonth, todayStr),
+        monthLabel: currentMonthLabel,
       });
       setEditableTaxEmail(item.tenant?.tax_email || '');
       setIssuedDateInput(
@@ -1149,6 +1152,26 @@ export default function useBillingAndDashboard({
   const handleConfirmTaxIssued = useCallback(async () => {
     if (!selectedInvoiceItem?.currentPayment || !canEditData) return;
     if (selectedInvoiceItem.issueBlockReason) return;
+
+    // 선청구 호실의 미래 달: 예정 발행일과 입력한 발행일을 보여 주고 확인 후 기록
+    const preBillingInfo = selectedInvoiceItem.preBillingInfo;
+    const alreadyIssued = selectedInvoiceItem.currentPayment.tax_invoice_status === 'issued';
+    if (preBillingInfo && selectedInvoiceItem.isFutureMonth && !alreadyIssued) {
+      const ok = await showConfirm({
+        title: '미래 달 계산서 발행 기록',
+        message: [
+          `${selectedInvoiceItem.monthLabel || '선택한 달'}분 선청구 계산서를 발행완료로 기록합니다.`,
+          `• 예정 발행일: ${formatDateLong(preBillingInfo.scheduledIssueDate)}`,
+          `• 입력한 발행일: ${formatDateLong(issuedDateInput || todayStr)}`,
+          '실제 홈택스 발행일과 일치하는지 확인 후 기록해 주세요.',
+        ].join('\n'),
+        confirmLabel: '발행완료로 기록',
+        cancelLabel: '다시 확인',
+        tone: 'warning',
+      });
+      if (!ok) return;
+    }
+
     setSubmitting(true);
     const targetUnitNo = selectedInvoiceItem.unit_no;
 
