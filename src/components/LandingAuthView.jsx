@@ -85,6 +85,15 @@ const businessInfoRows = BUSINESS_INFO_FIELDS.map((f) => ({
 })).filter((f) => f.value);
 
 // 처음 쓰는 흐름 3단계 (실제 앱 흐름: 호실·계약 등록 → 오늘 할 일 → 입금·계산서 기록)
+// 랜딩 FAQ 표시 순서: 무료/유료 → 자동화 범위 → 보안 → 휴대폰·PC → 이용 가이드 4개(월별 vs 오늘 할 일 · 선청구 vs 입금 후 · 공실 관리비 · 부동산 기록)
+const LANDING_FAQ_ORDER = [
+  LANDING_EXTRA_FAQ[0],
+  LANDING_TAIL_FAQ[0],
+  LANDING_EXTRA_FAQ[1],
+  LANDING_TAIL_FAQ[1],
+  ...GUIDE_ITEMS,
+];
+
 const STEPS = [
   {
     key: 'register',
@@ -595,7 +604,7 @@ export default function LandingAuthView({
         <section id="faq" aria-labelledby="landing-faq-title" className="scroll-mt-20 space-y-5">
           <SectionHeading id="landing-faq-title" eyebrow="FAQ" title="자주 묻는 질문" />
           <div className="space-y-2">
-            {[...LANDING_EXTRA_FAQ, ...GUIDE_ITEMS, ...LANDING_TAIL_FAQ].map((item) => (
+            {LANDING_FAQ_ORDER.map((item) => (
               <details
                 key={item.q}
                 data-testid="landing-faq-item"

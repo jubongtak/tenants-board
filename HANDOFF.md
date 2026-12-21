@@ -13,7 +13,8 @@
 ## 진행 중
 ### 랜딩 FAQ 2건 추가 (총 8개)
 - 브랜치: `claude/relaxed-ride-vjxnjj` (`main` 미병합, QA 검수 대기)
-- 한 것: 자동화 범위·휴대폰/PC 사용 FAQ를 기존 6개 아래에 추가 (`src/data/guide.js` `LANDING_TAIL_FAQ`), 업데이트 소식 추가
+- 한 것: 자동화 범위·휴대폰/PC 사용 FAQ 추가 (`src/data/guide.js` `LANDING_TAIL_FAQ`), 업데이트 소식 추가
+- QA 수정 반영: 8개 표시 순서 정렬(무료/유료 → 자동화 → 보안 → 휴대폰·PC → 이용 가이드 4개, `LandingAuthView.jsx` `LANDING_FAQ_ORDER`), 휴대폰·PC 답변에 화면 테마는 기기별 저장 문구 추가
 - 남은 것: QA 통과 → 사용자 머지 승인 → `main` 병합
 
 ### 랜딩 하단 사업자 정보 푸터 (보류)
