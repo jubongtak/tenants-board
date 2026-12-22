@@ -39,7 +39,9 @@ function textColor(family, shade) {
   if (family === 'white') return null;
   if (family === 'black') return N(100);
   if (NEUTRALS.has(family)) {
-    const map = { 950: 100, 900: 100, 800: 200, 700: 300, 600: 400, 500: 400, 400: 500, 300: 600 };
+    // 400·300(흐린 보조 글자)은 어두운 배경에서 원래 색이 더 잘 보이므로 그대로 둠
+    // (예전엔 500·600으로 더 어둡게 바꿔 대비가 3.7:1·1.4:1까지 떨어졌음 → WCAG 4.5:1 미달)
+    const map = { 950: 100, 900: 100, 800: 200, 700: 300, 600: 400, 500: 400 };
     return map[shade] ? N(map[shade]) : null;
   }
   const map = { 950: 200, 900: 200, 800: 200, 700: 300, 600: 400, 500: 400 };

@@ -328,7 +328,7 @@ export default function AddUnitModal({
                   ) : (
                     <span
                       className={`w-4 h-4 rounded-full text-[10px] inline-flex items-center justify-center shrink-0 ${
-                        isCurrent ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600'
+                        isCurrent ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'
                       }`}
                     >
                       {s.num}

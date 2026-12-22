@@ -170,7 +170,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
             type="button"
             onClick={() => onConfirm(selectedIds)}
             disabled={processing || selectedCount === 0}
-            className="min-h-[44px] py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+            className="min-h-[44px] py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50"
           >
             <CheckCheck className="w-4 h-4" />
             <span>{processing

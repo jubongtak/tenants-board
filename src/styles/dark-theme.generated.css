@@ -148,8 +148,6 @@ html.dark .text-rose-600:not(:where(.theme-keep, .theme-keep *)) { color: oklch(
 html.dark .text-rose-700:not(:where(.theme-keep, .theme-keep *)) { color: oklch(81% 0.117 11.638); }
 html.dark .text-rose-800:not(:where(.theme-keep, .theme-keep *)) { color: oklch(89.2% 0.058 10.001); }
 html.dark .text-sky-700:not(:where(.theme-keep, .theme-keep *)) { color: oklch(82.8% 0.111 230.318); }
-html.dark .text-slate-300:not(:where(.theme-keep, .theme-keep *)) { color: oklch(44.6% 0.043 257.281); }
-html.dark .text-slate-400:not(:where(.theme-keep, .theme-keep *)) { color: oklch(55.4% 0.046 257.417); }
 html.dark .text-slate-500:not(:where(.theme-keep, .theme-keep *)) { color: oklch(70.4% 0.04 256.788); }
 html.dark .text-slate-600:not(:where(.theme-keep, .theme-keep *)) { color: oklch(70.4% 0.04 256.788); }
 html.dark .text-slate-700:not(:where(.theme-keep, .theme-keep *)) { color: oklch(86.9% 0.022 252.894); }

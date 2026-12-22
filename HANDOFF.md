@@ -7,6 +7,7 @@
 - 2026-12-22 / 클라우드 세션
 
 ## 현재 기준
+- 운영(`main`): 앱 리디자인 4단계 병합 (`b9967c9`, 사용자 승인): 호실 상세·입금·세금계산서·문자 창 공통 남색 머리 `ModalNightHeader`(상태 색 창 칸)
 - 운영(`main`): 앱 리디자인 3단계 병합 (`ebb5dac`, 사용자 승인): 로고 마크 `BrandMark`, 달 선택 남색, 메뉴 서랍 머리 `DrawerNightBand`, 설정 아이콘 타일 남색
 - 운영(`main`): 앱 리디자인 2단계 대시보드 병합 (`e4606d2`, QA 통과·사용자 승인)
   - 순서: 오늘 할 일(맨 위) → 건물 정면 `src/components/DashboardFacade.jsx`(호실 창 = 이번 달 수납 상태 색) → 필터·호실 목록
@@ -23,10 +24,12 @@
   - 이전 운영 기준: 랜딩 디자인 + 랜딩 FAQ 8개
 
 ## 진행 중
-### 앱 리디자인 4단계: 호실 창 머리 (브랜치 `claude/relaxed-ride-vjxnjj`, QA 대기)
-- 공통 머리 `src/components/modals/ModalNightHeader.jsx`: 남색 띠 + 그 호실 상태 색 창 칸·상태 라벨(`statusLight`), 문구·닫기 동작은 각 창 그대로
-- 적용: 호실 상세(`UnitDetailModal`)·입금(`PaymentModal`)·세금계산서(`TaxInvoiceModal`)·문자(`SmsModal`). 상태 키는 App `getModalStatusKey`(getMonthPaymentStatus, 계약 없으면 공실)
-- 다음: 5단계 다크 점검·전체 회귀. 남은 것: QA → 승인 → `main` 병합
+### 앱 리디자인 5단계: 다크 모드 점검·전체 회귀 (브랜치 `claude/relaxed-ride-vjxnjj`, QA 대기)
+- 방법: 체험 모드 주요 화면 21곳(랜딩·대시보드·카드·인라인 카드·네 호실 창·상세 탭·오늘 할 일·공지·일괄 입금·호실 추가·대리인·서랍·설정·알림·반복 설정·가이드·소식·내 계정·달력·종 알림) × 390/1280에서 보이는 글자의 WCAG 대비 자동 측정(Tailwind v4 oklch 색은 canvas로 변환)
+- 다크: 33곳 → 0곳. 원인은 `scripts/gen-dark-theme.mjs`가 text-slate-400/300을 더 어둡게(500/600) 바꾸던 규칙 → 그대로 두도록 수정. 그 밖에 일괄 입금 버튼 emerald-700, NEW 배지 rose-600, 호실 추가 단계 번호 slate-700, 랜딩 창 번호 글자 진하게
+- 라이트(제안만, 미수정): 36곳. 대부분 보조 글자 text-slate-400(흰 배경 2.6:1, 84곳·26파일), 일부 4.35~4.43(호실 상세 탭·호실 추가 단계 이름)
+- Esc 미지원 창(기존부터, 제안만): 호실·계약 추가, 건물 등록, 내 계정, 부동산 기록(`PropertyManagerModal`)
+- 남은 것: QA → 승인 → `main` 병합
 
 ### 랜딩 하단 사업자 정보 푸터 (보류)
 - 사용자 지시로 보류. 구조만 `main`에 들어가 있고 값이 비어 있어 화면에는 나오지 않음

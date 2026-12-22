@@ -717,7 +717,7 @@ export default function HeaderBar({
                       {hasNewChangelog && (
                         <span
                           data-testid="settings-new-badge"
-                          className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold leading-none"
+                          className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold leading-none"
                         >
                           NEW
                         </span>
@@ -992,7 +992,7 @@ export default function HeaderBar({
                         {hasNewChangelog && (
                           <span
                             data-testid="changelog-new-badge"
-                            className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold leading-none"
+                            className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold leading-none"
                           >
                             NEW
                           </span>

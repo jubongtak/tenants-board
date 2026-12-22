@@ -128,7 +128,7 @@ export default function BuildingFacade() {
                       >
                         <span
                           className={`absolute left-1.5 top-1 text-[10px] font-bold tabular-nums ${
-                            u.status === 'vacant' ? 'text-[#7F8FB3]' : 'text-[#0E1A33]/70'
+                            u.status === 'vacant' ? 'text-[#7F8FB3]' : 'text-[#0E1A33]/85'
                           }`}
                         >
                           {u.no.replace('호', '')}
