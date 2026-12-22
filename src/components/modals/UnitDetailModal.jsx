@@ -1478,7 +1478,7 @@ export default function UnitDetailModal({
                                       setPhotoFeedback('');
                                       onStartEditInspection(insp);
                                     }}
-                                    className="text-slate-400 hover:text-blue-600 p-1 rounded-md transition cursor-pointer"
+                                    className="text-slate-500 hover:text-blue-600 p-1 rounded-md transition cursor-pointer"
                                     title="수정"
                                   >
                                     <Pencil className="w-3 h-3" />
@@ -1487,7 +1487,7 @@ export default function UnitDetailModal({
                                     type="button"
                                     disabled={deletingInspId === insp.id}
                                     onClick={() => handleConfirmAndDeleteInspection(insp)}
-                                    className="text-slate-400 hover:text-red-500 disabled:opacity-40 p-1 rounded-md transition cursor-pointer"
+                                    className="text-slate-500 hover:text-red-500 disabled:opacity-40 p-1 rounded-md transition cursor-pointer"
                                     title="삭제"
                                   >
                                     <Trash2 className="w-3 h-3" />
@@ -1828,7 +1828,7 @@ export default function UnitDetailModal({
                                 <button
                                   type="button"
                                   onClick={() => startEditListing(item)}
-                                  className="text-slate-400 hover:text-blue-600 hover:bg-blue-50 p-1 rounded-md transition cursor-pointer"
+                                  className="text-slate-500 hover:text-blue-600 hover:bg-blue-50 p-1 rounded-md transition cursor-pointer"
                                   title="수정"
                                 >
                                   <Pencil className="w-3.5 h-3.5" />
@@ -1837,7 +1837,7 @@ export default function UnitDetailModal({
                                   type="button"
                                   disabled={deletingListingId === item.id}
                                   onClick={() => handleConfirmAndDeleteListing(item)}
-                                  className="text-slate-400 hover:text-red-500 disabled:opacity-40 hover:bg-red-50 p-1 rounded-md transition cursor-pointer"
+                                  className="text-slate-500 hover:text-red-500 disabled:opacity-40 hover:bg-red-50 p-1 rounded-md transition cursor-pointer"
                                   title="삭제"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />

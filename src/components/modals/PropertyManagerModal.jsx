@@ -105,7 +105,7 @@ export default function PropertyManagerModal({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+            className="p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>

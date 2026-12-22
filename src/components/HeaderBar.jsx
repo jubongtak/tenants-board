@@ -589,7 +589,7 @@ export default function HeaderBar({
                         <CalendarCheck2 className="w-4 h-4 text-emerald-600" />
                         <span>연간 세무 일정 체크리스트</span>
                       </span>
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                      <ChevronRight className="w-4 h-4 text-slate-500" />
                     </button>
                   )}
                 </div>
@@ -697,7 +697,7 @@ export default function HeaderBar({
                         <SlidersHorizontal className="w-4 h-4 text-slate-600" />
                         <span>건물 · 호실 관리</span>
                       </span>
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                      <ChevronRight className="w-4 h-4 text-slate-500" />
                     </button>
                   )}
 
@@ -723,7 +723,7 @@ export default function HeaderBar({
                         </span>
                       )}
                     </span>
-                    <ChevronRight className="w-4 h-4 text-slate-400" />
+                    <ChevronRight className="w-4 h-4 text-slate-500" />
                   </button>
                 </div>
               </div>
@@ -772,7 +772,7 @@ export default function HeaderBar({
                         </p>
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                   </button>
                 )}
                 <button
@@ -791,7 +791,7 @@ export default function HeaderBar({
                       </p>
                     </div>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                  <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                 </button>
 
                 {/* 화면 테마: 이 기기에만 저장 (계정·서버 저장 없음 → viewer·체험 모드도 사용). 기본 접힘 아코디언 */}
@@ -821,7 +821,7 @@ export default function HeaderBar({
                       </span>
                       <ChevronDown
                         aria-hidden="true"
-                        className={`w-4 h-4 text-slate-400 transition-transform ${isThemeOpen ? 'rotate-180' : ''}`}
+                        className={`w-4 h-4 text-slate-500 transition-transform ${isThemeOpen ? 'rotate-180' : ''}`}
                       />
                     </span>
                   </button>
@@ -954,7 +954,7 @@ export default function HeaderBar({
                         )}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                    <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                   </button>
                 </div>
 
@@ -973,7 +973,7 @@ export default function HeaderBar({
                         <BookOpen className="w-4 h-4 text-blue-600" />
                         <span>이용 가이드</span>
                       </span>
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                      <ChevronRight className="w-4 h-4 text-slate-500" />
                     </button>
                   )}
                   {onOpenChangelog && (
@@ -998,7 +998,7 @@ export default function HeaderBar({
                           </span>
                         )}
                       </span>
-                      <ChevronRight className="w-4 h-4 text-slate-400" />
+                      <ChevronRight className="w-4 h-4 text-slate-500" />
                     </button>
                   )}
                 </div>

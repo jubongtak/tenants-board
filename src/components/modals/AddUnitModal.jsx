@@ -326,7 +326,7 @@ export default function AddUnitModal({
             type="button"
             onClick={requestClose}
             aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
+            className="p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>

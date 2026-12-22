@@ -549,7 +549,7 @@ export default function LandingAuthView({
               >
                 <summary className="flex items-start justify-between gap-3 px-4 py-3.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-bold text-slate-900">
                   <span>Q. {item.q}</span>
-                  <ChevronDown aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                  <ChevronDown aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
                 </summary>
                 <ul className="px-4 pb-4 -mt-1 space-y-1 text-xs sm:text-sm text-slate-600 leading-relaxed list-disc pl-8">
                   {item.a.map((line) => (
@@ -683,7 +683,7 @@ export default function LandingAuthView({
                   type="button"
                   onClick={closeAuthModal}
                   aria-label="닫기"
-                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
+                  className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -755,7 +755,7 @@ export default function LandingAuthView({
                   type="button"
                   onClick={closeAuthModal}
                   aria-label="닫기"
-                  className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition cursor-pointer"
+                  className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>

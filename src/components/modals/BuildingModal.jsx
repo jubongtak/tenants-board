@@ -152,7 +152,7 @@ export default function BuildingModal({
             type="button"
             onClick={handleClose}
             aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
+            className="p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -270,7 +270,7 @@ export default function BuildingModal({
                 type="button"
                 onClick={closePostcode}
                 aria-label="주소 검색 닫기"
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+                className="p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>

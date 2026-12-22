@@ -2124,7 +2124,7 @@ export default function App() {
                 type="button"
                 onClick={() => setIsRecoveryModalOpen(false)}
                 aria-label="닫기"
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>

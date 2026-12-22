@@ -102,7 +102,7 @@ export default function BuildingToolbar({
                   )}
                   <ChevronDown
                     className={`w-4 h-4 transition-transform ${
-                      isBuildingMenuOpen ? 'rotate-180' : 'text-slate-400'
+                      isBuildingMenuOpen ? 'rotate-180' : 'text-slate-500'
                     }`}
                   />
                 </button>
@@ -189,7 +189,7 @@ export default function BuildingToolbar({
                                   e.stopPropagation();
                                   onDeleteBuilding(b);
                                 }}
-                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition shrink-0"
+                                className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition shrink-0"
                                 title="건물 삭제"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -225,7 +225,7 @@ export default function BuildingToolbar({
 
           {activeBuilding?.address && (
             <div className="hidden sm:flex items-center gap-1 text-xs text-slate-500 truncate">
-              <MapPin className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+              <MapPin className="w-3.5 h-3.5 shrink-0 text-slate-500" />
               <span className="truncate">{activeBuilding.address}</span>
             </div>
           )}
@@ -233,7 +233,7 @@ export default function BuildingToolbar({
 
         {activeBuilding?.address && (
           <div className="flex sm:hidden items-center gap-1 text-[11px] text-slate-500 mt-0.5 truncate">
-            <MapPin className="w-3 h-3 shrink-0 text-slate-400" />
+            <MapPin className="w-3 h-3 shrink-0 text-slate-500" />
             <span className="truncate">{activeBuilding.address}</span>
           </div>
         )}

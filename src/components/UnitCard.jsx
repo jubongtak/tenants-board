@@ -228,7 +228,7 @@ export default function UnitCard({
                   onClick={() => onOpenDetailModal(item, 'info')}
                   aria-label="연락처 등록"
                   title="연락처 미등록 (클릭하여 등록)"
-                  className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-400 border border-dashed border-slate-200 transition cursor-pointer"
+                  className="w-9 h-9 inline-flex items-center justify-center rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-500 border border-dashed border-slate-200 transition cursor-pointer"
                 >
                   <Phone className="w-4 h-4" />
                 </button>

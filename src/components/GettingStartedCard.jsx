@@ -27,7 +27,7 @@ export default function GettingStartedCard({ steps, onDismiss }) {
             onClick={onDismiss}
             aria-label="시작 안내 닫기"
             title="다시 보지 않기"
-            className="p-1.5 -m-1 text-slate-400 hover:text-slate-600 rounded-lg shrink-0"
+            className="p-1.5 -m-1 text-slate-500 hover:text-slate-600 rounded-lg shrink-0"
           >
             <X className="w-4 h-4" />
           </button>

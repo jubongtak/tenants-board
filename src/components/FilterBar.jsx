@@ -180,7 +180,7 @@ export default function FilterBar({
         <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap justify-end ml-auto w-full sm:w-auto">
         {onSearchChange && (
           <div className="relative flex-1 min-w-0 sm:flex-none sm:w-52">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={searchQuery}
@@ -195,7 +195,7 @@ export default function FilterBar({
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="검색어 지우기"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded-full cursor-pointer"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-700 rounded-full cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

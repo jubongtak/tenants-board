@@ -164,7 +164,7 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
             onClick={requestClose}
             disabled={saving}
             aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full disabled:opacity-50"
+            className="p-2 text-slate-500 hover:text-slate-600 rounded-full disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>

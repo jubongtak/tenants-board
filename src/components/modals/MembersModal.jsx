@@ -56,7 +56,7 @@ function MembersDialog({
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+            className="p-2 text-slate-500 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />
           </button>
@@ -159,7 +159,7 @@ function MembersDialog({
                 <button
                   type="button"
                   onClick={() => onRemoveMember(m.id)}
-                  className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg"
+                  className="p-1.5 text-slate-500 hover:text-red-600 rounded-lg"
                   title="권한 해제"
                   aria-label="권한 해제"
                 >

@@ -57,7 +57,7 @@ function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
             ref={closeRef}
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
+            className="p-2 text-slate-500 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />
           </button>
@@ -101,7 +101,7 @@ function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
                         {row.amount != null ? ` · ${Number(row.amount).toLocaleString()}원` : ''}
                       </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
                   </button>
                 </li>
               ))}

@@ -116,7 +116,7 @@ export default function CsvExportPanel({
         </div>
         {canExportCsv && (
           <ChevronDown
-            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+            className={`w-4 h-4 text-slate-500 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
           />
         )}
       </button>

@@ -60,7 +60,7 @@ function TaxInvoiceDialog({
               {copiedField === 'reg' ? (
                 <Check className="w-3.5 h-3.5 text-emerald-600" />
               ) : (
-                <Copy className="w-3.5 h-3.5 text-slate-400" />
+                <Copy className="w-3.5 h-3.5 text-slate-500" />
               )}
             </button>
           </div>

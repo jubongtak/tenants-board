@@ -191,7 +191,7 @@ export default function SummarySection({
           </div>
         ) : (
           <div className="hidden lg:flex flex-col items-center justify-center gap-2 h-full min-h-[180px] rounded-3xl border border-dashed border-slate-300 text-center px-6 text-slate-500">
-            <MousePointerClick className="w-5 h-5 text-slate-400" />
+            <MousePointerClick className="w-5 h-5 text-slate-500" />
             <p className="text-xs leading-relaxed">
               왼쪽 건물의 창을 누르면
               <br />그 호실 카드가 여기에 떠요
