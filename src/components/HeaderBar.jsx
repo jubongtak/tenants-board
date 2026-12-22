@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Building2,
   Briefcase,
   Calendar,
   ChevronLeft,
@@ -36,6 +35,7 @@ import { THEME_OPTIONS, setThemePreference, useThemePreference } from '../utils/
 import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
 import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
+import BrandMark from './BrandMark';
 
 const ROLE_BADGES = {
   owner: { label: '임대인', tone: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -47,6 +47,25 @@ const UNIT_VIEW_OPTIONS = [
   { value: 'card', label: '카드', Icon: LayoutGrid },
   { value: 'list', label: '리스트', Icon: List },
 ];
+
+// ☰ 메뉴 서랍 머리: 대시보드 건물 정면과 같은 남색 띠 + 아래쪽에 불 켜진 창 줄(장식)
+const BAND_WINDOWS = ['#34D399', '#FBBF24', '#34D399', '#7DD3FC', '#34D399', '#FB7185', '#FBBF24', '#34D399', null, '#34D399'];
+function DrawerNightBand({ children }) {
+  return (
+    <div className="theme-keep -mx-5 -mt-5 bg-[#0E1A33] text-white border-b border-[#24345C]">
+      <div className="flex items-center justify-between px-5 pt-5 pb-3">{children}</div>
+      <div aria-hidden="true" className="flex gap-1.5 px-5 pb-3">
+        {BAND_WINDOWS.map((c, i) => (
+          <span
+            key={i}
+            className={`flex-1 h-1.5 rounded-sm ${c ? '' : 'border border-dashed border-[#5B6B8C]'}`}
+            style={c ? { background: c, opacity: 0.85 } : undefined}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function DrawerGroupLabel({ children }) {
   return <div className="px-1 text-[11px] font-bold text-slate-400">{children}</div>;
@@ -267,11 +286,11 @@ export default function HeaderBar({
                 setIsBellOpen(false);
                 onGoHome?.();
               }}
-              className="inline-flex items-center gap-1.5 text-base font-extrabold text-blue-600 hover:text-blue-700 active:opacity-75 transition cursor-pointer shrink-0 p-1.5 sm:p-0 sm:py-1"
+              className="inline-flex items-center gap-2 text-base font-extrabold tracking-tight text-slate-900 hover:opacity-80 active:opacity-75 transition cursor-pointer shrink-0 p-1.5 sm:p-0 sm:py-1"
               title="홈 화면으로 이동"
               aria-label={APP_NAME}
             >
-              <Building2 className="w-4 h-4 shrink-0" />
+              <BrandMark size={22} />
               {/* 좁은 화면: 앱 이름 글자를 숨기고 월 이동을 같은 줄에 배치 */}
               <span className="hidden sm:inline">{APP_NAME}</span>
             </button>
@@ -284,26 +303,26 @@ export default function HeaderBar({
             )}
 
             <div ref={monthPickerRef} className="relative inline-flex items-center shrink-0">
-              <div className="inline-flex items-center bg-blue-50 text-blue-900 border border-blue-200 rounded-full p-0.5 text-xs font-bold">
+              <div className="theme-keep inline-flex items-center bg-[#0E1A33] text-white border border-[#24345C] rounded-full p-0.5 text-xs font-bold shadow-[0_6px_16px_-10px_rgba(14,26,51,0.8)]">
                 <button
                   type="button"
                   onClick={() => onShiftMonth(-1)}
-                  className="p-2 hover:bg-blue-100 rounded-full transition"
+                  className="p-2 hover:bg-[#16244A] rounded-full transition"
                   title="이전 달"
                 >
-                  <ChevronLeft className="w-3.5 h-3.5 text-blue-700" />
+                  <ChevronLeft className="w-3.5 h-3.5 text-[#A9B7D6]" />
                 </button>
 
                 <button
                   type="button"
                   onClick={handleToggleMonthPicker}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 hover:bg-blue-100/80 rounded-full transition cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 hover:bg-[#16244A] rounded-full transition cursor-pointer"
                   title="달력에서 연·월 선택"
                 >
-                  <Calendar className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <Calendar className="w-3.5 h-3.5 text-[#FBBF24] shrink-0" />
                   <span>{currentMonthLabel}</span>
                   <ChevronDown
-                    className={`w-3 h-3 text-blue-600 transition-transform ${
+                    className={`w-3 h-3 text-[#A9B7D6] transition-transform ${
                       isMonthPickerOpen ? 'rotate-180' : ''
                     }`}
                   />
@@ -312,10 +331,10 @@ export default function HeaderBar({
                 <button
                   type="button"
                   onClick={() => onShiftMonth(1)}
-                  className="p-2 hover:bg-blue-100 rounded-full transition"
+                  className="p-2 hover:bg-[#16244A] rounded-full transition"
                   title="다음 달"
                 >
-                  <ChevronRight className="w-3.5 h-3.5 text-blue-700" />
+                  <ChevronRight className="w-3.5 h-3.5 text-[#A9B7D6]" />
                 </button>
               </div>
 
@@ -353,7 +372,7 @@ export default function HeaderBar({
                           onClick={() => onSelectPickerMonth(m)}
                           className={`py-2 rounded-xl text-xs font-bold transition relative ${
                             isSelected
-                              ? 'bg-blue-600 text-white shadow-xs'
+                              ? 'theme-keep bg-[#0E1A33] text-white shadow-xs ring-1 ring-[#24345C]'
                               : isToday
                               ? 'bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100'
                               : 'text-slate-700 hover:bg-slate-100'
@@ -526,20 +545,20 @@ export default function HeaderBar({
           >
             {drawerView === 'main' && (
               <div className="space-y-5">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-                  <div className="inline-flex items-center gap-2 text-sm font-extrabold text-blue-600">
-                    <Building2 className="w-4 h-4" />
+                <DrawerNightBand>
+                  <div className="inline-flex items-center gap-2 text-sm font-extrabold tracking-tight">
+                    <BrandMark size={22} />
                     <span>{APP_NAME}</span>
                   </div>
                   <button
                     type="button"
                     onClick={closeDrawer}
                     aria-label="메뉴 닫기"
-                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                    className="p-1.5 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-lg cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
-                </div>
+                </DrawerNightBand>
 
                 <div className="space-y-1">
                   <div className="px-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
@@ -712,11 +731,11 @@ export default function HeaderBar({
 
             {drawerView === 'settings' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <DrawerNightBand>
                   <button
                     type="button"
                     onClick={() => setDrawerView('main')}
-                    className="inline-flex items-center gap-1.5 text-sm font-extrabold text-slate-900 hover:text-blue-600 transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-white hover:text-[#FBBF24] transition cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>설정</span>
@@ -725,11 +744,11 @@ export default function HeaderBar({
                     type="button"
                     onClick={closeDrawer}
                     aria-label="메뉴 닫기"
-                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                    className="p-1.5 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-lg cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
-                </div>
+                </DrawerNightBand>
 
                 <div className="space-y-2" data-testid="settings-group-work">
                   <DrawerGroupLabel>업무 설정</DrawerGroupLabel>
@@ -743,7 +762,7 @@ export default function HeaderBar({
                     className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <div className="theme-keep w-9 h-9 rounded-xl bg-[#0E1A33] text-[#7DD3FC] ring-1 ring-[#24345C] flex items-center justify-center shrink-0">
                         <SlidersHorizontal className="w-4 h-4" />
                       </div>
                       <div>
@@ -762,7 +781,7 @@ export default function HeaderBar({
                   className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                    <div className="theme-keep w-9 h-9 rounded-xl bg-[#0E1A33] text-[#7DD3FC] ring-1 ring-[#24345C] flex items-center justify-center shrink-0">
                       <Bell className="w-4 h-4" />
                     </div>
                     <div>
@@ -786,7 +805,7 @@ export default function HeaderBar({
                     className="w-full flex items-center justify-between gap-2 px-3.5 py-3.5 rounded-2xl hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <div className="theme-keep w-9 h-9 rounded-xl bg-[#0E1A33] text-[#7DD3FC] ring-1 ring-[#24345C] flex items-center justify-center shrink-0">
                         {themeResolved === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
                       </div>
                       <div className="min-w-0">
@@ -910,7 +929,7 @@ export default function HeaderBar({
                     className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                      <div className="theme-keep w-9 h-9 rounded-xl bg-[#0E1A33] text-[#7DD3FC] ring-1 ring-[#24345C] flex items-center justify-center shrink-0">
                         <UserCog className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
@@ -988,14 +1007,14 @@ export default function HeaderBar({
 
             {drawerView === 'notifications' && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <DrawerNightBand>
                   <button
                     type="button"
                     onClick={() => {
                       setIsThemeOpen(false);
                       setDrawerView('settings');
                     }}
-                    className="inline-flex items-center gap-1.5 text-sm font-extrabold text-slate-900 hover:text-blue-600 transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-white hover:text-[#FBBF24] transition cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>알림</span>
@@ -1004,11 +1023,11 @@ export default function HeaderBar({
                     type="button"
                     onClick={closeDrawer}
                     aria-label="메뉴 닫기"
-                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg cursor-pointer"
+                    className="p-1.5 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-lg cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
-                </div>
+                </DrawerNightBand>
 
                 <p className="text-[11px] text-slate-500 leading-relaxed">
                   알림 기능을 항목별로 각각 켜고 끌 수 있습니다.

@@ -4,6 +4,16 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-22-header-drawer-night-theme',
+    date: '2026-12-22',
+    tag: '개선',
+    title: '머리글·메뉴·설정도 같은 모습으로',
+    items: [
+      '임대체크 로고가 불 켜진 창 네 개의 건물 모양으로 바뀌었어요.',
+      '위쪽 달 선택과 ☰ 메뉴·설정 화면 머리가 대시보드 건물과 같은 남색으로 맞춰졌어요.',
+    ],
+  },
+  {
     id: '2026-12-22-dashboard-building-facade',
     date: '2026-12-22',
     tag: '개선',

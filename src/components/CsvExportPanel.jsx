@@ -93,7 +93,9 @@ export default function CsvExportPanel({
         <div className="flex items-center gap-2.5 min-w-0">
           <div
             className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-              canExportCsv ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-400'
+              canExportCsv
+                ? 'theme-keep bg-[#0E1A33] text-[#34D399] ring-1 ring-[#24345C]'
+                : 'bg-slate-100 text-slate-400'
             }`}
           >
             <Download className="w-4 h-4" />

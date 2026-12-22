@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Building2,
   CheckCircle2,
   FileText,
   Camera,
@@ -20,6 +19,7 @@ import {
   Receipt,
 } from 'lucide-react';
 import { supabase, APP_NAME } from '../lib/supabase';
+import BrandMark from './BrandMark';
 import PolicyModal from './modals/PolicyModal';
 import { GUIDE_ITEMS, LANDING_EXTRA_FAQ, LANDING_TAIL_FAQ } from '../data/guide';
 import BuildingFacade from './landing/BuildingFacade';
@@ -395,9 +395,9 @@ export default function LandingAuthView({
           <a
             href="#top"
             onClick={handleBrandHome}
-            className="inline-flex items-center gap-2 text-base font-extrabold text-blue-600 hover:text-blue-700 transition shrink-0"
+            className="inline-flex items-center gap-2 text-base font-extrabold tracking-tight text-slate-900 hover:opacity-80 transition shrink-0"
           >
-            <Building2 className="w-4 h-4 shrink-0" />
+            <BrandMark size={22} />
             <span>{APP_NAME}</span>
           </a>
 
@@ -747,8 +747,8 @@ export default function LandingAuthView({
               className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-1.5 text-sm font-extrabold text-blue-600">
-                  <Building2 className="w-4 h-4" />
+                <div className="inline-flex items-center gap-2 text-sm font-extrabold tracking-tight text-slate-900">
+                  <BrandMark size={20} />
                   <span>{APP_NAME}</span>
                 </div>
                 <button
