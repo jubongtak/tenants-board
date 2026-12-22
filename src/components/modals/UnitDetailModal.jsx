@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
+import ModalNightHeader from './ModalNightHeader';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import {
   X,
@@ -86,6 +87,7 @@ const MAINT_STEPS = [
 const INFO_FORM_ID = 'unit-detail-info-form';
 
 export default function UnitDetailModal({
+  statusKey = null,
   detailUnit,
   currentUserId,
   canEditData,
@@ -534,31 +536,20 @@ export default function UnitDetailModal({
         aria-labelledby="unit-detail-title"
         className="bg-white w-full max-w-lg md:max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[90vh] supports-[max-height:90dvh]:max-h-[90dvh] flex flex-col overflow-hidden">
       <div className="shrink-0 px-5 pt-5 pb-3 space-y-3 border-b border-slate-100">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-blue-600">
-                {APP_NAME} · 호실 통합 관리
+        <ModalNightHeader
+          eyebrow={`${APP_NAME} · 호실 통합 관리`}
+          title={`${detailUnit.unit_no} · ${detailUnit.tenant?.company_name || '공실'}`}
+          titleId="unit-detail-title"
+          statusKey={statusKey}
+          onClose={onClose}
+          badges={
+            detailUnit.user_id && detailUnit.user_id !== currentUserId ? (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#2E2A6B] text-[#C7D2FE]">
+                업무 대행 중
               </span>
-              {detailUnit.user_id && detailUnit.user_id !== currentUserId && (
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">
-                  업무 대행 중
-                </span>
-              )}
-            </div>
-            <h2 id="unit-detail-title" className="text-lg font-bold text-slate-900">
-              {detailUnit.unit_no} · {detailUnit.tenant?.company_name || '공실'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+            ) : null
+          }
+        />
 
         <div className="grid grid-cols-[auto_auto_auto] sm:grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold whitespace-nowrap">
           <button

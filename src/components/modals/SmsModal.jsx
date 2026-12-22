@@ -1,12 +1,14 @@
 import React, { useRef } from 'react';
+import ModalNightHeader from './ModalNightHeader';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
-import { X, Copy, Check, Send } from 'lucide-react';
+import { Copy, Check, Send } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { SMS_TEMPLATES, formatPhoneDisplay } from '../../utils/leaseHelpers';
 import { getSmsTemplateBlockReason } from '../../utils/actionGuards';
 import { findEmptyNoticeFields } from '../../utils/noticeTemplate';
 
 export default function SmsModal({
+  statusKey = null,
   smsModalItem,
   smsTemplateKey,
   smsBody,
@@ -46,24 +48,13 @@ export default function SmsModal({
         aria-labelledby="sms-modal-title"
         className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto"
       >
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="text-xs font-semibold text-blue-600">
-              {APP_NAME} · 안내 문자 템플릿
-            </span>
-            <h2 id="sms-modal-title" className="text-lg font-bold text-slate-900">
-              {smsModalItem.unit_no} · {smsModalItem.tenant?.company_name || '임차인'}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        <ModalNightHeader
+          eyebrow={`${APP_NAME} · 안내 문자 템플릿`}
+          title={`${smsModalItem.unit_no} · ${smsModalItem.tenant?.company_name || '임차인'}`}
+          titleId="sms-modal-title"
+          statusKey={statusKey}
+          onClose={onClose}
+        />
 
         <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl text-xs">
           <span className="text-slate-500">수신 연락처</span>

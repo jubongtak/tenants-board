@@ -1494,6 +1494,22 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [jumpTarget, loading, currentYearMonth, filteredAndSortedUnits]);
 
+  // 호실 창(상세·입금·세금계산서·문자) 머리의 상태 색: 카드·건물 정면과 같은 헬퍼로 판정 (계약 없으면 공실)
+  const getModalStatusKey = (item) => {
+    if (!item) return null;
+    if (!item.activeLease) return 'vacant';
+    return (
+      getMonthPaymentStatus(
+        item.activeLease,
+        item.currentPayment,
+        currentYearMonth,
+        selectedYear,
+        selectedMonth,
+        todayStr
+      )?.key || 'scheduled'
+    );
+  };
+
   useEffect(() => {
     if (!highlightUnitId) return undefined;
     const t = setTimeout(() => setHighlightUnitId(null), 1800);
@@ -2200,6 +2216,7 @@ export default function App() {
       {smsModalItem && (
       <SmsModal
         smsModalItem={smsModalItem}
+        statusKey={getModalStatusKey(smsModalItem)}
         smsTemplateKey={smsTemplateKey}
         smsBody={smsBody}
         setSmsBody={setSmsBody}
@@ -2312,6 +2329,7 @@ export default function App() {
       {paymentModalItem && (
       <PaymentModal
         paymentModalItem={paymentModalItem}
+        statusKey={getModalStatusKey(paymentModalItem)}
         currentMonthLabel={currentMonthLabel}
         paidDateInput={paidDateInput}
         setPaidDateInput={setPaidDateInput}
@@ -2327,6 +2345,7 @@ export default function App() {
 
       <TaxInvoiceModal
         selectedInvoiceItem={selectedInvoiceItem}
+        statusKey={getModalStatusKey(selectedInvoiceItem)}
         currentMonthLabel={currentMonthLabel}
         editableTaxEmail={editableTaxEmail}
         setEditableTaxEmail={setEditableTaxEmail}
@@ -2344,6 +2363,7 @@ export default function App() {
       {detailModal.detailUnit && (
       <UnitDetailModal
         detailUnit={detailModal.detailUnit}
+        statusKey={getModalStatusKey(detailModal.detailUnit)}
         currentUserId={currentUserId}
         canEditData={canEditData}
         detailTab={detailModal.detailTab}

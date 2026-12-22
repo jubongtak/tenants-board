@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
+import ModalNightHeader from './ModalNightHeader';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
-import { X, Copy, Check, AlertCircle } from 'lucide-react';
+import { Copy, Check, AlertCircle } from 'lucide-react';
 import { formatDateLong } from '../../utils/dateFormat';
 
 export default function TaxInvoiceModal(props) {
@@ -9,6 +10,7 @@ export default function TaxInvoiceModal(props) {
 }
 
 function TaxInvoiceDialog({
+  statusKey = null,
   selectedInvoiceItem,
   currentMonthLabel,
   editableTaxEmail,
@@ -39,24 +41,12 @@ function TaxInvoiceDialog({
         aria-label="전자세금계산서 발행 준비"
         className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto"
       >
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="text-xs font-semibold text-blue-600">
-              {currentMonthLabel} 전자세금계산서 발행 준비
-            </span>
-            <h2 className="text-lg font-bold text-slate-900">
-              {selectedInvoiceItem.unit_no} · {selectedInvoiceItem.tenant?.company_name}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+        <ModalNightHeader
+          eyebrow={`${currentMonthLabel} 전자세금계산서 발행 준비`}
+          title={`${selectedInvoiceItem.unit_no} · ${selectedInvoiceItem.tenant?.company_name ?? ''}`}
+          statusKey={statusKey}
+          onClose={onClose}
+        />
 
         <div className="bg-slate-50 rounded-2xl p-3.5 space-y-2.5 text-xs">
           <div className="flex items-center justify-between">

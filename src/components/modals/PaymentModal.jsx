@@ -1,6 +1,7 @@
 import React, { useMemo, useRef } from 'react';
+import ModalNightHeader from './ModalNightHeader';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
-import { X, RotateCcw, CalendarCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { RotateCcw, CalendarCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { formatKoreanAmountPreview } from '../../utils/leaseHelpers';
 import {
@@ -31,6 +32,7 @@ function getScheduledDateStr(paymentModalItem) {
 }
 
 export default function PaymentModal({
+  statusKey = null,
   paymentModalItem,
   currentMonthLabel,
   paidDateInput,
@@ -92,32 +94,24 @@ export default function PaymentModal({
         onSubmit={onConfirmPayment}
         className="bg-white w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-xl max-h-[92vh] overflow-y-auto"
       >
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <span className="text-xs font-semibold text-blue-600">{APP_NAME} · 수납 처리</span>
-            <h2 id="payment-modal-title" className="text-lg font-bold text-slate-900">
-              {paymentModalItem.unit_no} {paymentModalItem.tenant?.company_name || ''}
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {currentMonthLabel} 청구액{' '}
-              <strong className="text-slate-800">{expectedTotal.toLocaleString()}원</strong>
+        <ModalNightHeader
+          eyebrow={`${APP_NAME} · 수납 처리`}
+          title={`${paymentModalItem.unit_no} ${paymentModalItem.tenant?.company_name || ''}`}
+          titleId="payment-modal-title"
+          statusKey={statusKey}
+          onClose={onClose}
+        >
+          <p className="text-xs text-[#A9B7D6] mt-0.5">
+            {currentMonthLabel} 청구액{' '}
+            <strong className="text-white">{expectedTotal.toLocaleString()}원</strong>
+          </p>
+          {paymentModalItem.statusLabel && (
+            <p className="text-[11px] text-[#A9B7D6] mt-0.5">
+              현재 상태 <strong className="text-white">{paymentModalItem.statusLabel}</strong>
+              {paymentModalItem.taxStatusText ? ` · ${paymentModalItem.taxStatusText}` : ''}
             </p>
-            {paymentModalItem.statusLabel && (
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                현재 상태 <strong className="text-slate-700">{paymentModalItem.statusLabel}</strong>
-                {paymentModalItem.taxStatusText ? ` · ${paymentModalItem.taxStatusText}` : ''}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+          )}
+        </ModalNightHeader>
 
         <div className="space-y-3 text-xs">
           <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2">
