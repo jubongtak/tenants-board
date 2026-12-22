@@ -4,6 +4,16 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-22-landing-building-facade',
+    date: '2026-12-22',
+    tag: '개선',
+    title: '첫 화면(로그인 전) 새 단장',
+    items: [
+      '예시 건물의 호실 창마다 이번 달 수납 상태로 불이 켜지고, 창을 누르면 그 호실의 상황을 볼 수 있어요.',
+      '처음 쓰는 3단계 흐름을 이어진 순서로 보기 쉽게 정리했어요.',
+    ],
+  },
+  {
     id: '2026-12-22-batch8-export-range-safety',
     date: '2026-12-22',
     tag: '개선',
