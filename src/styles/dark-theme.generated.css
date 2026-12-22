@@ -99,6 +99,7 @@ html.dark .hover\:bg-slate-100:not(:where(.theme-keep, .theme-keep *)):hover { b
 html.dark .hover\:bg-slate-200:not(:where(.theme-keep, .theme-keep *)):hover { background-color: oklch(37.2% 0.044 257.287); }
 html.dark .hover\:bg-slate-300:not(:where(.theme-keep, .theme-keep *)):hover { background-color: oklch(44.6% 0.043 257.281); }
 html.dark .hover\:bg-slate-50:not(:where(.theme-keep, .theme-keep *)):hover { background-color: oklch(12.9% 0.042 264.695); }
+html.dark .hover\:bg-slate-700:not(:where(.theme-keep, .theme-keep *)):hover { background-color: oklch(44.6% 0.043 257.281); }
 html.dark .hover\:bg-slate-800:not(:where(.theme-keep, .theme-keep *)):hover { background-color: oklch(37.2% 0.044 257.287); }
 html.dark .hover\:bg-slate-900:not(:where(.theme-keep, .theme-keep *)):hover { background-color: oklch(37.2% 0.044 257.287); }
 html.dark .hover\:bg-white:not(:where(.theme-keep, .theme-keep *)):hover { background-color: oklch(20.8% 0.042 265.755); }

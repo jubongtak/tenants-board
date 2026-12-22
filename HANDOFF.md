@@ -19,9 +19,10 @@
 ## 진행 중
 ### 앱 리디자인 2단계: 대시보드 (브랜치 `claude/relaxed-ride-vjxnjj`, 사용자 확인 대기)
 - 방향: 랜딩의 '밤 건물(남색 + 수납 상태별 불 켜진 창)'을 앱 전체로 확장. 1단계(공통 색 기준)는 `src/utils/statusLight.js`로 함께 반영
-- 수납 현황 카드 → `src/components/DashboardFacade.jsx` 건물 정면(층 = 호실 번호 앞자리, 숫자 아닌 번호는 '기타', 전체 건물 보기는 건물별 묶음). 창 클릭 → 그 호실로 스크롤·강조(필터·검색에 가려지면 전체로 풀고 이동)
+- 수납 현황 카드 → `src/components/DashboardFacade.jsx` 건물 정면(층 = 호실 번호 앞자리, 숫자 아닌 번호는 '기타', 전체 건물 보기는 건물별 묶음). 창 클릭 → 그 호실 카드(`UnitCard` isPreview, data-unit-id 없음)가 건물 아래(PC는 오른쪽)에 뜸, 같은 창·X로 닫기
+- 순서: 오늘 할 일(맨 위, PC 4칸) → 건물 정면 + 고른 호실 카드 → 필터·호실 목록(그대로 유지)
 - 건수·금액·수납률은 기존 집계(summary) 그대로, testid(collection-rate·collection-bar·missing-bill-count·excluded-note) 유지
-- 오늘 할 일 2×2 타일, 호실 카드·리스트 왼쪽 상태 색 띠(`unit-status-lamp`), PC는 건물·오늘 할 일 2단
+- 오늘 할 일 타일, 호실 카드·리스트 왼쪽 상태 색 띠(`unit-status-lamp`)
 - 다음 단계(예정): 3단계 헤더·서랍·설정 → 4단계 모달 → 5단계 다크 점검·전체 회귀. 각 단계 Preview 확인 후 진행
 - 남은 것: 사용자 Preview 확인 → QA → 승인 → `main` 병합
 

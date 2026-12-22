@@ -21,20 +21,21 @@ function groupByFloor(items) {
     .map((f) => ({ ...f, units: f.units.sort((a, b) => unitNoCollator.compare(a.unitNo, b.unitNo)) }));
 }
 
-function FacadeWindow({ it, order, onSelect }) {
+function FacadeWindow({ it, order, onSelect, isSelected }) {
   const light = getStatusLight(it.statusKey);
   const isVacant = !light.fill;
   return (
     <button
       type="button"
       onClick={() => onSelect?.(it.id)}
-      aria-label={`${it.unitNo} ${it.tenantName ? `${it.tenantName} ` : ''}${light.label} · 호실로 이동`}
+      aria-label={`${it.unitNo} ${it.tenantName ? `${it.tenantName} ` : ''}${light.label} · 호실 정보 보기`}
+      aria-pressed={isSelected}
       title={`${it.unitNo} ${it.tenantName || ''} · ${light.label}`}
       data-testid="dash-facade-window"
       data-status={it.statusKey}
       className={`facade-window relative h-8 sm:h-9 w-[52px] sm:w-14 rounded-md cursor-pointer outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#16244A] ${
         isVacant ? 'border border-dashed border-[#5B6B8C]' : ''
-      }`}
+      } ${isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#16244A] scale-[1.05]' : ''}`}
       style={{
         animationDelay: `${80 + Math.min(order, 30) * 40}ms`,
         background: light.fill || 'transparent',
@@ -62,6 +63,7 @@ export default function DashboardFacade({
   shortMonthLabel,
   showBuildingGroups,
   onSelectUnit,
+  selectedUnitId,
 }) {
   const [showMeta, setShowMeta] = useState(false);
 
@@ -142,7 +144,7 @@ export default function DashboardFacade({
       <div className="px-4 pt-3.5 sm:px-5 sm:pt-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-sm sm:text-base font-extrabold tracking-tight">{shortMonthLabel} 수납 현황</h2>
-          <p className="text-[11px] text-[#8E9DC0] mt-0.5">창을 누르면 그 호실로 이동해요</p>
+          <p className="text-[11px] text-[#8E9DC0] mt-0.5">창을 누르면 그 호실 카드가 떠요</p>
         </div>
         <div className="text-right shrink-0">
           <span
@@ -183,7 +185,13 @@ export default function DashboardFacade({
                     <span className="w-9 shrink-0 pt-2 text-[11px] font-semibold text-[#7F8FB3] tabular-nums">{f.label}</span>
                     <div className="flex-1 flex flex-wrap gap-1.5 sm:gap-2">
                       {f.units.map((u) => (
-                        <FacadeWindow key={u.id} it={u} order={litOrder.get(u.id) || 0} onSelect={onSelectUnit} />
+                        <FacadeWindow
+                          key={u.id}
+                          it={u}
+                          order={litOrder.get(u.id) || 0}
+                          onSelect={onSelectUnit}
+                          isSelected={selectedUnitId === u.id}
+                        />
                       ))}
                     </div>
                   </li>

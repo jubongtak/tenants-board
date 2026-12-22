@@ -1,5 +1,5 @@
-import React from 'react';
-import { CalendarCheck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CalendarCheck, X, MousePointerClick } from 'lucide-react';
 import DashboardFacade from './DashboardFacade';
 import { formatMonthDay } from '../utils/dateFormat';
 
@@ -19,8 +19,19 @@ export default function SummarySection({
   selectedMonth,
   todayStr,
   showBuildingGroups = false,
-  onSelectUnit,
+  renderUnitPreview,
 }) {
+  // 건물 정면에서 고른 호실 (같은 창을 다시 누르면 닫힘). 달·건물이 바뀌어 목록에 없으면 표시하지 않음
+  const [selectedUnitId, setSelectedUnitId] = useState(null);
+  const selectedUnit = selectedUnitId ? units.find((u) => u.id === selectedUnitId) : null;
+  // 카드가 뜨면 화면 밖에 있을 때만 보이도록 살짝 스크롤 (동작 줄이기 설정이면 바로 이동)
+  const previewRef = useRef(null);
+  useEffect(() => {
+    if (!selectedUnitId || !previewRef.current) return;
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    previewRef.current.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+  }, [selectedUnitId]);
+
   const todayItems = todaySummary
     ? [
         {
@@ -58,24 +69,7 @@ export default function SummarySection({
     : [];
 
   return (
-    <section
-      aria-label="월별 임대 요약"
-      className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2.5 sm:gap-3 lg:items-start"
-    >
-      {/* 선택 월 수납 현황: 건물 정면(호실별 창) */}
-      <DashboardFacade
-        units={units}
-        summary={summary}
-        currentYearMonth={currentYearMonth}
-        selectedYear={selectedYear}
-        selectedMonth={selectedMonth}
-        todayStr={todayStr}
-        currentMonthLabel={currentMonthLabel}
-        shortMonthLabel={shortMonthLabel}
-        showBuildingGroups={showBuildingGroups}
-        onSelectUnit={onSelectUnit}
-      />
-
+    <section aria-label="월별 임대 요약" className="space-y-2.5 sm:space-y-3">
       {/* 오늘 할 일: 선택 월과 무관하게 실제 오늘 날짜 기준 */}
       {todaySummary && (
         <div
@@ -91,7 +85,7 @@ export default function SummarySection({
               {formatTodayLabel(todaySummary.todayStr)} 기준 · 선택한 달과 무관
             </span>
           </div>
-          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-2.5">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2 mt-2.5">
             {todayItems.map((it) => {
               const clickable = it.count > 0 && Boolean(onOpenTodayTask);
               const inner = (
@@ -131,6 +125,45 @@ export default function SummarySection({
           </div>
         </div>
       )}
+
+      {/* 선택 월 수납 현황: 건물 정면(호실별 창) + 고른 호실 카드 */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2.5 sm:gap-3 lg:items-start">
+        <DashboardFacade
+          units={units}
+          summary={summary}
+          currentYearMonth={currentYearMonth}
+          selectedYear={selectedYear}
+          selectedMonth={selectedMonth}
+          todayStr={todayStr}
+          currentMonthLabel={currentMonthLabel}
+          shortMonthLabel={shortMonthLabel}
+          showBuildingGroups={showBuildingGroups}
+          selectedUnitId={selectedUnit ? selectedUnitId : null}
+          onSelectUnit={(id) => setSelectedUnitId((cur) => (cur === id ? null : id))}
+        />
+        {selectedUnit && renderUnitPreview ? (
+          <div ref={previewRef} data-testid="dash-unit-preview" aria-live="polite" className="relative scroll-mt-24">
+            <button
+              type="button"
+              onClick={() => setSelectedUnitId(null)}
+              aria-label={`${selectedUnit.unit_no} 카드 닫기`}
+              data-testid="dash-unit-preview-close"
+              className="absolute -top-2 -right-1 z-10 w-8 h-8 inline-flex items-center justify-center rounded-full bg-slate-900 text-white shadow-md hover:bg-slate-700 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            {renderUnitPreview(selectedUnit)}
+          </div>
+        ) : (
+          <div className="hidden lg:flex flex-col items-center justify-center gap-2 h-full min-h-[180px] rounded-3xl border border-dashed border-slate-300 text-center px-6 text-slate-500">
+            <MousePointerClick className="w-5 h-5 text-slate-400" />
+            <p className="text-xs leading-relaxed">
+              왼쪽 건물의 창을 누르면
+              <br />그 호실 카드가 여기에 떠요
+            </p>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

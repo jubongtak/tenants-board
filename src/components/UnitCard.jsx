@@ -43,6 +43,7 @@ export default function UnitCard({
   onOpenTaxModal,
   onSyncScheduledRent,
   highlighted = false,
+  isPreview = false,
 }) {
   const lease = item.activeLease;
   const tenant = item.tenant;
@@ -111,7 +112,8 @@ export default function UnitCard({
 
   return (
     <div
-      data-unit-id={item.id}
+      data-unit-id={isPreview ? undefined : item.id}
+      data-testid={isPreview ? 'dash-unit-preview-card' : undefined}
       tabIndex={-1}
       aria-label={`${item.unit_no} ${item.tenant?.company_name || '공실'}`}
       data-status={lampKey}

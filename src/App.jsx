@@ -1494,16 +1494,6 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [jumpTarget, loading, currentYearMonth, filteredAndSortedUnits]);
 
-  // 대시보드 건물 정면의 창 → 그 호실로 스크롤·강조 (필터·검색에 가려져 있으면 전체 보기로 풀고 이동)
-  const handleFacadeSelectUnit = (unitId) => {
-    if (!filteredAndSortedUnits.some((u) => u.id === unitId)) {
-      setFilter('all');
-      setSearchQuery('');
-    }
-    jumpLoadSeenRef.current = false;
-    setJumpTarget({ unitId, yearMonth: currentYearMonth, waitLoad: false, startedAt: Date.now() });
-  };
-
   useEffect(() => {
     if (!highlightUnitId) return undefined;
     const t = setTimeout(() => setHighlightUnitId(null), 1800);
@@ -1966,7 +1956,26 @@ export default function App() {
               selectedMonth={selectedMonth}
               todayStr={todayStr}
               showBuildingGroups={selectedBuildingId === 'all' && buildings.length > 1}
-              onSelectUnit={handleFacadeSelectUnit}
+              renderUnitPreview={(item) => (
+                <UnitCard
+                  isPreview
+                  item={item}
+                  currentUserId={currentUserId}
+                  selectedBuildingId={selectedBuildingId}
+                  buildingsCount={buildings.length}
+                  currentYearMonth={currentYearMonth}
+                  selectedYear={selectedYear}
+                  selectedMonth={selectedMonth}
+                  todayStr={todayStr}
+                  shortMonthLabel={shortMonthLabel}
+                  canEditData={canEditData}
+                  onOpenDetailModal={openDetailModal}
+                  onOpenSmsModal={openSmsModal}
+                  onOpenPaymentModal={guardedOpenPaymentModal}
+                  onOpenTaxModal={openTaxModal}
+                  onSyncScheduledRent={guardedSyncScheduledRent}
+                />
+              )}
             />
 
             <FilterBar
