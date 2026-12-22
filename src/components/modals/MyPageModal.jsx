@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { X, User, Phone, Lock } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
+import DialogKeyboard from './DialogKeyboard';
 
 export default function MyPageModal({
   showMyPageModal,
@@ -24,6 +25,7 @@ export default function MyPageModal({
   onChangePassword,
   onDeleteAccount,
 }) {
+  const dialogRef = useRef(null);
   if (!showMyPageModal) return null;
 
   return (
@@ -31,15 +33,27 @@ export default function MyPageModal({
       translate="no"
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="my-page-modal-title"
+        className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto"
+      >
+        <DialogKeyboard
+          dialogRef={dialogRef}
+          onEscape={onClose}
+          busy={savingProfile || savingPassword || deletingAccount}
+        />
         <div className="flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
-            <h2 className="text-lg font-bold text-slate-900">마이페이지</h2>
+            <h2 id="my-page-modal-title" className="text-lg font-bold text-slate-900">마이페이지</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="닫기"
             className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />

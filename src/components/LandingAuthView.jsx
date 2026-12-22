@@ -859,11 +859,11 @@ export default function LandingAuthView({
                   </button>
                 </div>
                 {authMode === 'login' && (
-                  <p className="text-[10px] text-slate-400 leading-snug">
+                  <p className="text-[10px] text-slate-500 leading-snug">
                     소셜 계정으로 처음 이용하시면 이용약관 및 개인정보 처리방침에 동의한 것으로 봅니다.
                   </p>
                 )}
-                <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                <div className="flex items-center gap-2 text-[11px] text-slate-500">
                   <span className="h-px flex-1 bg-slate-200" />
                   <span>또는 이메일로 {authMode === 'login' ? '로그인' : '가입'}</span>
                   <span className="h-px flex-1 bg-slate-200" />

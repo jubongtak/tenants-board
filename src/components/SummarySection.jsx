@@ -131,7 +131,7 @@ export default function SummarySection({
                   </span>
                   <span
                     className={`text-lg font-extrabold tabular-nums leading-none ${
-                      it.count > 0 ? it.tone : 'text-slate-400'
+                      it.count > 0 ? it.tone : 'text-slate-500'
                     }`}
                   >
                     {it.count}

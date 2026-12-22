@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useRef, useState } from 'react';
 import {
   X,
   RotateCcw,
@@ -22,6 +22,8 @@ import {
   formatBusinessRegNoInput,
 } from '../../utils/leaseHelpers';
 import { formatDateLong } from '../../utils/dateFormat';
+import { showConfirm } from '../../utils/appDialog';
+import DialogKeyboard from './DialogKeyboard';
 
 const DEPOSIT_STEPS = [
   { label: '+1천만', delta: 10000000 },
@@ -57,6 +59,15 @@ export default function AddUnitModal({
 }) {
   const [step, setStep] = useState(1);
   const [stepError, setStepError] = useState('');
+  const dialogRef = useRef(null);
+  const unitNoInputRef = useRef(null); // 열릴 때 첫 포커스(호실 번호)
+  // 열린 순간의 입력값 → 닫을 때 바뀐 게 있으면 한 번 더 물어봄 (Esc·✕ 실수로 입력이 사라지지 않게)
+  const openedFormRef = useRef(null);
+  useEffect(() => {
+    openedFormRef.current = showAddUnitModal ? JSON.stringify(newUnitForm) : null;
+    // 열릴 때 한 번만 기록 (입력할 때마다 갱신하지 않음)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAddUnitModal]);
 
   useEffect(() => {
     if (showAddUnitModal) {
@@ -66,6 +77,22 @@ export default function AddUnitModal({
   }, [showAddUnitModal, newUnitForm.building_id]);
 
   if (!showAddUnitModal) return null;
+
+  async function requestClose() {
+    if (savingNewUnit) return;
+    const changed =
+      openedFormRef.current !== null && openedFormRef.current !== JSON.stringify(newUnitForm);
+    if (changed) {
+      const ok = await showConfirm({
+        title: '입력 중인 내용이 있어요',
+        message: '창을 닫으면 지금까지 입력한 호실·계약 내용이 사라집니다. 닫을까요?',
+        confirmLabel: '닫기',
+        cancelLabel: '계속 입력',
+      });
+      if (!ok) return;
+    }
+    onClose();
+  }
 
   const isLeased = newUnitForm.unit_status === 'leased';
   const isPreBilling = newUnitForm.invoice_timing === 'pre_billing';
@@ -266,13 +293,23 @@ export default function AddUnitModal({
         onSubmit={handleFormSubmit}
         onKeyDown={handleFormKeyDown}
         noValidate
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-unit-modal-title"
         className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] overflow-y-auto shadow-xl"
       >
+        <DialogKeyboard
+          dialogRef={dialogRef}
+          onEscape={requestClose}
+          busy={savingNewUnit}
+          initialFocusRef={unitNoInputRef}
+        />
         {/* 헤더 */}
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 id="add-unit-modal-title" className="text-lg font-bold text-slate-900">
               {isOnboardingFlow
                 ? '첫 호실 등록하기'
                 : isLeased
@@ -287,7 +324,7 @@ export default function AddUnitModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="닫기"
             className="p-2 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
           >
@@ -320,7 +357,7 @@ export default function AddUnitModal({
                       ? 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200'
                       : isDone
                       ? 'text-emerald-700 hover:bg-white/60'
-                      : 'text-slate-500 hover:bg-white/60'
+                      : 'text-slate-600 hover:bg-white/60'
                   }`}
                 >
                   {isDone ? (
@@ -370,8 +407,8 @@ export default function AddUnitModal({
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">호실 번호 *</label>
                   <input
+                    ref={unitNoInputRef}
                     type="text"
-                    autoFocus
                     placeholder="예: 901호"
                     value={newUnitForm.unit_no}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_no: e.target.value })}
@@ -538,7 +575,7 @@ export default function AddUnitModal({
                     <button
                       type="button"
                       onClick={() => resetAmount('deposit')}
-                      className="px-2 py-2 text-[11px] font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>0원</span>
@@ -585,7 +622,7 @@ export default function AddUnitModal({
                     <button
                       type="button"
                       onClick={() => resetAmount('monthly_rent')}
-                      className="px-2 py-2 text-[11px] font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>0원</span>
@@ -637,7 +674,7 @@ export default function AddUnitModal({
                         <button
                           type="button"
                           onClick={() => resetAmount('maintenance_fee')}
-                          className="px-2 py-2 text-[11px] font-semibold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                          className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
                         >
                           <RotateCcw className="w-3 h-3" />
                           <span>0원</span>

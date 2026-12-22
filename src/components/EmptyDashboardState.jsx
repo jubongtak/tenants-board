@@ -82,7 +82,7 @@ export default function EmptyDashboardState({
         </button>
       )}
 
-      <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
+      <div className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
         <span>지금은 공실로만 등록해 두고 나중에 계약을 연결할 수도 있습니다.</span>
       </div>

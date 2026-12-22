@@ -186,7 +186,7 @@ export default function UnitListRow({
             {tenant?.company_name || '공실'}
           </span>
           {showBuildingName && (
-            <span className="hidden sm:inline-flex items-center gap-0.5 text-[11px] text-slate-400 truncate">
+            <span className="hidden sm:inline-flex items-center gap-0.5 text-[11px] text-slate-500 truncate">
               <Building2 className="w-3 h-3 shrink-0" />
               {item.buildings.name}
             </span>

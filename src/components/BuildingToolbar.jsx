@@ -109,7 +109,7 @@ export default function BuildingToolbar({
 
                 {isBuildingMenuOpen && (
                   <div data-overlay-layer="building-menu" className="absolute left-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-30 space-y-1">
-                    <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400">
+                    <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-500">
                       관리 건물 선택
                     </div>
 
@@ -172,7 +172,7 @@ export default function BuildingToolbar({
                                   )}
                                 </div>
                                 {b.address && (
-                                  <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                                  <div className="text-[11px] text-slate-500 truncate mt-0.5">
                                     {b.address}
                                   </div>
                                 )}

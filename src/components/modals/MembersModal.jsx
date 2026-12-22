@@ -139,7 +139,7 @@ function MembersDialog({
             현재 연결된 대리인 ({currentBuildingMembers.length}명)
           </div>
           {currentBuildingMembers.length === 0 ? (
-            <div className="text-center py-4 text-slate-400 bg-slate-50 rounded-xl">
+            <div className="text-center py-4 text-slate-500 bg-slate-50 rounded-xl">
               아직 연결된 실무 대리인이 없습니다.
             </div>
           ) : (

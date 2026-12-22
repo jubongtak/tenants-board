@@ -131,7 +131,7 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
 
   const tabClass = (key) =>
     `flex-1 min-h-[36px] inline-flex items-center justify-center gap-1 rounded-lg text-xs font-semibold transition ${
-      tab === key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-700'
+      tab === key ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-800'
     }`;
 
   return (

@@ -1629,7 +1629,7 @@ export default function App() {
               기존에 열어두셨던 <strong>{APP_NAME}</strong> 창으로 돌아가 로그인해 주세요.
             </p>
           </div>
-          <p className="text-[11px] text-slate-400">
+          <p className="text-[11px] text-slate-500">
             이 창은 닫으셔도 됩니다. 기존 창을 닫으셨다면 아래 버튼으로 로그인할 수 있습니다.
           </p>
           <button
@@ -1659,7 +1659,7 @@ export default function App() {
                   이 창은 닫으시고, 기존에 열어두셨던 <strong>{APP_NAME}</strong> 창에서 새 비밀번호로 로그인해 주세요.
                 </p>
               </div>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-slate-500">
                 창이 자동으로 닫히지 않았다면 직접 닫은 뒤 기존 창에서 로그인해 주세요.
               </p>
               <button
@@ -2048,7 +2048,7 @@ export default function App() {
                 <div className="text-sm font-semibold text-slate-700">
                   선택한 조건에 맞는 호실이 없습니다
                 </div>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   다른 필터를 선택하거나 전체 보기로 전환해 보세요.
                 </p>
                 <button

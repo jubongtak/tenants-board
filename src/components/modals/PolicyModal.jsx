@@ -46,7 +46,7 @@ export default function PolicyModal({
             <h2 className="text-lg font-extrabold text-slate-900">
               {activeTab === 'terms' ? '이용약관' : '개인정보 처리방침'}
             </h2>
-            <p className="text-[11px] text-slate-400 mt-0.5">시행일: {EFFECTIVE_DATE}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">시행일: {EFFECTIVE_DATE}</p>
           </div>
           <button
             type="button"

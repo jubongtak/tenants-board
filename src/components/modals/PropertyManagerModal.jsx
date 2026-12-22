@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Building2,
@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { compareUnitNo } from '../../utils/leaseHelpers';
+import DialogKeyboard from './DialogKeyboard';
 
 export default function PropertyManagerModal({
   showPropertyManager,
@@ -23,6 +24,7 @@ export default function PropertyManagerModal({
   const [managerBuildingId, setManagerBuildingId] = useState('');
   const [deletingBuildingId, setDeletingBuildingId] = useState(null);
   const [deletingUnitId, setDeletingUnitId] = useState(null);
+  const dialogRef = useRef(null);
 
   useEffect(() => {
     if (!showPropertyManager) return;
@@ -80,11 +82,24 @@ export default function PropertyManagerModal({
       translate="no"
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="property-manager-modal-title"
+        className="bg-white w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto"
+      >
+        <DialogKeyboard
+          dialogRef={dialogRef}
+          onEscape={onClose}
+          busy={Boolean(deletingBuildingId || deletingUnitId)}
+        />
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div>
             <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
-            <h2 className="text-lg font-extrabold text-slate-900">건물 · 호실 관리</h2>
+            <h2 id="property-manager-modal-title" className="text-lg font-extrabold text-slate-900">
+              건물 · 호실 관리
+            </h2>
           </div>
           <button
             type="button"
@@ -105,7 +120,7 @@ export default function PropertyManagerModal({
         </div>
 
         {buildings.length === 0 ? (
-          <div className="py-8 text-center text-xs text-slate-400">
+          <div className="py-8 text-center text-xs text-slate-500">
             등록된 건물이 없습니다.
           </div>
         ) : (
@@ -166,14 +181,14 @@ export default function PropertyManagerModal({
                       호실 목록 ({buildingUnits.length})
                     </span>
                     {!isBuildingOwner && (
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[11px] text-slate-500">
                         소유자 계정이 아닙니다
                       </span>
                     )}
                   </div>
 
                   {buildingUnits.length === 0 ? (
-                    <div className="py-5 text-center text-[11px] text-slate-400 bg-slate-50 rounded-xl">
+                    <div className="py-5 text-center text-[11px] text-slate-500 bg-slate-50 rounded-xl">
                       이 건물에 등록된 호실이 없습니다.
                     </div>
                   ) : (

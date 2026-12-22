@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Building2, CheckCircle2, Search, X } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { showConfirm } from '../../utils/appDialog';
+import DialogKeyboard from './DialogKeyboard';
 import {
   loadDaumPostcode,
   pickPostcodeResult,
@@ -26,6 +27,8 @@ export default function BuildingModal({
   const [postcodeError, setPostcodeError] = useState('');
   const [postcodeLoading, setPostcodeLoading] = useState(false);
   const postcodeContainerRef = useRef(null);
+  const dialogRef = useRef(null);
+  const nameInputRef = useRef(null); // 열릴 때 첫 포커스(건물 명칭)
   const nameRef = useRef(newBuildingName);
   useEffect(() => {
     nameRef.current = newBuildingName;
@@ -121,12 +124,22 @@ export default function BuildingModal({
     >
       <form
         onSubmit={onSubmit}
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="building-modal-title"
         className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 shadow-xl"
       >
+        <DialogKeyboard
+          dialogRef={dialogRef}
+          onEscape={() => (postcodeOpen ? closePostcode() : handleClose())}
+          busy={savingBuilding}
+          initialFocusRef={nameInputRef}
+        />
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
-            <h2 className="text-lg font-bold text-slate-900">
+            <h2 id="building-modal-title" className="text-lg font-bold text-slate-900">
               {isFirstBuilding ? '첫 관리 건물 등록' : '관리 건물 등록'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -166,8 +179,8 @@ export default function BuildingModal({
           <div>
             <label className="block font-semibold text-slate-700 mb-1">건물 명칭 *</label>
             <input
+              ref={nameInputRef}
               type="text"
-              autoFocus
               placeholder="예: 하늘타워 (예시)"
               value={newBuildingName}
               onChange={(e) => setNewBuildingName(e.target.value)}

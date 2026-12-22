@@ -131,7 +131,7 @@ export default function UnitCard({
       />
       <div className="space-y-3">
         {showBuildingName && (
-          <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 min-w-0">
+          <div className="flex items-center gap-1 text-[11px] font-medium text-slate-500 min-w-0">
             <Building2 className="w-3 h-3 shrink-0" />
             <span className="truncate">{item.buildings.name}</span>
           </div>

@@ -68,7 +68,7 @@ function DrawerNightBand({ children }) {
 }
 
 function DrawerGroupLabel({ children }) {
-  return <div className="px-1 text-[11px] font-bold text-slate-400">{children}</div>;
+  return <div className="px-1 text-[11px] font-bold text-slate-500">{children}</div>;
 }
 
 const NOTIFICATION_TOGGLE_ITEMS = [
@@ -385,7 +385,7 @@ export default function HeaderBar({
                   </div>
 
                   <div className="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px]">
-                    <span className="text-slate-400">
+                    <span className="text-slate-500">
                       오늘: {todayYear}년 {todayMonth}월
                     </span>
                     <button
@@ -428,7 +428,7 @@ export default function HeaderBar({
                     <div className="text-xs font-extrabold text-slate-900">
                       오늘 챙길 할 일
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[11px] text-slate-500">
                       {todayStr ? `오늘(${formatMonthDay(todayStr)}) 기준 · 선택한 달과 무관` : '오늘 기준 미처리 항목'}
                     </div>
                   </div>
@@ -448,7 +448,7 @@ export default function HeaderBar({
                   </div>
                 </div>
                 {onAcknowledgeNotification && visibleNotificationItems.length > 0 && (
-                  <p data-testid="bell-ack-hint" className="text-[11px] text-slate-400 leading-snug -mt-0.5">
+                  <p data-testid="bell-ack-hint" className="text-[11px] text-slate-500 leading-snug -mt-0.5">
                     확인은 배지만 읽음 처리합니다 · 오늘 할 일 건수는 그대로 유지
                   </p>
                 )}
@@ -459,7 +459,7 @@ export default function HeaderBar({
                     <div className="text-xs font-bold text-slate-700">
                       오늘 처리할 알림이 없습니다
                     </div>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-500">
                       연체·세금계산서·만기·세무 알림이 생기면 여기에 표시됩니다.
                     </p>
                   </div>
@@ -518,7 +518,7 @@ export default function HeaderBar({
                               확인
                             </button>
                           ) : (
-                            <span className="mr-2 text-[11px] font-semibold text-slate-400 whitespace-nowrap">
+                            <span className="mr-2 text-[11px] font-semibold text-slate-500 whitespace-nowrap">
                               확인됨
                             </span>
                           ))}
@@ -561,7 +561,7 @@ export default function HeaderBar({
                 </DrawerNightBand>
 
                 <div className="space-y-1">
-                  <div className="px-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  <div className="px-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                     바로가기
                   </div>
                   <button
@@ -596,7 +596,7 @@ export default function HeaderBar({
 
                 {buildings.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="px-2 text-[11px] font-bold text-slate-400">
+                    <div className="px-2 text-[11px] font-bold text-slate-500">
                       건물 선택 ({buildings.length})
                     </div>
                     <div className="space-y-1">
@@ -641,7 +641,7 @@ export default function HeaderBar({
                 )}
 
                 <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                  <div className="px-2 text-[11px] font-bold text-slate-400">
+                  <div className="px-2 text-[11px] font-bold text-slate-500">
                     등록 · 권한 · 설정
                   </div>
                   <button
@@ -948,7 +948,7 @@ export default function HeaderBar({
                           {isDemoMode ? '체험 모드 (로그인 계정 없음)' : accountEmail || '로그인 계정'}
                         </p>
                         {(ownedBuildingsCount > 0 || delegatedBuildingsCount > 0) && (
-                          <p className="text-[11px] text-slate-400 mt-0.5">
+                          <p className="text-[11px] text-slate-500 mt-0.5">
                             보유 건물 {ownedBuildingsCount}개 · 업무 대행 {delegatedBuildingsCount}개
                           </p>
                         )}
