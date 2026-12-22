@@ -32,6 +32,7 @@ function FacadeWindow({ it, order, onSelect, isSelected }) {
       aria-pressed={isSelected}
       title={`${it.unitNo} ${it.tenantName || ''} · ${light.label}`}
       data-testid="dash-facade-window"
+      data-unit-window={it.id}
       data-status={it.statusKey}
       className={`facade-window relative h-8 sm:h-9 w-[52px] sm:w-14 rounded-md cursor-pointer outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#16244A] ${
         isVacant ? 'border border-dashed border-[#5B6B8C]' : ''

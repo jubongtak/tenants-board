@@ -320,7 +320,7 @@ export default function HeaderBar({
               </div>
 
               {isMonthPickerOpen && (
-                <div className="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-lg border border-slate-200 p-3.5 z-30">
+                <div data-overlay-layer="month-picker" className="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-lg border border-slate-200 p-3.5 z-30">
                   <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
                     <button
                       type="button"
@@ -403,7 +403,7 @@ export default function HeaderBar({
             </button>
 
             {isBellOpen && (
-              <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3.5 z-30 space-y-2.5">
+              <div data-overlay-layer="bell" className="absolute right-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3.5 z-30 space-y-2.5">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-100">
                   <div>
                     <div className="text-xs font-extrabold text-slate-900">
@@ -516,6 +516,7 @@ export default function HeaderBar({
 
       {isNavDrawerOpen && (
         <div
+          data-overlay-layer="nav-drawer"
           onClick={closeDrawer}
           className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-xs flex"
         >

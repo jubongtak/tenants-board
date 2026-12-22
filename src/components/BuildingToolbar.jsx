@@ -108,7 +108,7 @@ export default function BuildingToolbar({
                 </button>
 
                 {isBuildingMenuOpen && (
-                  <div className="absolute left-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-30 space-y-1">
+                  <div data-overlay-layer="building-menu" className="absolute left-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-30 space-y-1">
                     <div className="px-2.5 py-1 text-[11px] font-semibold text-slate-400">
                       관리 건물 선택
                     </div>

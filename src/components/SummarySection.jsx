@@ -32,6 +32,41 @@ export default function SummarySection({
     previewRef.current.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
   }, [selectedUnitId]);
 
+  // 카드 닫기: 고른 건물 창 버튼으로 포커스를 돌려줌
+  const closePreview = (returnFocus = true) => {
+    const id = selectedUnitId;
+    setSelectedUnitId(null);
+    if (!returnFocus || id == null) return;
+    requestAnimationFrame(() => {
+      const btn = document.querySelector(`[data-unit-window="${CSS.escape(String(id))}"]`);
+      btn?.focus?.({ preventScroll: true });
+    });
+  };
+  const closePreviewRef = useRef(closePreview);
+  useEffect(() => {
+    closePreviewRef.current = closePreview;
+  });
+
+  // Esc 로 인라인 카드 닫기. 위에 모달(확인창·상세·입금 창 등)이나 메뉴 서랍·달력·알림·건물 메뉴가
+  // 떠 있으면 그쪽만 닫히도록 카드는 건드리지 않음 (모달 공통 훅은 capture 단계에서 이벤트를 멈추므로 여기까지 오지 않음)
+  const isPreviewOpen = Boolean(selectedUnit && renderUnitPreview);
+  useEffect(() => {
+    if (!isPreviewOpen) return undefined;
+    function handleKeyDown(e) {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (
+        document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [aria-modal="true"], [data-overlay-layer]'
+        )
+      ) {
+        return;
+      }
+      closePreviewRef.current();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isPreviewOpen]);
+
   const todayItems = todaySummary
     ? [
         {
@@ -145,7 +180,7 @@ export default function SummarySection({
           <div ref={previewRef} data-testid="dash-unit-preview" aria-live="polite" className="relative scroll-mt-24">
             <button
               type="button"
-              onClick={() => setSelectedUnitId(null)}
+              onClick={() => closePreview()}
               aria-label={`${selectedUnit.unit_no} 카드 닫기`}
               data-testid="dash-unit-preview-close"
               className="absolute -top-2 -right-1 z-10 w-8 h-8 inline-flex items-center justify-center rounded-full bg-slate-900 text-white shadow-md hover:bg-slate-700 cursor-pointer"
