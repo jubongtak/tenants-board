@@ -155,6 +155,14 @@ function TaxInvoiceDialog({
         </div>
 
         <div className="space-y-2">
+          {selectedInvoiceItem.isFutureMonth && (
+            <p
+              data-testid="tax-copy-future-hint"
+              className="text-[11px] text-amber-700 leading-snug"
+            >
+              아직 오지 않은 달입니다 · 복사는 가능하며, 홈택스에서 작성일자를 꼭 확인하세요.
+            </p>
+          )}
           <button
             type="button"
             onClick={() => onCopyAllPayload(selectedInvoiceItem)}

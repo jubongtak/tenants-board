@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check, Megaphone, Sparkles, CheckCheck, ArrowUpDown, Search, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, Megaphone, Sparkles, CheckCheck, ArrowUpDown, Search, X, ChevronRight } from 'lucide-react';
 
 export default function FilterBar({
   buildingScopedUnits,
@@ -22,6 +22,29 @@ export default function FilterBar({
   onSearchChange = null,
   expiryLeadDays = 90,
 }) {
+  // 필터 칩이 화면보다 길면(주로 모바일) 오른쪽에 '더 있음' 힌트를 표시. 0건 칩도 숨기지 않음
+  const chipsRef = useRef(null);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  useEffect(() => {
+    const el = chipsRef.current;
+    if (!el) return undefined;
+    const update = () => setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+    el.addEventListener('scroll', update, { passive: true });
+    let ro = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(update); // 관찰을 시작하면 첫 크기로 한 번 호출됨
+      ro.observe(el);
+    } else {
+      window.addEventListener('resize', update);
+      requestAnimationFrame(update);
+    }
+    return () => {
+      el.removeEventListener('scroll', update);
+      if (ro) ro.disconnect();
+      else window.removeEventListener('resize', update);
+    };
+  }, []);
+
   const filterTabs = [
     { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
     { key: 'overdue', label: `납부일 경과 (${summary.overdueCount})` },
@@ -114,7 +137,16 @@ export default function FilterBar({
 
       {/* 필터 탭 & 정렬 전환 */}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 sm:pb-1 no-scrollbar max-w-full">
+        <div className="relative min-w-0 max-w-full">
+        <div
+          ref={chipsRef}
+          data-testid="filter-chips"
+          className={`flex gap-1.5 sm:gap-2 overflow-x-auto pb-0.5 sm:pb-1 no-scrollbar max-w-full ${
+            canScrollRight
+              ? '[mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent)] [-webkit-mask-image:linear-gradient(to_right,black_calc(100%-56px),transparent)]'
+              : ''
+          }`}
+        >
           {filterTabs.map((tab) => (
             <button
               key={tab.key}
@@ -130,6 +162,18 @@ export default function FilterBar({
               {tab.label}
             </button>
           ))}
+        </div>
+        {canScrollRight && (
+          <button
+            type="button"
+            data-testid="filter-chips-more"
+            aria-label="필터 더 보기 (오른쪽으로 넘기기)"
+            onClick={() => chipsRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
+            className="absolute right-0 top-1/2 -translate-y-1/2 -mt-px w-7 h-7 rounded-full bg-white border border-slate-200 shadow-sm text-slate-500 inline-flex items-center justify-center cursor-pointer"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        )}
         </div>
 
         {/* 검색 + 정렬 + 보기 방식(리스트|카드): 공간이 부족하면 필터 아래 줄로 내려감 */}

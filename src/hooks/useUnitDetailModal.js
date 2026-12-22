@@ -78,6 +78,8 @@ export default function useUnitDetailModal({
   const [endingLease, setEndingLease] = useState(false);
   const endingLeaseRef = useRef(false);
   const [editForm, setEditForm] = useState(INITIAL_EDIT_FORM);
+  // 수정 폼을 연 시점(또는 마지막 저장 시점)의 값. 이 값과 같으면 [저장] 버튼을 비활성
+  const [editFormBaseline, setEditFormBaseline] = useState(null);
 
   const [inspections, setInspections] = useState([]);
   const [photoStage, setPhotoStage] = useState('move_in');
@@ -131,7 +133,7 @@ export default function useUnitDetailModal({
       setEditingInspection(null);
       setEditInspForm(INITIAL_EDIT_INSP_FORM);
       const currentMaint = Number(item.activeLease?.maintenance_fee || 0);
-      setEditForm({
+      const nextForm = {
         company_name: item.tenant?.company_name || '',
         tenant_name: item.tenant?.tenant_name || '',
         tenant_phone: formatPhoneInput(item.resolvedPhone || item.activeLease?.tenant_phone || ''),
@@ -162,7 +164,9 @@ export default function useUnitDetailModal({
         next_rent_amount:
           item.activeLease?.next_rent_amount != null ? item.activeLease.next_rent_amount : '',
         next_rent_effective_date: item.activeLease?.next_rent_effective_date || '',
-      });
+      };
+      setEditForm(nextForm);
+      setEditFormBaseline(nextForm);
       setPhotoTitle('');
       setPhotoMemo('');
       setPhotoFiles([]);
@@ -304,6 +308,7 @@ export default function useUnitDetailModal({
         if (updatedUnit) {
           setDetailUnit(updatedUnit);
         }
+        setEditFormBaseline(editForm);
         showToast(`${detailUnit.unit_no} 정보가 저장되었습니다.`);
         return true;
       } finally {
@@ -661,7 +666,20 @@ export default function useUnitDetailModal({
     [detailUnit?.activeLease, todayStr]
   );
 
+
+  // 사용자가 고친 값이 있는지 (숫자·문자 차이는 문자열로 맞춰 비교, 내부 표시용 term_dirty 는 제외)
+  const isEditFormDirty = useMemo(() => {
+    if (!editFormBaseline) return false;
+    const norm = (v) => (v == null ? '' : typeof v === 'boolean' ? String(v) : String(v));
+    const keys = new Set([...Object.keys(editForm || {}), ...Object.keys(editFormBaseline)]);
+    keys.delete('term_dirty');
+    for (const key of keys) {
+      if (norm(editForm?.[key]) !== norm(editFormBaseline[key])) return true;
+    }
+    return false;
+  }, [editForm, editFormBaseline]);
   return {
+    isEditFormDirty,
     detailUnit,
     setDetailUnit,
     detailTab,

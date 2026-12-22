@@ -760,9 +760,13 @@ export default function useBillingAndDashboard({
 
     // 확인 후 생성이 끝날 때까지 대화상자를 유지(버튼 비활성)해 중복 생성 방지. 취소 시 아무 것도 하지 않음
     let created = false;
+    // 지난 달 소급 생성: 만든 청구는 미납이면 '납부일 경과'·'계산서 발행필요'로 집계·오늘 할 일에 바로 잡힘
+    const isPastMonth = currentYearMonth < String(todayStr || '').slice(0, 7);
     await showConfirm({
-      title: '청구 스케줄 일괄 생성',
-      message: `${currentMonthLabel} 기준으로 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 한 번에 생성할까요?`,
+      title: isPastMonth ? '지난 달 청구 스케줄 소급 생성' : '청구 스케줄 일괄 생성',
+      message: isPastMonth
+        ? `${currentMonthLabel}은(는) 이미 지난 달입니다. 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 소급해서 생성할까요?\n\n⚠ 생성된 청구는 수납률 등 집계와 오늘 할 일에 바로 반영됩니다. 입금 기록이 없으면 '납부일 경과'로 표시되니, 실제로 받은 달이라면 생성 후 입금 기록도 함께 남겨 주세요.`
+        : `${currentMonthLabel} 기준으로 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 한 번에 생성할까요?`,
       confirmLabel: `${targets.length}건 생성`,
       action: async () => {
         created = await runBulkGenerate(targets);
@@ -778,6 +782,7 @@ export default function useBillingAndDashboard({
     buildingScopedUnits,
     currentMonthLabel,
     currentYearMonth,
+    todayStr,
     runBulkGenerate,
     fetchDashboardData,
     showToast,

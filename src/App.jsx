@@ -73,7 +73,15 @@ import { LATEST_CHANGELOG_ID } from './data/changelog';
 import { readLastSeenChangelogId, writeLastSeenChangelogId } from './utils/changelogSeen';
 import { getOnboardingStatus, setOnboardingStatus } from './utils/onboarding';
 import TodayTaskListModal from './components/modals/TodayTaskListModal';
-import { buildPaymentCsvRows, buildPaymentCsvFilename, toCsv, downloadCsvFile } from './utils/csvExport';
+import {
+  buildPaymentCsvRows,
+  buildPaymentCsvFilename,
+  toCsv,
+  downloadCsvFile,
+  listYearMonths,
+  formatYearMonthLabel,
+  CSV_MAX_MONTHS,
+} from './utils/csvExport';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const LAST_ACTIVITY_KEY = 'imdaecheck_last_activity_at';
@@ -763,38 +771,49 @@ export default function App() {
 
   // 데이터 내보내기(CSV): 건물 소유자(임대인)만. 대행 중인 남의 건물 호실은 빼고, 내가 소유한 건물 호실만 담음.
   // 체험 모드는 메모리의 샘플 데이터만 사용(Supabase 호출 없음)하고 파일 이름에 '샘플_'을 붙임
-  function handleExportPaymentCsv() {
+  // period: { startYm, endYm } ('YYYY-MM'). 없으면 지금 고른 달 한 달
+  function handleExportPaymentCsv(period) {
     if (currentRole !== 'owner') {
       showNotice('데이터 내보내기는 건물 소유자(임대인) 계정만 할 수 있습니다.', { tone: 'warning' });
-      return;
+      return false;
+    }
+    const startYm = period?.startYm || currentYearMonth;
+    const endYm = period?.endYm || startYm;
+    const yearMonths = listYearMonths(startYm, endYm);
+    if (yearMonths.length === 0) {
+      showNotice('시작월이 종료월보다 늦습니다. 기간을 다시 골라 주세요.', { tone: 'warning' });
+      return false;
+    }
+    if (yearMonths.length > CSV_MAX_MONTHS) {
+      showNotice(`한 번에 최대 ${CSV_MAX_MONTHS}개월까지 내보낼 수 있습니다. 기간을 줄여 주세요.`, { tone: 'warning' });
+      return false;
     }
     const ownedIds = new Set(ownedBuildings.map((b) => b.id));
     const units = buildingScopedUnits.filter((u) => ownedIds.has(u.building_id));
     const skipped = buildingScopedUnits.length - units.length;
     if (units.length === 0) {
       showToast('내보낼 호실이 없습니다.');
-      return;
+      return false;
     }
-    const rows = buildPaymentCsvRows({
-      units,
-      yearMonth: currentYearMonth,
-      year: selectedYear,
-      month: selectedMonth,
-      todayStr,
-    });
+    const rows = buildPaymentCsvRows({ units, yearMonths, todayStr });
     const scopeName = selectedBuildingId === 'all' ? '전체' : activeBuilding?.name || '건물';
-    const filename = buildPaymentCsvFilename({ scopeName, yearMonth: currentYearMonth, isSample: isDemoMode });
+    const filename = buildPaymentCsvFilename({ scopeName, startYm, endYm, isSample: isDemoMode });
     try {
       downloadCsvFile(filename, toCsv(rows));
     } catch {
       showNotice('파일을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'warning' });
-      return;
+      return false;
     }
+    const periodLabel =
+      yearMonths.length === 1
+        ? formatYearMonthLabel(startYm)
+        : `${formatYearMonthLabel(startYm)}~${formatYearMonthLabel(endYm)}(${yearMonths.length}개월)`;
     showToast(
-      `${isDemoMode ? '샘플 데이터로 ' : ''}${currentMonthLabel} 수납 내역 ${units.length}개 호실을 CSV로 내보냈습니다.${
+      `${isDemoMode ? '샘플 데이터로 ' : ''}${periodLabel} 수납 내역 ${units.length}개 호실을 CSV로 내보냈습니다.${
         skipped > 0 ? ` (업무 대행 중인 건물 ${skipped}개 호실 제외)` : ''
       }`
     );
+    return true;
   }
 
   function handleShiftMonth(delta) {
@@ -1785,6 +1804,7 @@ export default function App() {
             : handleDeleteAccount
         }
         onExportCsv={handleExportPaymentCsv}
+        selectedYearMonth={currentYearMonth}
         canExportCsv={currentRole === 'owner'}
         isDemoMode={isDemoMode}
         accountEmail={isDemoMode ? '' : session?.user?.email || ''}
@@ -2306,6 +2326,7 @@ export default function App() {
         editForm={detailModal.editForm}
         setEditForm={detailModal.setEditForm}
         savingDetail={detailModal.savingDetail}
+        isEditFormDirty={detailModal.isEditFormDirty}
         endingLease={detailModal.endingLease}
         inspections={detailModal.inspections}
         photoStage={detailModal.photoStage}

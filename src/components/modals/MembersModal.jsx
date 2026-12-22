@@ -1,9 +1,14 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { X, Trash2 } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
+import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 
-export default function MembersModal({
-  showMembersModal,
+export default function MembersModal({ showMembersModal, ...props }) {
+  if (!showMembersModal) return null;
+  return <MembersDialog {...props} />;
+}
+
+function MembersDialog({
   ownedBuildings,
   memberBuildingId,
   setMemberBuildingId,
@@ -18,31 +23,46 @@ export default function MembersModal({
   onAddMember,
   onRemoveMember,
 }) {
-  if (!showMembersModal) return null;
+  const dialogRef = useRef(null);
+  // Esc 닫기·Tab 순환·포커스 복귀. 권한 부여 처리 중에는 닫지 않음.
+  // 메뉴 서랍에서 열었다면 그 항목이 사라지므로 ☰ 메뉴 버튼으로 포커스를 돌려줌
+  useDialogKeyboard(dialogRef, {
+    onEscape: onClose,
+    busy: savingMember,
+    returnFocusFallback: () => document.querySelector('button[data-nav-menu-button]'),
+  });
 
   return (
     <div
       translate="no"
       className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="members-modal-title"
+        aria-describedby="members-modal-desc"
+        className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[90vh] overflow-y-auto"
+      >
         <div className="flex items-center justify-between">
           <div>
             <span className="text-xs font-semibold text-indigo-600">
               {APP_NAME} · 공동 운영 권한
             </span>
-            <h2 className="text-lg font-bold text-slate-900">공동 운영·대리인 관리</h2>
+            <h2 id="members-modal-title" className="text-lg font-bold text-slate-900">공동 운영·대리인 관리</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="닫기"
             className="p-2 text-slate-400 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <p className="text-xs text-slate-500 leading-relaxed">
+        <p id="members-modal-desc" className="text-xs text-slate-500 leading-relaxed">
           함께 관리할 공동 임대인·담당자가 먼저 <strong>임대체크</strong>에 회원가입한 뒤, 가입
           이메일을 아래에 등록하면 해당 건물의 업무 대행 권한이 부여됩니다.
         </p>
@@ -141,6 +161,7 @@ export default function MembersModal({
                   onClick={() => onRemoveMember(m.id)}
                   className="p-1.5 text-slate-400 hover:text-red-600 rounded-lg"
                   title="권한 해제"
+                  aria-label="권한 해제"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>

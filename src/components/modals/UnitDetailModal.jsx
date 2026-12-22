@@ -116,6 +116,7 @@ export default function UnitDetailModal({
   setBrokerForm,
   onClose,
   onSaveDetail,
+  isEditFormDirty = true,
   onEndLeaseToVacant,
   onUploadInspection,
   onStartEditInspection,
@@ -382,6 +383,8 @@ export default function UnitDetailModal({
   async function handleSaveInfoSubmit(e) {
     e.preventDefault();
     if (savingDetail || !canEditData) return;
+    // 바뀐 값이 없으면 저장하지 않음 (Enter 제출 포함)
+    if (!isEditFormDirty) return;
     setInfoFeedback('');
     // 인상 합의 필수값이 비어 있으면 금액·인상 탭으로 이동 (검증 안내는 저장 로직에서 표시)
     if (
@@ -1882,11 +1885,13 @@ export default function UnitDetailModal({
           <button
             type="submit"
             form={INFO_FORM_ID}
-            disabled={savingDetail}
-            className="flex-[2] min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+            disabled={savingDetail || !isEditFormDirty}
+            data-testid="unit-detail-save"
+            title={!isEditFormDirty && !savingDetail ? '바뀐 내용이 없습니다. 값을 고치면 저장할 수 있습니다.' : undefined}
+            className="flex-[2] min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Save className="w-4 h-4" />
-            <span>{savingDetail ? '저장 중...' : '변경 내용 저장하기'}</span>
+            <span>{savingDetail ? '저장 중...' : isEditFormDirty ? '변경 내용 저장하기' : '변경 사항 없음'}</span>
           </button>
         )}
       </div>

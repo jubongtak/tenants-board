@@ -26,12 +26,12 @@ import {
   Sun,
   Moon,
   Monitor,
-  Download,
   UserCog,
   UserX,
   LayoutGrid,
   List,
 } from 'lucide-react';
+import CsvExportPanel from './CsvExportPanel';
 import { THEME_OPTIONS, setThemePreference, useThemePreference } from '../utils/theme';
 import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
 import { formatMonthDay } from '../utils/dateFormat';
@@ -123,6 +123,7 @@ export default function HeaderBar({
   onDeleteAccount,
   onExportCsv,
   canExportCsv = false,
+  selectedYearMonth = '',
   isDemoMode = false,
   accountEmail = '',
   currentRole = 'viewer',
@@ -887,47 +888,15 @@ export default function HeaderBar({
                 <div className="space-y-2" data-testid="settings-group-data">
                   <DrawerGroupLabel>데이터 · 계정</DrawerGroupLabel>
                   {onExportCsv && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (!canExportCsv) return;
-                        closeDrawer();
-                        onExportCsv();
-                      }}
-                      aria-disabled={!canExportCsv || undefined}
-                      aria-describedby={!canExportCsv ? 'export-csv-disabled-reason' : undefined}
-                      data-testid="export-csv-button"
-                      className={`w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border transition text-left ${
-                        canExportCsv
-                          ? 'border-slate-200 hover:bg-slate-50 cursor-pointer'
-                          : 'border-dashed border-slate-300 cursor-not-allowed'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                            canExportCsv ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-400'
-                          }`}
-                        >
-                          <Download className="w-4 h-4" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className={`text-xs font-extrabold ${canExportCsv ? 'text-slate-900' : 'text-slate-500'}`}>
-                            데이터 내보내기 (CSV)
-                          </div>
-                          <p
-                            id={!canExportCsv ? 'export-csv-disabled-reason' : undefined}
-                            className="text-[11px] text-slate-500 mt-0.5"
-                          >
-                            {canExportCsv
-                              ? isDemoMode
-                                ? `샘플 데이터 · ${currentMonthLabel} 호실·수납 내역 (엑셀용)`
-                                : `${currentMonthLabel} 호실·수납 내역 (엑셀용)`
-                              : '건물 소유자(임대인) 계정만 내보낼 수 있습니다.'}
-                          </p>
-                        </div>
-                      </div>
-                    </button>
+                    <CsvExportPanel
+                      canExportCsv={canExportCsv}
+                      isDemoMode={isDemoMode}
+                      currentMonthLabel={currentMonthLabel}
+                      selectedYearMonth={selectedYearMonth}
+                      todayYear={todayYear}
+                      onExport={onExportCsv}
+                      onDone={closeDrawer}
+                    />
                   )}
 
                   <button

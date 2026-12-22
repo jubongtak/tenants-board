@@ -5,6 +5,7 @@ import { compareUnitNo, getUnitBillingSummary } from './leaseHelpers';
 import { getMonthPaymentStatus, getMonthTaxStatus, isRecordlessStatusKey } from './statusLabels';
 
 export const PAYMENT_CSV_HEADERS = [
+  '청구월',
   '건물',
   '호실',
   '임차인',
@@ -43,50 +44,93 @@ function numOrBlank(value) {
   return Number.isFinite(n) ? n : '';
 }
 
+// 'YYYY-MM' 두 값 사이의 달 목록 (양 끝 포함, 순서가 뒤바뀌면 빈 배열)
+export function listYearMonths(startYm, endYm) {
+  const parse = (ym) => {
+    const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+    return m ? { y: Number(m[1]), m: Number(m[2]) } : null;
+  };
+  const s = parse(startYm);
+  const e = parse(endYm);
+  if (!s || !e) return [];
+  const out = [];
+  let y = s.y;
+  let mo = s.m;
+  while (y < e.y || (y === e.y && mo <= e.m)) {
+    out.push(`${y}-${String(mo).padStart(2, '0')}`);
+    mo += 1;
+    if (mo > 12) {
+      mo = 1;
+      y += 1;
+    }
+    if (out.length > 120) break; // 안전장치
+  }
+  return out;
+}
+
+export const CSV_MAX_MONTHS = 24;
+
+// 'YYYY-MM' → 'YYYY년 M월'
+export function formatYearMonthLabel(ym) {
+  const m = /^(\d{4})-(\d{2})$/.exec(String(ym || ''));
+  return m ? `${m[1]}년 ${Number(m[2])}월` : String(ym || '');
+}
+
 // units: 화면에 불러온 호실(buildingScopedUnits 와 같은 모양)
-export function buildPaymentCsvRows({ units, yearMonth, year, month, todayStr }) {
+// yearMonths: 내보낼 달 목록('YYYY-MM'). 청구 기록은 이미 불러온 계약의 rent_invoices_payments 에서 찾음 (추가 조회 없음)
+export function buildPaymentCsvRows({ units, yearMonths, todayStr }) {
   const sorted = [...units].sort((a, b) => {
     const byBuilding = String(a.buildings?.name || '').localeCompare(String(b.buildings?.name || ''), 'ko');
     return byBuilding || compareUnitNo(a.unit_no, b.unit_no);
   });
 
-  const rows = sorted.map((item) => {
-    const buildingName = item.buildings?.name || '';
-    const lease = item.status === 'leased' ? item.activeLease : null;
-    if (!lease) {
-      return [buildingName, item.unit_no || '', '공실', '', '', '', '', '', '', '공실', '', '', '', ''];
+  const rows = [];
+  for (const yearMonth of yearMonths) {
+    const year = Number(yearMonth.slice(0, 4));
+    const month = Number(yearMonth.slice(5, 7));
+    for (const item of sorted) {
+      const buildingName = item.buildings?.name || '';
+      const lease = item.status === 'leased' ? item.activeLease : null;
+      if (!lease) {
+        rows.push([yearMonth, buildingName, item.unit_no || '', '공실', '', '', '', '', '', '', '공실', '', '', '', '']);
+        continue;
+      }
+      const payment =
+        (lease.rent_invoices_payments || []).find((p) => p.year_month === yearMonth) ||
+        (item.currentPayment?.year_month === yearMonth ? item.currentPayment : null);
+      const status = getMonthPaymentStatus(lease, payment, yearMonth, year, month, todayStr);
+      const tax = getMonthTaxStatus(lease, payment, status?.key, status?.preBilling);
+      const billing = getUnitBillingSummary(lease, payment, yearMonth);
+      const recordless = isRecordlessStatusKey(status?.key);
+      const isPaid = status?.key === 'paid';
+      const paidAmount = isPaid ? (payment?.paid_amount != null ? payment.paid_amount : billing.totalAmount) : '';
+      rows.push([
+        yearMonth,
+        buildingName,
+        item.unit_no || '',
+        item.tenant?.company_name || '',
+        lease.start_date || lease.contract_date || '',
+        lease.end_date || '',
+        numOrBlank(lease.deposit),
+        numOrBlank(billing.displayedRent),
+        numOrBlank(billing.displayedMaint),
+        recordless ? '' : numOrBlank(billing.totalAmount),
+        status?.label || '',
+        numOrBlank(paidAmount),
+        isPaid ? payment?.paid_date || '' : '',
+        tax?.label || '',
+        tax?.key === 'issued' ? payment?.tax_invoice_issued_date || '' : '',
+      ]);
     }
-    const payment = item.currentPayment || null;
-    const status = getMonthPaymentStatus(lease, payment, yearMonth, year, month, todayStr);
-    const tax = getMonthTaxStatus(lease, payment, status?.key, status?.preBilling);
-    const billing = getUnitBillingSummary(lease, payment, yearMonth);
-    const recordless = isRecordlessStatusKey(status?.key);
-    const isPaid = status?.key === 'paid';
-    const paidAmount = isPaid ? (payment?.paid_amount != null ? payment.paid_amount : billing.totalAmount) : '';
-    return [
-      buildingName,
-      item.unit_no || '',
-      item.tenant?.company_name || '',
-      lease.start_date || lease.contract_date || '',
-      lease.end_date || '',
-      numOrBlank(lease.deposit),
-      numOrBlank(billing.displayedRent),
-      numOrBlank(billing.displayedMaint),
-      recordless ? '' : numOrBlank(billing.totalAmount),
-      status?.label || '',
-      numOrBlank(paidAmount),
-      isPaid ? payment?.paid_date || '' : '',
-      tax?.label || '',
-      tax?.key === 'issued' ? payment?.tax_invoice_issued_date || '' : '',
-    ];
-  });
+  }
 
   return [PAYMENT_CSV_HEADERS, ...rows];
 }
 
-export function buildPaymentCsvFilename({ scopeName, yearMonth, isSample = false }) {
+export function buildPaymentCsvFilename({ scopeName, startYm, endYm, isSample = false }) {
   const safeScope = String(scopeName || '전체').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 40) || '전체';
-  return `${isSample ? '샘플_' : ''}임대체크_수납내역_${safeScope}_${yearMonth}.csv`;
+  const period = !endYm || startYm === endYm ? startYm : `${startYm}_${endYm}`;
+  return `${isSample ? '샘플_' : ''}임대체크_수납내역_${safeScope}_${period}.csv`;
 }
 
 export function downloadCsvFile(filename, csvText) {
