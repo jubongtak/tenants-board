@@ -16,11 +16,12 @@ import {
   formatTaxStatusText,
   PAYMENT_STATUS_TONE,
 } from '../utils/statusLabels';
+import { getStatusLampStyle, getStatusLight } from '../utils/statusLight';
 
 // 리스트(컴팩트) 보기 헤더: PC 폭에서만 표시, 각 열 너비는 UnitListRow 와 동일
 export function UnitListHeader({ shortMonthLabel }) {
   return (
-    <div className="hidden sm:flex items-center gap-3 px-3 py-2 text-[11px] font-semibold text-slate-500 bg-slate-50 border-b border-slate-200">
+    <div className="hidden sm:flex items-center gap-3 pl-4 pr-3 py-2 text-[11px] font-semibold text-slate-500 bg-slate-50 border-b border-slate-200">
       <div className="flex-1 min-w-0">호실 · 상호 / 주요 상태</div>
       <div className="w-28 text-right">{shortMonthLabel} 합계</div>
       <div className="w-28 text-center">납부 · 계산서</div>
@@ -60,6 +61,7 @@ export default function UnitListRow({
     selectedMonth,
     todayStr
   );
+  const lampKey = lease ? status?.key || 'scheduled' : 'vacant';
   // 기록 없음·입주 전 달은 같은 중립 표시 (납부일·선청구 정보 숨김, 입금확인·계산서 창 차단)
   const isNoRecord = isRecordlessStatusKey(status?.key);
   const isOverdue = status?.key === 'overdue';
@@ -161,10 +163,19 @@ export default function UnitListRow({
       }}
       aria-label={`${item.unit_no} ${tenant?.company_name || '공실'} 상세 열기`}
       data-unit-id={item.id}
-      className={`flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 px-3 py-2.5 hover:bg-slate-50 focus:outline-none focus-visible:bg-blue-50/60 cursor-pointer transition-[background-color,box-shadow] duration-500 scroll-mt-24 ${
+      data-status={lampKey}
+      className={`relative flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 pl-4 pr-3 py-2.5 hover:bg-slate-50 focus:outline-none focus-visible:bg-blue-50/60 cursor-pointer transition-[background-color,box-shadow] duration-500 scroll-mt-24 ${
         highlighted ? 'bg-blue-50 ring-2 ring-inset ring-blue-400' : ''
       }`}
     >
+      {/* 왼쪽 세로 띠: 대시보드 건물 정면의 그 호실 창 색 */}
+      <span
+        aria-hidden="true"
+        data-testid="unit-status-lamp"
+        title={getStatusLight(lampKey).label}
+        className="theme-keep absolute left-0 inset-y-1.5 w-1 rounded-r"
+        style={getStatusLampStyle(lampKey)}
+      />
       {/* 호실·상호 / 주요 배지 */}
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline gap-1.5 min-w-0">

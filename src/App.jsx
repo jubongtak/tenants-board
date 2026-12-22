@@ -1494,6 +1494,16 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [jumpTarget, loading, currentYearMonth, filteredAndSortedUnits]);
 
+  // 대시보드 건물 정면의 창 → 그 호실로 스크롤·강조 (필터·검색에 가려져 있으면 전체 보기로 풀고 이동)
+  const handleFacadeSelectUnit = (unitId) => {
+    if (!filteredAndSortedUnits.some((u) => u.id === unitId)) {
+      setFilter('all');
+      setSearchQuery('');
+    }
+    jumpLoadSeenRef.current = false;
+    setJumpTarget({ unitId, yearMonth: currentYearMonth, waitLoad: false, startedAt: Date.now() });
+  };
+
   useEffect(() => {
     if (!highlightUnitId) return undefined;
     const t = setTimeout(() => setHighlightUnitId(null), 1800);
@@ -1950,6 +1960,13 @@ export default function App() {
               currentMonthLabel={currentMonthLabel}
               shortMonthLabel={shortMonthLabel}
               onOpenTodayTask={setTodayTaskModal}
+              units={buildingScopedUnits}
+              currentYearMonth={currentYearMonth}
+              selectedYear={selectedYear}
+              selectedMonth={selectedMonth}
+              todayStr={todayStr}
+              showBuildingGroups={selectedBuildingId === 'all' && buildings.length > 1}
+              onSelectUnit={handleFacadeSelectUnit}
             />
 
             <FilterBar
@@ -2018,7 +2035,7 @@ export default function App() {
                 </button>
               </div>
             ) : unitViewMode === 'list' ? (
-              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
                 <UnitListHeader shortMonthLabel={shortMonthLabel} />
                 <div className="divide-y divide-slate-100">
                   {filteredAndSortedUnits.map((item) => (

@@ -25,6 +25,7 @@ import {
   formatTaxStatusText,
   PAYMENT_STATUS_TONE,
 } from '../utils/statusLabels';
+import { getStatusLampStyle, getStatusLight } from '../utils/statusLight';
 
 export default function UnitCard({
   item,
@@ -106,15 +107,26 @@ export default function UnitCard({
   const showBuildingName =
     selectedBuildingId === 'all' && buildingsCount > 1 && item.buildings?.name;
 
+  const lampKey = lease ? status?.key || 'scheduled' : 'vacant';
+
   return (
     <div
       data-unit-id={item.id}
       tabIndex={-1}
       aria-label={`${item.unit_no} ${item.tenant?.company_name || '공실'}`}
-      className={`bg-white rounded-2xl border p-4 shadow-xs flex flex-col justify-between gap-3.5 scroll-mt-24 focus:outline-none transition-[background-color,border-color,box-shadow] duration-500 ${
+      data-status={lampKey}
+      className={`relative overflow-hidden bg-white rounded-3xl border p-4 pl-5 shadow-xs flex flex-col justify-between gap-3.5 scroll-mt-24 focus:outline-none transition-[background-color,border-color,box-shadow] duration-500 ${
         highlighted ? 'border-blue-400 ring-2 ring-blue-400 bg-blue-50/40' : 'border-slate-200'
       }`}
     >
+      {/* 왼쪽 세로 띠: 대시보드 건물 정면의 그 호실 창 색 */}
+      <span
+        aria-hidden="true"
+        data-testid="unit-status-lamp"
+        title={getStatusLight(lampKey).label}
+        className="theme-keep absolute left-0 inset-y-0 w-1.5"
+        style={getStatusLampStyle(lampKey)}
+      />
       <div className="space-y-3">
         {showBuildingName && (
           <div className="flex items-center gap-1 text-[11px] font-medium text-slate-400 min-w-0">
@@ -127,7 +139,7 @@ export default function UnitCard({
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-baseline gap-1.5 flex-wrap">
-              <span className="text-base font-extrabold text-slate-900 shrink-0 whitespace-nowrap">
+              <span className="text-lg font-extrabold tracking-tight text-slate-900 shrink-0 whitespace-nowrap">
                 {item.unit_no}
               </span>
               <span className="text-sm font-bold text-slate-800 truncate">

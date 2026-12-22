@@ -13,7 +13,6 @@ html.dark .bg-blue-50\/90:not(:where(.theme-keep, .theme-keep *)) { background-c
 html.dark .bg-emerald-100\/80:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, color-mix(in oklab, oklch(69.6% 0.17 162.48) 18%, transparent) 80%, transparent); }
 html.dark .bg-emerald-50:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, oklch(69.6% 0.17 162.48) 13%, transparent); }
 html.dark .bg-emerald-50\/60:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, color-mix(in oklab, oklch(69.6% 0.17 162.48) 13%, transparent) 60%, transparent); }
-html.dark .bg-emerald-50\/70:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, color-mix(in oklab, oklch(69.6% 0.17 162.48) 13%, transparent) 70%, transparent); }
 html.dark .bg-indigo-50:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, oklch(58.5% 0.233 277.117) 13%, transparent); }
 html.dark .bg-indigo-50\/60:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, color-mix(in oklab, oklch(58.5% 0.233 277.117) 13%, transparent) 60%, transparent); }
 html.dark .bg-indigo-50\/70:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, color-mix(in oklab, oklch(58.5% 0.233 277.117) 13%, transparent) 70%, transparent); }
@@ -23,7 +22,6 @@ html.dark .bg-red-50:not(:where(.theme-keep, .theme-keep *)) { background-color:
 html.dark .bg-rose-100\/80:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, color-mix(in oklab, oklch(64.5% 0.246 16.439) 18%, transparent) 80%, transparent); }
 html.dark .bg-rose-50:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, oklch(64.5% 0.246 16.439) 13%, transparent); }
 html.dark .bg-rose-50\/40:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, color-mix(in oklab, oklch(64.5% 0.246 16.439) 13%, transparent) 40%, transparent); }
-html.dark .bg-rose-50\/70:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, color-mix(in oklab, oklch(64.5% 0.246 16.439) 13%, transparent) 70%, transparent); }
 html.dark .bg-sky-50:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, oklch(68.5% 0.169 237.323) 13%, transparent); }
 html.dark .bg-slate-100:not(:where(.theme-keep, .theme-keep *)) { background-color: oklch(27.9% 0.041 260.031); }
 html.dark .bg-slate-100\/80:not(:where(.theme-keep, .theme-keep *)) { background-color: color-mix(in oklab, oklch(27.9% 0.041 260.031) 80%, transparent); }
@@ -50,6 +48,7 @@ html.dark .bg-white\/95:not(:where(.theme-keep, .theme-keep *)) { background-col
 html.dark .border-amber-100:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(76.9% 0.188 70.08) 32%, transparent); }
 html.dark .border-amber-200:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(76.9% 0.188 70.08) 42%, transparent); }
 html.dark .border-amber-200\/80:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, color-mix(in oklab, oklch(76.9% 0.188 70.08) 42%, transparent) 80%, transparent); }
+html.dark .border-amber-300:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(76.9% 0.188 70.08) 55%, transparent); }
 html.dark .border-blue-100:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 32%, transparent); }
 html.dark .border-blue-200:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 42%, transparent); }
 html.dark .border-blue-200\/80:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, color-mix(in oklab, oklch(62.3% 0.214 259.815) 42%, transparent) 80%, transparent); }
@@ -61,7 +60,6 @@ html.dark .border-indigo-200\/70:not(:where(.theme-keep, .theme-keep *)) { borde
 html.dark .border-orange-200:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(70.5% 0.213 47.604) 42%, transparent); }
 html.dark .border-red-100:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(63.7% 0.237 25.331) 32%, transparent); }
 html.dark .border-red-200:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(63.7% 0.237 25.331) 42%, transparent); }
-html.dark .border-rose-100:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(64.5% 0.246 16.439) 32%, transparent); }
 html.dark .border-rose-200:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(64.5% 0.246 16.439) 42%, transparent); }
 html.dark .border-rose-300:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(64.5% 0.246 16.439) 55%, transparent); }
 html.dark .border-sky-200:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(68.5% 0.169 237.323) 42%, transparent); }
@@ -87,6 +85,7 @@ html.dark .focus-visible\:ring-white:not(:where(.theme-keep, .theme-keep *)):foc
 html.dark .focus\:bg-white:not(:where(.theme-keep, .theme-keep *)):focus { background-color: oklch(20.8% 0.042 265.755); }
 html.dark .group:hover .group-hover\:border-blue-300:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 55%, transparent); }
 html.dark .group:hover .group-hover\:text-blue-700:not(:where(.theme-keep, .theme-keep *)) { color: oklch(80.9% 0.105 251.813); }
+html.dark .hover\:bg-amber-50:not(:where(.theme-keep, .theme-keep *)):hover { background-color: color-mix(in oklab, oklch(76.9% 0.188 70.08) 13%, transparent); }
 html.dark .hover\:bg-blue-100:not(:where(.theme-keep, .theme-keep *)):hover { background-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent); }
 html.dark .hover\:bg-blue-100\/70:not(:where(.theme-keep, .theme-keep *)):hover { background-color: color-mix(in oklab, color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent) 70%, transparent); }
 html.dark .hover\:bg-blue-100\/80:not(:where(.theme-keep, .theme-keep *)):hover { background-color: color-mix(in oklab, color-mix(in oklab, oklch(62.3% 0.214 259.815) 18%, transparent) 80%, transparent); }
@@ -141,7 +140,6 @@ html.dark .text-emerald-800:not(:where(.theme-keep, .theme-keep *)) { color: okl
 html.dark .text-emerald-900:not(:where(.theme-keep, .theme-keep *)) { color: oklch(90.5% 0.093 164.15); }
 html.dark .text-indigo-600:not(:where(.theme-keep, .theme-keep *)) { color: oklch(67.3% 0.182 276.935); }
 html.dark .text-indigo-700:not(:where(.theme-keep, .theme-keep *)) { color: oklch(78.5% 0.115 274.713); }
-html.dark .text-indigo-800:not(:where(.theme-keep, .theme-keep *)) { color: oklch(87% 0.065 274.039); }
 html.dark .text-indigo-900:not(:where(.theme-keep, .theme-keep *)) { color: oklch(87% 0.065 274.039); }
 html.dark .text-indigo-950:not(:where(.theme-keep, .theme-keep *)) { color: oklch(87% 0.065 274.039); }
 html.dark .text-orange-700:not(:where(.theme-keep, .theme-keep *)) { color: oklch(83.7% 0.128 66.29); }
