@@ -321,6 +321,16 @@ export const CHANGELOG = [
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
   {
+    id: 'highlight-2026-12-23-move-in-date',
+    date: '2026-12-23',
+    tag: '개선',
+    title: '입주 전에는 납부일 경과로 세지 않아요',
+    items: [
+      '입주일(없으면 계약 시작일) 전에는 청구·납부일 경과·오늘 할 일·알림에서 빠지고 입주한 달부터 계산해요.',
+      '호실 상세의 계약 기간에서 입주일을 확인하고 고칠 수 있어요.',
+    ],
+  },
+  {
     id: 'highlight-2026-12-23-contract-pdf',
     date: '2026-12-23',
     tag: '새 기능',

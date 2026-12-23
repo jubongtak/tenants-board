@@ -1318,20 +1318,23 @@ export default function App() {
         return;
       }
 
-      const billed = calcBillingAmounts({ rent: rentAmount, maintenanceFee: maintFee, vatMode });
-      await db.from('rent_invoices_payments').insert({
-        user_id: ownerUserId,
-        lease_id: leaseRow.id,
-        year_month: currentYearMonth,
-        is_paid: false,
-        paid_date: null,
-        paid_amount: null,
-        supply_amount: billed.supplyAmount,
-        vat_amount: billed.vatAmount,
-        maintenance_fee: maintFee,
-        total_amount: billed.totalAmount,
-        tax_invoice_status: 'unissued',
-      });
+      // 선택한 달이 입주 전이면 청구를 만들지 않음 (입주한 달부터 청구 생성)
+      if (!isBeforeLeaseStart(leaseRow, currentYearMonth)) {
+        const billed = calcBillingAmounts({ rent: rentAmount, maintenanceFee: maintFee, vatMode });
+        await db.from('rent_invoices_payments').insert({
+          user_id: ownerUserId,
+          lease_id: leaseRow.id,
+          year_month: currentYearMonth,
+          is_paid: false,
+          paid_date: null,
+          paid_amount: null,
+          supply_amount: billed.supplyAmount,
+          vat_amount: billed.vatAmount,
+          maintenance_fee: maintFee,
+          total_amount: billed.totalAmount,
+          tax_invoice_status: 'unissued',
+        });
+      }
     }
 
     setSavingNewUnit(false);
@@ -1350,7 +1353,7 @@ export default function App() {
       // 과거 달 + 청구 행 없음('기록 없음')·입주 전 달은 미납·경과·청구 필요 필터에서 제외
       const isNoRecord =
         isPastMonthWithoutRecord(item.activeLease, item.currentPayment, currentYearMonth, todayStr) ||
-        isBeforeLeaseStart(item.activeLease, currentYearMonth);
+        isBeforeLeaseStart(item.activeLease, currentYearMonth, item.currentPayment);
       if (filter === 'pre_billing_due') {
         if (isNoRecord) return false;
         const pb =
@@ -1433,10 +1436,10 @@ export default function App() {
         // '기록 없음'(과거 달·청구 행 없음)은 미납보다 뒤, 공실보다 앞
         const noRecA =
           isPastMonthWithoutRecord(a.activeLease, a.currentPayment, currentYearMonth, todayStr) ||
-          isBeforeLeaseStart(a.activeLease, currentYearMonth);
+          isBeforeLeaseStart(a.activeLease, currentYearMonth, a.currentPayment);
         const noRecB =
           isPastMonthWithoutRecord(b.activeLease, b.currentPayment, currentYearMonth, todayStr) ||
-          isBeforeLeaseStart(b.activeLease, currentYearMonth);
+          isBeforeLeaseStart(b.activeLease, currentYearMonth, b.currentPayment);
         const rankA = !a.activeLease ? 4 : noRecA ? 3 : scA?.isOverdue ? 0 : !scA?.isPaid ? 1 : 2;
         const rankB = !b.activeLease ? 4 : noRecB ? 3 : scB?.isOverdue ? 0 : !scB?.isPaid ? 1 : 2;
         if (rankA !== rankB) return rankA - rankB;
@@ -1566,9 +1569,9 @@ export default function App() {
 
   // 공지 문구 창: 저장된 틀(계정)을 지금 건물·월·대상 호실로 채워 보여 줌. 작성·저장·선택·복사
   function handleCopyAllNoticeList() {
-    // 입주 전 달(계약 시작 월 이전)인 호실은 그 달 공지 대상에서 제외
+    // 입주 전 달(입주일, 없으면 계약 시작일이 속한 월 이전)인 호실은 그 달 공지 대상에서 제외
     const targets = buildingScopedUnits.filter(
-      (u) => u.activeLease && u.tenant && !isBeforeLeaseStart(u.activeLease, currentYearMonth)
+      (u) => u.activeLease && u.tenant && !isBeforeLeaseStart(u.activeLease, currentYearMonth, u.currentPayment)
     );
     if (targets.length === 0) {
       showNotice('공지 문구를 만들 임대 호실이 없습니다.', { tone: 'info' });

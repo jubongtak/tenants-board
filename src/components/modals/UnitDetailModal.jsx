@@ -873,6 +873,22 @@ export default function UnitDetailModal({
                   className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                 />
               </div>
+              <div className="col-span-2">
+                <label htmlFor="detail-move-in-date" className="block text-slate-500 mb-1">
+                  입주일 (선택)
+                </label>
+                <input
+                  id="detail-move-in-date"
+                  type="date"
+                  value={editForm.move_in_date}
+                  onChange={(e) => setEditForm({ ...editForm, move_in_date: e.target.value })}
+                  disabled={!canEditData}
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                />
+                <p className="mt-1 text-[11px] text-slate-500">
+                  입주한 달부터 청구·납부일을 계산합니다. 비워 두면 계약 시작일 기준입니다.
+                </p>
+              </div>
             </div>
             <div className="text-[11px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
               {editTermLabel

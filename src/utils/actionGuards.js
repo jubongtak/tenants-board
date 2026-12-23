@@ -7,7 +7,7 @@ export const FUTURE_PAYMENT_BLOCK_MESSAGE =
 export function getRecordlessMonthBlockMessage(statusKey, { monthLabel = '', startYearMonth = '' } = {}) {
   if (statusKey === 'before_start') {
     const [sy, sm] = String(startYearMonth || '').split('-').map(Number);
-    const startText = sy && sm ? ` (계약 시작 ${sy}년 ${sm}월)` : '';
+    const startText = sy && sm ? ` (입주·계약 시작 ${sy}년 ${sm}월)` : '';
     return `${monthLabel ? `${monthLabel}은(는) ` : ''}입주 전 달입니다${startText}. 입주한 달부터 입금·계산서를 기록할 수 있습니다.`;
   }
   if (statusKey === 'no_record') {
@@ -21,7 +21,7 @@ export function getRecordlessSmsBlockMessage(statusKey, { monthLabel = '', start
   const head = monthLabel ? `${monthLabel}은(는) ` : '';
   if (statusKey === 'before_start') {
     const [sy, sm] = String(startYearMonth || '').split('-').map(Number);
-    const startText = sy && sm ? ` (계약 시작 ${sy}년 ${sm}월)` : '';
+    const startText = sy && sm ? ` (입주·계약 시작 ${sy}년 ${sm}월)` : '';
     return `${head}입주 전 달입니다${startText}. 보낼 청구 내용이 없어 안내 문자를 복사·발송할 수 없습니다.`;
   }
   if (statusKey === 'no_record') {
