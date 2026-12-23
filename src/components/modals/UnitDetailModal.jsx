@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
 import ModalNightHeader from './ModalNightHeader';
 import PdfViewerModal from './PdfViewerModal';
+import PdfThumbnail from '../PdfThumbnail';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import {
   X,
@@ -18,7 +19,6 @@ import {
   CheckCircle2,
   RotateCcw,
   Info,
-  FileText,
   Download,
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
@@ -1473,48 +1473,46 @@ export default function UnitDetailModal({
                         <>
                           <div className="space-y-1.5">
                             {insp.is_pdf && (
-                              <div
-                                data-testid="inspection-pdf-card"
-                                className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2"
-                              >
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <FileText className="w-7 h-7 text-red-500 shrink-0" aria-hidden="true" />
-                                  <div className="min-w-0">
-                                    <span className="inline-block px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">
-                                      PDF
-                                    </span>
-                                    <div className="text-[10px] text-slate-500 mt-0.5">
-                                      {formatFileSize(insp.file_size) || '용량 정보 없음'}
-                                    </div>
-                                  </div>
-                                </div>
-                                {insp.photo_url ? (
-                                  <div className="grid grid-cols-2 gap-1.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setPdfViewInspection(insp)}
-                                      aria-label={`${insp.title} PDF 보기`}
-                                      className="inline-flex whitespace-nowrap px-1 items-center justify-center gap-1 min-h-[32px] rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-slate-100 cursor-pointer"
-                                    >
-                                      <ZoomIn className="hidden sm:block w-3 h-3 shrink-0" aria-hidden="true" />
-                                      보기
-                                    </button>
+                              <div data-testid="inspection-pdf-card" className="space-y-1.5">
+                                {/* 첫 쪽 미리보기: 상세 창을 열면 바로 보이고, 누르면 전체 보기 */}
+                                <button
+                                  type="button"
+                                  onClick={() => setPdfViewInspection(insp)}
+                                  disabled={!insp.photo_url}
+                                  aria-label={`${insp.title} PDF 보기`}
+                                  title="눌러서 PDF 전체 보기"
+                                  className="group relative block w-full overflow-hidden rounded-xl border border-slate-100 bg-slate-100 cursor-zoom-in disabled:cursor-default"
+                                >
+                                  <PdfThumbnail
+                                    cacheKey={insp.photo_path}
+                                    url={insp.photo_url}
+                                    title={insp.title}
+                                  />
+                                  <span className="absolute left-1.5 top-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">
+                                    PDF
+                                  </span>
+                                  <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-medium">
+                                    <ZoomIn className="w-3 h-3" aria-hidden="true" />
+                                    <span>보기</span>
+                                  </span>
+                                </button>
+                                <div className="flex items-center justify-between gap-1 text-[10px] text-slate-500">
+                                  <span>{formatFileSize(insp.file_size) || '용량 정보 없음'}</span>
+                                  {insp.photo_url ? (
                                     <a
                                       href={insp.download_url || insp.photo_url}
                                       download={`${insp.title || '계약서'}.pdf`}
                                       rel="noopener noreferrer"
                                       aria-label={`${insp.title} PDF 내려받기`}
-                                      className="inline-flex whitespace-nowrap px-1 items-center justify-center gap-1 min-h-[32px] rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-slate-100"
+                                      className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700 font-semibold whitespace-nowrap hover:bg-slate-100"
                                     >
-                                      <Download className="hidden sm:block w-3 h-3 shrink-0" aria-hidden="true" />
+                                      <Download className="w-3 h-3" aria-hidden="true" />
                                       내려받기
                                     </a>
-                                  </div>
-                                ) : (
-                                  <div className="text-[10px] text-slate-500">
-                                    파일 주소를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.
-                                  </div>
-                                )}
+                                  ) : (
+                                    <span>파일 주소를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.</span>
+                                  )}
+                                </div>
                               </div>
                             )}
                             {insp.photo_url && !insp.is_pdf && (

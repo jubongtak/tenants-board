@@ -1,29 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { X, Download, ExternalLink, Loader2 } from 'lucide-react';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
+import { loadPdfjs, getPdfDocumentParams } from '../../utils/pdfjsLoader';
 
 // 계약서·특약 PDF 앱 안 보기
 // - 휴대폰 브라우저·카카오톡 인앱처럼 PDF 뷰어가 없는 환경에서도 내용을 볼 수 있도록 페이지를 그림으로 그려 보여 줌
-// - pdf.js(pdfjs-dist)는 이 창을 열 때만 불러옴 (첫 화면 용량에 영향 없음)
+// - pdf.js 불러오기·공통 설정은 utils/pdfjsLoader.js
 // - 파일은 1시간짜리 서명 URL(체험 모드는 브라우저 메모리 주소)에서 읽기만 함. 페이지를 그림으로만 그리며 PDF 안의 스크립트·양식은 실행하지 않음
 export const PDF_VIEWER_MAX_PAGES = 30;
-
-let pdfjsPromise = null;
-function loadPdfjs() {
-  if (!pdfjsPromise) {
-    pdfjsPromise = Promise.all([
-      import('pdfjs-dist'),
-      import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
-    ]).then(([pdfjs, worker]) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-      return pdfjs;
-    });
-    pdfjsPromise.catch(() => {
-      pdfjsPromise = null;
-    });
-  }
-  return pdfjsPromise;
-}
 
 export default function PdfViewerModal({ url, downloadUrl, title, onClose }) {
   const dialogRef = useRef(null);
@@ -45,16 +29,7 @@ export default function PdfViewerModal({ url, downloadUrl, title, onClose }) {
       try {
         const pdfjs = await loadPdfjs();
         if (cancelled) return;
-        // 한글 글꼴(cMap)·기본 글꼴·스캔 이미지 해독(wasm)·색상 프로필은 같은 사이트의 public/pdfjs 에서 읽음
-        const base = `${import.meta.env?.BASE_URL || '/'}pdfjs/`;
-        loadingTask = pdfjs.getDocument({
-          url,
-          cMapUrl: `${base}cmaps/`,
-          cMapPacked: true,
-          standardFontDataUrl: `${base}standard_fonts/`,
-          wasmUrl: `${base}wasm/`,
-          iccUrl: `${base}iccs/`,
-        });
+        loadingTask = pdfjs.getDocument(getPdfDocumentParams(url));
         const pdfDoc = await loadingTask.promise;
         if (cancelled) return;
         setPageCount(pdfDoc.numPages);

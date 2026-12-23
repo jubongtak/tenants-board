@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-23-pdf-card-thumbnail',
+    date: '2026-12-23',
+    tag: '개선',
+    title: 'PDF 카드에 첫 쪽 미리보기',
+    items: [
+      '계약·현장 사진에서 PDF도 사진처럼 첫 쪽이 바로 보여요. 누르면 전체 쪽을 크게 볼 수 있어요.',
+    ],
+  },
+  {
     id: '2026-12-23-pdf-in-app-viewer',
     date: '2026-12-23',
     tag: '개선',
