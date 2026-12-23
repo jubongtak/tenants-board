@@ -52,6 +52,27 @@ function isImageFile(file) {
   return /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(file?.name || '');
 }
 
+// 형식 정보가 비어 있거나 비표준인 원본 이미지의 형식을 확장자로 보정 (일부 기기의 HEIC 등)
+// - 비워 두면 Storage에 application/octet-stream 으로 전달되어 버킷 허용 형식 제한에 막힘
+const IMAGE_MIME_BY_EXTENSION = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  bmp: 'image/bmp',
+};
+
+function withImageMimeType(file) {
+  if (file.type && file.type !== 'image/jpg') return file;
+  const ext = (file.name || '').split('.').pop().toLowerCase();
+  const type = file.type === 'image/jpg' ? 'image/jpeg' : IMAGE_MIME_BY_EXTENSION[ext];
+  if (!type) return file;
+  return new File([file], file.name, { type, lastModified: file.lastModified });
+}
+
 // 파일 선택 직후 검사: 장수·용량·형식. 문제가 있으면 error 문구를 돌려줍니다.
 // - options.allowPdf: 계약서·특약 분류일 때 true (PDF 허용)
 export function validatePhotoSelection(files, existingCount = 0, options = {}) {
@@ -175,7 +196,7 @@ export async function prepareInspectionPhoto(file, options = {}) {
   }
 
   const fallback = () => {
-    if (file.size <= PHOTO_FALLBACK_MAX_BYTES) return file;
+    if (file.size <= PHOTO_FALLBACK_MAX_BYTES) return withImageMimeType(file);
     throw new Error(
       `이 사진(${file.name})은 자동 압축할 수 없는 형식이라 ${formatMb(
         PHOTO_FALLBACK_MAX_BYTES
@@ -213,7 +234,7 @@ export async function prepareInspectionPhoto(file, options = {}) {
 
   // 이미 작은 JPEG 이라 압축본이 더 크면 원본 유지
   const isJpeg = /^image\/jpe?g$/i.test(file.type || '');
-  if (isJpeg && scale === 1 && blob.size >= file.size) return file;
+  if (isJpeg && scale === 1 && blob.size >= file.size) return withImageMimeType(file);
 
   return new File([blob], toJpegName(file.name), { type: 'image/jpeg', lastModified: Date.now() });
 }
