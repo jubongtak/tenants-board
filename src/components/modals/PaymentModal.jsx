@@ -3,7 +3,7 @@ import ModalNightHeader from './ModalNightHeader';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { RotateCcw, CalendarCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
-import { formatKoreanAmountPreview } from '../../utils/leaseHelpers';
+import { formatKoreanAmountPreview, getPartialPaymentInfo } from '../../utils/leaseHelpers';
 import {
   formatAmountInput,
   parseAmountInput,
@@ -61,7 +61,10 @@ export default function PaymentModal({
   const expectedTotal = Number(paymentModalItem.currentPayment?.total_amount || 0);
   const numericPaidAmount = paidAmountInput === '' ? 0 : Number(paidAmountInput);
   const safePaidAmount = Number.isNaN(numericPaidAmount) ? 0 : numericPaidAmount;
-  const diffAmount = safePaidAmount - expectedTotal;
+  // 일부 입금된 달: 입력칸은 '이번 입금액', 저장 시 이전 입금액과 합산
+  const partialInfo = getPartialPaymentInfo(paymentModalItem.currentPayment);
+  const previousPaid = partialInfo?.paidAmount || 0;
+  const diffAmount = previousPaid + safePaidAmount - expectedTotal;
 
   const moveInDate = paymentModalItem.activeLease?.move_in_date || '';
   const scheduledDate = getScheduledDateStr(paymentModalItem);
@@ -156,16 +159,31 @@ export default function PaymentModal({
 
           <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label className="font-semibold text-slate-700">실제 입금액 (원)</label>
+              <label className="font-semibold text-slate-700">
+                {partialInfo ? '이번 입금액 (원)' : '실제 입금액 (원)'}
+              </label>
               <span className="text-xs font-bold text-blue-700 tabular-nums">
                 {formatKoreanAmountPreview(paidAmountInput)}
               </span>
             </div>
 
+            {partialInfo && (
+              <p
+                data-testid="payment-partial-info"
+                className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 tabular-nums"
+              >
+                이전 일부 입금 {partialInfo.paidAmount.toLocaleString()}원
+                {paymentModalItem.currentPayment?.paid_date
+                  ? ` (${formatMonthDay(paymentModalItem.currentPayment.paid_date)})`
+                  : ''}{' '}
+                · 남은 금액 {partialInfo.balance.toLocaleString()}원
+              </p>
+            )}
+
             <div className="flex items-center gap-1.5">
               <input
                 {...AMOUNT_INPUT_PROPS}
-                aria-label="실제 입금액 (원)"
+                aria-label={partialInfo ? '이번 입금액 (원)' : '실제 입금액 (원)'}
                 value={formatAmountInput(paidAmountInput)}
                 onChange={(e) => setPaidAmountInput(parseAmountInput(e.target.value))}
                 required
@@ -173,12 +191,12 @@ export default function PaymentModal({
               />
               <button
                 type="button"
-                onClick={() => setPaidAmountInput(expectedTotal)}
-                title="청구액으로 맞추기"
+                onClick={() => setPaidAmountInput(partialInfo ? partialInfo.balance : expectedTotal)}
+                title={partialInfo ? '남은 금액으로 맞추기' : '청구액으로 맞추기'}
                 className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-900 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
                 <RotateCcw className="w-3 h-3" />
-                <span>청구액</span>
+                <span>{partialInfo ? '남은 금액' : '청구액'}</span>
               </button>
             </div>
 
@@ -212,7 +230,7 @@ export default function PaymentModal({
                 </span>
               ) : (
                 <span className="font-semibold text-amber-700 tabular-nums">
-                  {diffAmount.toLocaleString()}원 미달 입금
+                  남은 금액 {Math.abs(diffAmount).toLocaleString()}원 · 일부 입금으로 기록
                 </span>
               )}
             </div>
@@ -240,17 +258,19 @@ export default function PaymentModal({
               ? '저장 중...'
               : isAlreadyPaid
               ? '입금내역 수정 저장'
+              : diffAmount < 0
+              ? '일부 입금으로 기록하기'
               : '입금 완료로 기록하기'}
           </button>
 
-          {isAlreadyPaid && (
+          {(isAlreadyPaid || partialInfo) && (
             <button
               type="button"
               disabled={savingPayment}
               onClick={onCancelPayment}
               className="w-full min-h-[40px] py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition cursor-pointer"
             >
-              입금 취소 (입금 전 상태로 되돌리기)
+              {partialInfo ? '일부 입금 기록 취소 (입금 전 상태로 되돌리기)' : '입금 취소 (입금 전 상태로 되돌리기)'}
             </button>
           )}
         </div>

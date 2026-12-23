@@ -22,6 +22,8 @@ import {
   isPastMonthWithoutRecord,
   isFutureYearMonth,
   isBeforeLeaseStart,
+  getPartialPaymentInfo,
+  formatPartialBalanceText,
 } from '../utils/leaseHelpers';
 import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
 import { FUTURE_PAYMENT_BLOCK_MESSAGE, getRecordlessMonthBlockMessage } from '../utils/actionGuards';
@@ -272,6 +274,7 @@ export default function useBillingAndDashboard({
     let awaitingCount = 0;
     let taxNeededCount = 0;
     let beforeStartCount = 0;
+    let partialCount = 0;
 
     buildingScopedUnits.forEach((item) => {
       if (item.status === 'leased' && item.activeLease) {
@@ -328,13 +331,20 @@ export default function useBillingAndDashboard({
               : totalBilled;
         } else {
           unpaidCount += 1;
+          // 일부 입금: 받은 금액은 입금 금액에, 잔액만 경과·예정 금액에 더함 (청구 합계는 그대로)
+          const partial = getPartialPaymentInfo(item.currentPayment);
+          if (partial) {
+            partialCount += 1;
+            paidAmountSum += partial.paidAmount;
+          }
+          const outstanding = partial ? partial.balance : totalBilled;
           if (status.key === 'overdue') {
             overdueCount += 1;
-            overdueAmountSum += totalBilled;
+            overdueAmountSum += outstanding;
           } else {
             if (status.key === 'awaiting') awaitingCount += 1;
             else scheduledCount += 1;
-            scheduledAmountSum += totalBilled;
+            scheduledAmountSum += outstanding;
           }
         }
 
@@ -388,6 +398,7 @@ export default function useBillingAndDashboard({
       awaitingCount,
       taxNeededCount,
       beforeStartCount,
+      partialCount,
       collectionRate,
     };
   }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr, expiryLeadDays]);
@@ -439,14 +450,21 @@ export default function useBillingAndDashboard({
         // 입주 전 달(계약 시작 월 이전)에 남은 청구 행은 경과·발행필요로 세지 않음
         const st = getMonthPaymentStatus(lease, payment, ym, y, m, todayStr);
         if (!st || isRecordlessStatusKey(st.key)) return;
+        // 일부 입금된 달은 잔액만 경과 금액으로 셈
+        const partial = getPartialPaymentInfo(payment);
+        const partialText = partial ? ` · ${formatPartialBalanceText(partial)}` : '';
         if (st.key === 'overdue') {
           overdueCount += 1;
-          const amount = getUnitBillingSummary(lease, payment, ym).totalAmount;
+          const amount = partial
+            ? partial.balance
+            : getUnitBillingSummary(lease, payment, ym).totalAmount;
           overdueAmountSum += amount;
           overdueItems.push({
             ...base,
             yearMonth: ym,
-            statusLabel: st.overdueDays > 0 ? `납부일 경과 ${st.overdueDays}일` : '납부일 경과',
+            statusLabel: `${
+              st.overdueDays > 0 ? `납부일 경과 ${st.overdueDays}일` : '납부일 경과'
+            }${partialText}`,
             amount,
           });
         }
@@ -462,7 +480,7 @@ export default function useBillingAndDashboard({
           dueSoonItems.push({
             ...base,
             yearMonth: ym,
-            statusLabel: `${st.label} · 납부일 ${formatMonthDay(due)}`,
+            statusLabel: `${st.label} · 납부일 ${formatMonthDay(due)}${partialText}`,
           });
         }
         const taxStatus = getMonthTaxStatus(lease, payment, st.key, st.preBilling);
@@ -998,8 +1016,14 @@ export default function useBillingAndDashboard({
         taxStatusText,
       });
       setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
+      // 일부 입금된 달은 남은 금액을 '이번 입금액' 기본값으로
+      const partialInfo = getPartialPaymentInfo(payment);
       setPaidAmountInput(
-        payment.paid_amount != null ? Number(payment.paid_amount) : Number(payment.total_amount || 0)
+        partialInfo
+          ? partialInfo.balance
+          : payment.paid_amount != null
+            ? Number(payment.paid_amount)
+            : Number(payment.total_amount || 0)
       );
     },
     [
@@ -1098,29 +1122,63 @@ export default function useBillingAndDashboard({
     async (e) => {
       e.preventDefault();
       if (!paymentModalItem?.currentPayment || !paidDateInput) return;
-      setSavingPayment(true);
 
-      const finalPaidAmount =
+      const currentPayment = paymentModalItem.currentPayment;
+      const billedTotal = Number(currentPayment.total_amount || 0);
+      // 일부 입금된 달: 입력값은 '이번 입금액'이고 이전 입금액과 합산해 저장
+      const partialBefore = getPartialPaymentInfo(currentPayment);
+      const enteredAmount =
         paidAmountInput !== '' && !Number.isNaN(Number(paidAmountInput))
           ? Number(paidAmountInput)
-          : Number(paymentModalItem.currentPayment.total_amount || 0);
+          : partialBefore
+            ? partialBefore.balance
+            : billedTotal;
+      if (!(enteredAmount > 0) && billedTotal > 0) {
+        showNotice('0원보다 큰 입금액을 입력해 주세요.', { title: '입금액을 확인해 주세요' });
+        return;
+      }
+      const finalPaidAmount = (partialBefore?.paidAmount || 0) + enteredAmount;
+      // 청구액 이상이면 입금완료, 모자라면 일부 입금(is_paid=false 유지, 받은 금액 합계 기록)
+      const isFullyPaid = finalPaidAmount >= billedTotal;
+      const remaining = Math.max(0, billedTotal - finalPaidAmount);
 
-      const alreadyBilled = paymentModalItem.currentPayment.tax_invoice_status === 'issued';
+      // 이미 입금완료인 달을 청구액보다 적게 고치면 일부 입금으로 바뀜 → 확인 후 진행
+      if (currentPayment.is_paid && !isFullyPaid) {
+        const ok = await showConfirm({
+          title: '일부 입금으로 바꿀까요?',
+          message: [
+            `입금액 ${finalPaidAmount.toLocaleString()}원이 청구액 ${billedTotal.toLocaleString()}원보다 적습니다.`,
+            `저장하면 입금완료가 해제되고 남은 금액 ${remaining.toLocaleString()}원이 입금대기·납부일 경과에 다시 잡힙니다.`,
+          ].join('\n'),
+          confirmLabel: '일부 입금으로 저장',
+          cancelLabel: '다시 확인',
+          tone: 'warning',
+        });
+        if (!ok) return;
+      }
+
+      setSavingPayment(true);
+
+      const alreadyBilled = currentPayment.tax_invoice_status === 'issued';
       const shouldOpenTax =
-        !alreadyBilled && paymentModalItem.currentPayment.tax_invoice_status === 'unissued';
+        isFullyPaid && !alreadyBilled && currentPayment.tax_invoice_status === 'unissued';
       const targetUnitId = paymentModalItem.id;
       const targetUnitNo = paymentModalItem.unit_no;
 
       const { error } = await db
         .from('rent_invoices_payments')
-        .update({ is_paid: true, paid_date: paidDateInput, paid_amount: finalPaidAmount })
-        .eq('id', paymentModalItem.currentPayment.id);
+        .update({ is_paid: isFullyPaid, paid_date: paidDateInput, paid_amount: finalPaidAmount })
+        .eq('id', currentPayment.id);
 
       setSavingPayment(false);
       if (!error) {
         setPaymentModalItem(null);
         const refreshedUnits = await fetchDashboardData();
-        showToast(`${targetUnitNo} 입금이 확인되었습니다.`);
+        showToast(
+          isFullyPaid
+            ? `${targetUnitNo} 입금이 확인되었습니다.`
+            : `${targetUnitNo} 일부 입금 ${enteredAmount.toLocaleString()}원을 기록했습니다. 남은 금액 ${remaining.toLocaleString()}원`
+        );
         if (shouldOpenTax) {
           const latestItem =
             refreshedUnits.find((u) => u.id === targetUnitId) || {

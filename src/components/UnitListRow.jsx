@@ -2,6 +2,8 @@ import React from 'react';
 import { Settings, CheckCircle2, Clock, Building2, MessageSquare, FileText } from 'lucide-react';
 import {
   getUnitBillingSummary,
+  getPartialPaymentInfo,
+  formatPartialBalanceText,
   getScheduledRentSyncInfo,
   getLeaseRenewalInfo,
   isFutureYearMonth,
@@ -76,6 +78,8 @@ export default function UnitListRow({
   );
   const scheduledRentSync = getScheduledRentSyncInfo(lease, payment, currentYearMonth);
   const isPaid = Boolean(payment?.is_paid);
+  // 일부 입금: 상태(입금대기·납부일 경과)는 그대로, 잔액을 함께 표시
+  const partialText = formatPartialBalanceText(getPartialPaymentInfo(payment));
   // 미래 달 미입금: 버튼은 눌리되(무반응 방지) 입금 처리 대신 사유 안내
   const isFutureUnpaid = !isPaid && isFutureYearMonth(currentYearMonth, todayStr);
   // 입주 전·기록 없음 달: 입금확인을 눌러도 청구 행을 만들지 않고 사유만 안내 (버튼은 흐리게)
@@ -216,6 +220,14 @@ export default function UnitListRow({
           {isOverdue && (
             <span className={`${BADGE_BASE} bg-rose-50 text-rose-700 border border-rose-200`}>
               납부일 경과 {status.overdueDays}일
+            </span>
+          )}
+          {partialText && (
+            <span
+              data-testid="unit-partial-balance"
+              className={`${BADGE_BASE} bg-amber-50 text-amber-800 border border-amber-200 tabular-nums`}
+            >
+              {partialText}
             </span>
           )}
           {lease?.next_rent_agreed && (

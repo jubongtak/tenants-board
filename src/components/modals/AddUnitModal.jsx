@@ -13,6 +13,8 @@ import {
   getTermEndDateStr,
   getTermMonthsBetween,
   formatLeaseTermLabel,
+  IMPLIED_RENEWAL_MONTHS,
+  RENEWAL_REFERENCE_NOTE,
   LEASE_TERM_OPTIONS,
   getEndDateLabel,
   isPresetTermMonths,
@@ -934,7 +936,9 @@ export default function AddUnitModal({
                       isPresetTermMonths(newTermMonths)
                         ? `${newTermLabel} 계약`
                         : `계약 기간 ${newTermLabel} (직접 입력)`
-                    } · 만기 전 별도 언급이 없으면 ${newTermLabel} 단위로 묵시적 갱신 처리됩니다.`
+                    } · 만기 전 별도 언급이 없으면 ${formatLeaseTermLabel(
+                      IMPLIED_RENEWAL_MONTHS
+                    )} 단위로 묵시적 갱신 처리됩니다. (${RENEWAL_REFERENCE_NOTE})`
                   : '만기일은 계약 시작일 이후로 입력해 주세요. (미입력 시 1년 계약으로 저장)'}
               </div>
             </>

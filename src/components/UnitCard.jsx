@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import {
   getUnitBillingSummary,
+  getPartialPaymentInfo,
+  formatPartialBalanceText,
   getScheduledRentSyncInfo,
   formatPhoneDisplay,
   getLeaseRenewalInfo,
@@ -77,6 +79,8 @@ export default function UnitCard({
   const scheduledRentSync = getScheduledRentSyncInfo(lease, payment, currentYearMonth);
 
   const isPaid = Boolean(payment?.is_paid);
+  // 일부 입금: 상태(입금대기·납부일 경과)는 그대로, 잔액을 함께 표시
+  const partialText = formatPartialBalanceText(getPartialPaymentInfo(payment));
   // 미래 달 미입금: 버튼은 눌리되(무반응 방지) 입금 처리 대신 사유 안내
   const isFutureUnpaid = !isPaid && isFutureYearMonth(currentYearMonth, todayStr);
   // 입주 전·기록 없음 달: 입금확인을 눌러도 청구 행을 만들지 않고 사유만 안내 (버튼은 흐리게)
@@ -295,6 +299,14 @@ export default function UnitCard({
                   ) : null}
                   <span>{status.label}</span>
                 </span>
+              )}
+              {partialText && (
+                <div
+                  data-testid="unit-partial-balance"
+                  className="text-[11px] font-bold text-amber-800 whitespace-nowrap tabular-nums"
+                >
+                  {partialText}
+                </div>
               )}
               <div className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
                 {taxStatusText}

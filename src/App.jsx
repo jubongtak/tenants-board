@@ -16,6 +16,7 @@ import {
   formatDateYmd,
   calcBillingAmounts,
   getUnitBillingSummary,
+  getPartialPaymentInfo,
   compareUnitNo,
   getPaymentScheduleInfo,
   getLeaseRenewalInfo,
@@ -1111,9 +1112,12 @@ export default function App() {
             startYearMonth: monthStatus.startYearMonth,
           })
         : '';
+    // 일부 입금이 있으면 문자에 청구 금액·입금 확인·남은 금액 3줄로 표시
+    const partialPaidAmount = getPartialPaymentInfo(item.currentPayment)?.paidAmount || 0;
     setSmsModalItem({
       ...item,
       computedTotalAmount: totalAmount,
+      partialPaidAmount,
       computedMaintenanceFee: displayedMaint,
       scheduleInfo: schedule,
       isTaxIssued,
@@ -1133,6 +1137,7 @@ export default function App() {
         payDay: schedule?.payDay || null,
         overdueDays: schedule?.overdueDays || 0,
         bankAccount: formatBankAccountText(userSettings),
+        partialPaidAmount,
       })
     );
     setSmsCopied(false);
@@ -1164,6 +1169,7 @@ export default function App() {
         payDay: smsModalItem.scheduleInfo?.payDay || null,
         overdueDays: smsModalItem.scheduleInfo?.overdueDays || 0,
         bankAccount: formatBankAccountText(userSettings),
+        partialPaidAmount: smsModalItem.partialPaidAmount || 0,
       })
     );
     setSmsCopied(false);

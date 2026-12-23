@@ -27,6 +27,8 @@ import {
   getTermEndDateStr,
   getTermMonthsBetween,
   formatLeaseTermLabel,
+  IMPLIED_RENEWAL_MONTHS,
+  RENEWAL_REFERENCE_NOTE,
   LEASE_TERM_OPTIONS,
   isPresetTermMonths,
   getEndDateLabel,
@@ -259,29 +261,24 @@ export default function UnitDetailModal({
     !editForm.term_dirty && !editForm.has_term_anchor && editForm.base_term_source === 'default';
   const isEditTermSpan =
     !editForm.term_dirty && !editForm.has_term_anchor && editForm.base_term_source === 'span';
-  // 묵시적 갱신 계산 단위 (기간을 바꾸지 않은 'span' 계약만 기본 1년, 그 밖에는 계약 기간과 같음)
-  const editRenewalLabel = isEditTermSpan
-    ? formatLeaseTermLabel(editForm.base_renewal_months)
-    : editTermLabel;
+  // 묵시적 갱신 계산 단위: 계약 기간과 관계없이 1년 (상가·오피스 기준 참고용)
+  const editRenewalLabel = formatLeaseTermLabel(IMPLIED_RENEWAL_MONTHS);
 
   // 상단 안내 박스: 1년/2년은 'N년 단위 계약', 직접 입력 기간은 '계약 기간 …(직접 입력)'
   // 계약일~만기일이 12·24개월 외 기간인 기존 계약(source 'span'): 실제 기간 표시 + 갱신 단위 1년 안내
   const isSpanTerm = detailRenewalInfo?.termSource === 'span';
+  // 계약 기간 표시는 contractTerm*, 묵시적 갱신은 항상 1년 단위(termLabel)
   const renewalHeadline = detailRenewalInfo
     ? isSpanTerm
       ? `계약 기간 ${detailRenewalInfo.contractTermLabel} (계약일~만기일)`
-      : detailRenewalInfo.isPresetTerm
-      ? `${detailRenewalInfo.termLabel} 단위 계약`
-      : `계약 기간 ${detailRenewalInfo.termLabel} (직접 입력)`
+      : isPresetTermMonths(detailRenewalInfo.contractTermMonths)
+      ? `${detailRenewalInfo.contractTermLabel} 계약`
+      : `계약 기간 ${detailRenewalInfo.contractTermLabel} (직접 입력)`
     : '';
   const renewalStatus = detailRenewalInfo
     ? detailRenewalInfo.isAutoRenewed
-      ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중 (${detailRenewalInfo.termLabel} 단위)`
-      : isSpanTerm
-      ? `최초 계약 기간 중 · 만기 후 ${detailRenewalInfo.termLabel} 단위 묵시적 갱신`
-      : detailRenewalInfo.isPresetTerm
-      ? `기본 ${detailRenewalInfo.termLabel} 계약 기간 중`
-      : '최초 계약 기간 중'
+      ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중 (${detailRenewalInfo.termLabel} 단위 · ${RENEWAL_REFERENCE_NOTE})`
+      : `최초 계약 기간 중 · 만기 후 ${detailRenewalInfo.termLabel} 단위 묵시적 갱신 (${RENEWAL_REFERENCE_NOTE})`
     : '';
 
   function selectEditTerm(opt) {
@@ -839,7 +836,7 @@ export default function UnitDetailModal({
                       : `계약 기간 ${editTermLabel} (직접 입력)`
                   } · 만기 후 ${editRenewalLabel} 단위로 묵시적 갱신 계산${
                     isEditTermDefault ? ' (기존 계약 기본값)' : ''
-                  }`
+                  } · ${RENEWAL_REFERENCE_NOTE}`
                 : '만기일은 계약 시작일 이후로 입력해 주세요.'}
             </div>
 

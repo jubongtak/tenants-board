@@ -84,24 +84,30 @@ export function getTermMonthsBetween(startStr, endStr) {
 // 2) start_date 가 없으면 contract_date ~ end_date 가 정확히 1년 또는 2년(전날 만기 포함)일 때만 그 기간으로 인정
 //    (이전 화면에서 만기일만 2년으로 바꾼 계약 대응. 그 밖의 값은 만기일을 현재 기간 끝으로 관리한 것일 수 있어 제외)
 // 3) start_date 가 없고 contract_date ~ end_date 가 그 밖의 '딱 떨어지는' 기간(예: 5년 = 60개월)이면
-//    계약 기간은 실제 기간으로 표시하되, 묵시적 갱신 단위는 기존과 같이 기본 1년으로 유지 (source 'span')
+//    계약 기간은 실제 기간으로 표시 (source 'span')
 // 4) 그 밖에는 기본 1년
 // - months: 계약 기간(표시용), renewalMonths: 묵시적 갱신 계산 단위
+// - 묵시적 갱신 단위는 계약 기간과 관계없이 1년 (상가건물 임대차보호법 제10조 제4항 '존속기간은 1년으로 본다').
+//   2년 계약도 만기 후에는 1년씩 갱신으로 계산. 상가·오피스 기준 참고용 계산이며 화면에도 그렇게 안내
+export const IMPLIED_RENEWAL_MONTHS = 12;
+export const RENEWAL_REFERENCE_NOTE = '상가·오피스 기준 참고용';
 export function getLeaseTermInfo(lease) {
   if (lease?.start_date && lease?.end_date) {
     const months = getTermMonthsBetween(lease.start_date, lease.end_date);
-    if (months) return { months, renewalMonths: months, source: 'anchor' };
+    if (months) return { months, renewalMonths: IMPLIED_RENEWAL_MONTHS, source: 'anchor' };
   }
   if (lease?.contract_date && lease?.end_date) {
     const months = getTermMonthsBetween(lease.contract_date, lease.end_date);
-    if (months === 12 || months === 24) return { months, renewalMonths: months, source: 'inferred' };
+    if (months === 12 || months === 24) {
+      return { months, renewalMonths: IMPLIED_RENEWAL_MONTHS, source: 'inferred' };
+    }
     if (months && isExactTermSpan(lease.contract_date, lease.end_date, months)) {
-      return { months, renewalMonths: DEFAULT_LEASE_TERM_MONTHS, source: 'span' };
+      return { months, renewalMonths: IMPLIED_RENEWAL_MONTHS, source: 'span' };
     }
   }
   return {
     months: DEFAULT_LEASE_TERM_MONTHS,
-    renewalMonths: DEFAULT_LEASE_TERM_MONTHS,
+    renewalMonths: IMPLIED_RENEWAL_MONTHS,
     source: 'default',
   };
 }
@@ -150,6 +156,29 @@ export function getTaxInvoiceDisplayStatus(payment) {
   const status = payment?.tax_invoice_status || 'unissued';
   if (status === 'prepaid_skip') return payment?.is_paid ? 'needs_check' : 'unissued';
   return status;
+}
+
+// ─── 일부 입금 ─────────────────────────────────────────────────────
+// 청구액보다 적게 받은 달은 is_paid=false 그대로 두고 paid_amount 에 지금까지 받은 금액 합계를 기록한다.
+// (DB 스키마 변경 없음. 완납되면 is_paid=true) 상태 판정은 기존대로 입금대기·납부일 경과를 따르고,
+// 화면·집계는 청구액 대신 잔액을 쓴다.
+export function getPartialPaymentInfo(payment) {
+  if (!payment || payment.is_paid) return null;
+  const paidAmount = Number(payment.paid_amount || 0);
+  if (!(paidAmount > 0)) return null;
+  const totalAmount = Number(payment.total_amount || 0);
+  return { paidAmount, totalAmount, balance: Math.max(0, totalAmount - paidAmount) };
+}
+
+// 미입금 달의 받을 금액: 일부 입금이 있으면 잔액, 없으면 청구액
+export function getOutstandingAmount(payment, billedTotal) {
+  const partial = getPartialPaymentInfo(payment);
+  return partial ? partial.balance : Number(billedTotal || 0);
+}
+
+export function formatPartialBalanceText(partial) {
+  if (!partial) return '';
+  return `일부 입금 잔액 ${partial.balance.toLocaleString()}원`;
 }
 
 export function isTaxInvoicePending(payment) {
@@ -375,8 +404,8 @@ export function getPaymentScheduleInfo(lease, payment, selectedYear, selectedMon
 export function getLeaseRenewalInfo(lease, todayStr) {
   if (!lease) return null;
 
-  // 갱신 단위 = 해당 계약 기간 (start_date 없는 기존 계약은 1년)
-  // termMonths: 묵시적 갱신 계산 단위, contractTermMonths: 표시용 계약 기간 (source 'span'일 때만 서로 다름)
+  // 최초 만기일(baseEndStr)부터 묵시적 갱신 1년 단위로 이어서 계산
+  // termMonths: 묵시적 갱신 계산 단위(항상 1년), contractTermMonths: 표시용 계약 기간
   const {
     months: contractTermMonths,
     renewalMonths: termMonths,
@@ -384,7 +413,7 @@ export function getLeaseRenewalInfo(lease, todayStr) {
   } = getLeaseTermInfo(lease);
   const baseEndStr =
     lease.end_date ||
-    (lease.contract_date ? addMonthsToDateStr(lease.contract_date, termMonths) : null);
+    (lease.contract_date ? addMonthsToDateStr(lease.contract_date, contractTermMonths) : null);
 
   if (!baseEndStr) return null;
 
@@ -469,6 +498,18 @@ export function stripUnresolvedPlaceholders(text) {
     .join('\n');
 }
 
+// 일부 입금이 있으면 청구 금액·입금 확인·남은 금액 3줄, 없으면 기존 1줄
+function buildSmsAmountLines({ totalAmount, partialPaidAmount = 0, label = '합계 금액' }) {
+  const total = Number(totalAmount || 0);
+  const paid = Number(partialPaidAmount || 0);
+  if (!(paid > 0)) return [`• ${label}: ${total.toLocaleString()}원 (VAT 포함)`];
+  return [
+    `• 청구 금액: ${total.toLocaleString()}원 (VAT 포함)`,
+    `• 입금 확인: ${paid.toLocaleString()}원`,
+    `• 남은 금액: ${Math.max(0, total - paid).toLocaleString()}원`,
+  ];
+}
+
 const RAW_SMS_TEMPLATES = [
   {
     key: 'upcoming',
@@ -482,6 +523,7 @@ const RAW_SMS_TEMPLATES = [
       maintenanceFee = 0,
       payDay,
       bankAccount = '',
+      partialPaidAmount = 0,
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
       const dayText = payDay ? `매월 ${payDay}일` : '이번 달 약정일';
@@ -489,7 +531,7 @@ const RAW_SMS_TEMPLATES = [
       return [
         `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
         `${monthLabel}분 ${chargeLabel} 청구 내역과 일정 공유드립니다.`,
-        `• 합계 금액: ${Number(totalAmount || 0).toLocaleString()}원 (VAT 포함)`,
+        ...buildSmsAmountLines({ totalAmount, partialPaidAmount, label: '합계 금액' }),
         `• 약정 납부일: ${dayText}`,
         ...(bankAccount ? [`• 입금 계좌: ${bankAccount}`] : []),
         `입금 확인 후 전자세금계산서 바로 발행해 드리겠습니다. 늘 번창하세요. 감사합니다.`,
@@ -509,6 +551,7 @@ const RAW_SMS_TEMPLATES = [
       issueDay,
       payDay,
       bankAccount = '',
+      partialPaidAmount = 0,
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
       const issueText = issueDay ? `매월 ${issueDay}일` : '약정일';
@@ -517,6 +560,7 @@ const RAW_SMS_TEMPLATES = [
       return [
         `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
         `${monthLabel}분 ${chargeLabel} ${Number(totalAmount || 0).toLocaleString()}원(VAT 포함) 전자세금계산서를 ${issueText} 기준으로 '청구' 발행해 드렸습니다.`,
+        ...(partialPaidAmount > 0 ? buildSmsAmountLines({ totalAmount, partialPaidAmount }) : []),
         ...(bankAccount ? [`• 입금 계좌: ${bankAccount}`] : []),
         `내역 확인 부탁드리며, 약정된 ${payText} 일정에 맞춰 편하실 때 입금 부탁드립니다. 감사합니다.`,
       ].join('\n');
@@ -534,6 +578,7 @@ const RAW_SMS_TEMPLATES = [
       maintenanceFee = 0,
       payDay,
       bankAccount = '',
+      partialPaidAmount = 0,
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
       const vatAndDay = payDay ? `(VAT 포함, 약정일 매월 ${payDay}일)` : '(VAT 포함)';
@@ -541,7 +586,16 @@ const RAW_SMS_TEMPLATES = [
       return [
         `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
         `바쁘신 중에 정산 일정 확인차 연락드립니다.`,
-        `${monthLabel}분 ${chargeLabel} 합계 ${Number(totalAmount || 0).toLocaleString()}원${vatAndDay} 내역 공유드리니 확인 후 편하실 때 처리 부탁드립니다.`,
+        ...(partialPaidAmount > 0
+          ? [
+              `${monthLabel}분 ${chargeLabel} 일부 입금 감사드리며, 남은 금액 내역 공유드리니 확인 후 편하실 때 처리 부탁드립니다.${
+                payDay ? ` (약정일 매월 ${payDay}일)` : ''
+              }`,
+              ...buildSmsAmountLines({ totalAmount, partialPaidAmount }),
+            ]
+          : [
+              `${monthLabel}분 ${chargeLabel} 합계 ${Number(totalAmount || 0).toLocaleString()}원${vatAndDay} 내역 공유드리니 확인 후 편하실 때 처리 부탁드립니다.`,
+            ]),
         ...(bankAccount ? [`• 입금 계좌: ${bankAccount}`] : []),
         `혹시 이미 입금하셨다면 번거로우시겠지만 짧은 회신 주시면 바로 확인하겠습니다. 감사합니다.`,
       ].join('\n');

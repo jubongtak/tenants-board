@@ -1,7 +1,12 @@
 // 수납 내역 CSV 내보내기 (엑셀 한글 호환: UTF-8 BOM + CRLF)
 // - 내부 DB ID·연락처·이메일·사업자번호 등 민감·비공개 값은 넣지 않음
 // - 수식 인젝션 방지: =, +, -, @, 탭, CR 로 시작하는 문자 셀은 앞에 ' 를 붙여 글자로 취급
-import { compareUnitNo, getUnitBillingSummary } from './leaseHelpers';
+import {
+  compareUnitNo,
+  getUnitBillingSummary,
+  getPartialPaymentInfo,
+  formatPartialBalanceText,
+} from './leaseHelpers';
 import { getMonthPaymentStatus, getMonthTaxStatus, isRecordlessStatusKey } from './statusLabels';
 
 export const PAYMENT_CSV_HEADERS = [
@@ -103,7 +108,15 @@ export function buildPaymentCsvRows({ units, yearMonths, todayStr }) {
       const billing = getUnitBillingSummary(lease, payment, yearMonth);
       const recordless = isRecordlessStatusKey(status?.key);
       const isPaid = status?.key === 'paid';
-      const paidAmount = isPaid ? (payment?.paid_amount != null ? payment.paid_amount : billing.totalAmount) : '';
+      // 일부 입금: 상태 칸에 잔액을 덧붙이고 입금액·입금일 칸에 받은 금액 합계·마지막 입금일 기록 (열 구성은 그대로)
+      const partial = recordless ? null : getPartialPaymentInfo(payment);
+      const paidAmount = isPaid
+        ? payment?.paid_amount != null
+          ? payment.paid_amount
+          : billing.totalAmount
+        : partial
+          ? partial.paidAmount
+          : '';
       rows.push([
         yearMonth,
         buildingName,
@@ -115,9 +128,9 @@ export function buildPaymentCsvRows({ units, yearMonths, todayStr }) {
         numOrBlank(billing.displayedRent),
         numOrBlank(billing.displayedMaint),
         recordless ? '' : numOrBlank(billing.totalAmount),
-        status?.label || '',
+        partial ? `${status?.label || ''} · ${formatPartialBalanceText(partial)}` : status?.label || '',
         numOrBlank(paidAmount),
-        isPaid ? payment?.paid_date || '' : '',
+        isPaid || partial ? payment?.paid_date || '' : '',
         tax?.label || '',
         tax?.key === 'issued' ? payment?.tax_invoice_issued_date || '' : '',
       ]);
