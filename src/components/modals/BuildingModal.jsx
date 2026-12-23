@@ -20,6 +20,7 @@ export default function BuildingModal({
   setNewBuildingAddress,
   savingBuilding,
   isFirstBuilding = false,
+  isEdit = false, // 건물 · 호실 관리에서 기존 건물의 명칭·주소를 고칠 때
   onClose,
   onSubmit,
 }) {
@@ -74,7 +75,8 @@ export default function BuildingModal({
             setLookup({ address, buildingName });
             const current = (nameRef.current || '').trim();
             // 비어 있거나 앞선 검색에서 자동으로 넣은 그대로면 새 주소 기준으로 바꿈 (직접 고친 명칭은 유지)
-            const canReplace = !current || current === autoNameRef.current;
+            // 수정 모드에서는 기존 명칭을 지키기 위해 빈 칸일 때만 채움
+            const canReplace = !current || (!isEdit && current === autoNameRef.current);
             autoNameRef.current = buildingName;
             if (!buildingName) {
               if (canReplace) {
@@ -85,7 +87,7 @@ export default function BuildingModal({
             } else {
               if (canReplace) {
                 setNewBuildingName(buildingName);
-              } else if (current !== buildingName) {
+              } else if (!isEdit && current !== buildingName) {
                 // 주소 검색 레이어를 먼저 닫은 뒤(뒤로가기 기록 정리) 화면 안 확인창으로 물어봄
                 closePostcode();
                 showConfirm({
@@ -113,7 +115,7 @@ export default function BuildingModal({
     return () => {
       cancelled = true;
     };
-  }, [postcodeOpen, setNewBuildingAddress, setNewBuildingName, closePostcode]);
+  }, [postcodeOpen, setNewBuildingAddress, setNewBuildingName, closePostcode, isEdit]);
 
   if (!showBuildingModal) return null;
 
@@ -166,10 +168,12 @@ export default function BuildingModal({
           <div>
             <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
             <h2 id="building-modal-title" className="text-lg font-bold text-slate-900">
-              {isFirstBuilding ? '첫 관리 건물 등록' : '관리 건물 등록'}
+              {isEdit ? '건물 정보 수정' : isFirstBuilding ? '첫 관리 건물 등록' : '관리 건물 등록'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {isFirstBuilding
+              {isEdit
+                ? '건물 명칭과 주소를 고칠 수 있습니다. 주소를 검색해도 입력된 명칭은 바뀌지 않습니다.'
+                : isFirstBuilding
                 ? '주소를 검색하면 건물 명칭이 자동으로 채워집니다. 저장하면 바로 첫 호실·계약 등록으로 이어집니다.'
                 : '주소를 검색하면 건물 명칭이 자동으로 채워집니다.'}
             </p>
@@ -288,7 +292,11 @@ export default function BuildingModal({
         >
           <CheckCircle2 className="w-4 h-4" />
           <span>
-            {savingBuilding
+            {isEdit
+              ? savingBuilding
+                ? '저장 중...'
+                : '수정 내용 저장'
+              : savingBuilding
               ? '등록 중...'
               : isFirstBuilding
               ? '건물 저장 후 첫 호실 등록하기'

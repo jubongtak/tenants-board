@@ -198,7 +198,7 @@ export default function BuildingToolbar({
                       </button>
                       {ownedBuildings.length > 0 && (
                         <p className="px-2 pt-0.5 pb-1 text-center text-[11px] text-slate-500">
-                          건물 삭제는 메뉴(☰) → 건물 · 호실 관리
+                          건물 수정·삭제는 메뉴(☰) → 건물 · 호실 관리
                         </p>
                       )}
                     </div>

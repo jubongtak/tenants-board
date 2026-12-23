@@ -6,6 +6,7 @@ import {
   Trash2,
   ShieldCheck,
   MapPin,
+  Pencil,
 } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { compareUnitNo } from '../../utils/leaseHelpers';
@@ -15,8 +16,11 @@ export default function PropertyManagerModal({
   showPropertyManager,
   buildings = [],
   unitsData = [],
+  memberships = [],
   currentUserId = null,
   selectedBuildingId = 'all',
+  onEditBuilding,
+  onEditUnit,
   onDeleteBuilding,
   onDeleteUnit,
   onClose,
@@ -27,8 +31,7 @@ export default function PropertyManagerModal({
   const dialogRef = useRef(null);
 
   useEffect(() => {
-    if (!showPropertyManager) return;
-    if (buildings.length === 0) {
+    if (!showPropertyManager || buildings.length === 0) {
       setManagerBuildingId('');
       return;
     }
@@ -36,7 +39,8 @@ export default function PropertyManagerModal({
       selectedBuildingId !== 'all' && buildings.some((b) => b.id === selectedBuildingId)
         ? selectedBuildingId
         : buildings[0].id;
-    setManagerBuildingId(matched);
+    // 창이 열려 있는 동안 목록을 다시 불러와도(건물·호실 수정 후) 보고 있던 건물을 유지
+    setManagerBuildingId((prev) => (buildings.some((b) => b.id === prev) ? prev : matched));
   }, [showPropertyManager, buildings, selectedBuildingId]);
 
   const selectedBuilding = useMemo(() => {
@@ -47,6 +51,20 @@ export default function PropertyManagerModal({
   const isBuildingOwner = Boolean(
     selectedBuilding && currentUserId && selectedBuilding.user_id === currentUserId
   );
+
+  // 호실 수정: 소유자 또는 편집 권한(staff) 대리인만. 조회 전용(viewer)은 버튼을 숨김
+  const canEditUnits =
+    isBuildingOwner ||
+    Boolean(
+      selectedBuilding &&
+        currentUserId &&
+        memberships.some(
+          (m) =>
+            m.building_id === selectedBuilding.id &&
+            m.member_user_id === currentUserId &&
+            m.role === 'staff'
+        )
+    );
 
   const buildingUnits = useMemo(() => {
     if (!selectedBuilding) return [];
@@ -156,10 +174,22 @@ export default function PropertyManagerModal({
                     )}
                     <div className="text-[11px] text-slate-500 pt-0.5">
                       등록 호실 {buildingUnits.length}개 ·{' '}
-                      {isBuildingOwner ? '소유자 권한' : '소유자만 삭제 가능'}
+                      {isBuildingOwner ? '소유자 권한' : '건물 수정·삭제는 소유자만 가능'}
                     </div>
                   </div>
 
+                  <div className="flex items-center gap-1.5 shrink-0">
+                  {isBuildingOwner && onEditBuilding && (
+                    <button
+                      type="button"
+                      onClick={() => onEditBuilding(selectedBuilding)}
+                      aria-label={`${selectedBuilding.name} 건물 수정`}
+                      className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold inline-flex items-center gap-1 shrink-0 transition cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>수정</span>
+                    </button>
+                  )}
                   {isBuildingOwner && onDeleteBuilding && (
                     <button
                       type="button"
@@ -173,6 +203,7 @@ export default function PropertyManagerModal({
                       </span>
                     </button>
                   )}
+                  </div>
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 space-y-2">
@@ -212,6 +243,18 @@ export default function PropertyManagerModal({
                               </span>
                             </div>
 
+                            <div className="flex items-center gap-1.5 shrink-0">
+                            {canEditUnits && onEditUnit && (
+                              <button
+                                type="button"
+                                onClick={() => onEditUnit(unit)}
+                                aria-label={`${unit.unit_no} 수정`}
+                                className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 font-bold inline-flex items-center gap-1 shrink-0 transition cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" />
+                                <span>수정</span>
+                              </button>
+                            )}
                             {isBuildingOwner && onDeleteUnit && (
                               <button
                                 type="button"
@@ -225,6 +268,7 @@ export default function PropertyManagerModal({
                                 </span>
                               </button>
                             )}
+                            </div>
                           </div>
                         );
                       })}

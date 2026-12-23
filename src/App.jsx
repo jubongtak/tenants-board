@@ -197,6 +197,8 @@ export default function App() {
   const [memberError, setMemberError] = useState('');
 
   const [showPropertyManager, setShowPropertyManager] = useState(false);
+  // 건물 · 호실 관리에서 수정 중인 건물 { id, name, address, original } (등록 창 입력값과 섞이지 않게 따로 둠)
+  const [editingBuilding, setEditingBuilding] = useState(null);
 
   const [smsModalItem, setSmsModalItem] = useState(null);
   const [smsTemplateKey, setSmsTemplateKey] = useState('overdue');
@@ -378,6 +380,7 @@ export default function App() {
     setSmsModalItem(null);
     setShowAddUnitModal(false);
     setShowPropertyManager(false);
+    setEditingBuilding(null);
     setIsOnboardingUnitFlow(false);
   }, [resetDashboardState, resetDetailModalState]);
 
@@ -852,6 +855,7 @@ export default function App() {
     setShowBuildingModal(false);
     setShowAddUnitModal(false);
     setShowPropertyManager(false);
+    setEditingBuilding(null);
     setIsOnboardingUnitFlow(false);
     setShowMembersModal(false);
     setShowMyPageModal(false);
@@ -947,6 +951,58 @@ export default function App() {
     } else if (error) {
       showNotice('건물을 등록하지 못했습니다. 잠시 후 다시 시도해 주세요.');
     }
+  }
+
+  const setEditBuildingName = useCallback((next) => {
+    setEditingBuilding((prev) =>
+      prev ? { ...prev, name: typeof next === 'function' ? next(prev.name) : next } : prev
+    );
+  }, []);
+  const setEditBuildingAddress = useCallback((next) => {
+    setEditingBuilding((prev) => (prev ? { ...prev, address: next } : prev));
+  }, []);
+
+  function openEditBuilding(building) {
+    if (!building || !currentUserId || building.user_id !== currentUserId) return;
+    const name = building.name || '';
+    const address = building.address || '';
+    setEditingBuilding({ id: building.id, name, address, original: { name, address } });
+  }
+
+  async function handleUpdateBuilding(e) {
+    e.preventDefault();
+    if (!editingBuilding || !currentUserId || savingBuilding) return;
+    const name = editingBuilding.name.trim();
+    const address = editingBuilding.address.trim();
+    if (!name) return;
+    // 바뀐 내용이 없으면 저장 요청 없이 닫음
+    if (name === editingBuilding.original.name && address === editingBuilding.original.address) {
+      setEditingBuilding(null);
+      return;
+    }
+    setSavingBuilding(true);
+    // select().single(): 권한 등으로 한 건도 바뀌지 않으면 오류로 받아 '저장됨'으로 잘못 알리지 않음
+    const { data, error } = await db
+      .from('buildings')
+      .update({ name, address: address || null })
+      .eq('id', editingBuilding.id)
+      .eq('user_id', currentUserId)
+      .select()
+      .single();
+    setSavingBuilding(false);
+    if (error || !data) {
+      showNotice('건물 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    setEditingBuilding(null);
+    await fetchDashboardData();
+    showToast(`"${name}" 건물 정보가 수정되었습니다.`);
+  }
+
+  // 건물 · 호실 관리 → 호실 상세. 지금 고른 건물이 조회 전용이면 편집할 수 있도록 그 호실의 건물로 전환
+  function handleEditUnitFromManager(unit) {
+    if (!canEditData && unit.building_id) setSelectedBuildingId(unit.building_id);
+    openDetailModal(unit);
   }
 
   async function handleDeleteBuilding(building) {
@@ -2329,10 +2385,29 @@ export default function App() {
         unitsData={unitsData}
         currentUserId={currentUserId}
         selectedBuildingId={selectedBuildingId}
+        memberships={memberships}
+        onEditBuilding={openEditBuilding}
+        onEditUnit={handleEditUnitFromManager}
         onDeleteBuilding={handleDeleteBuilding}
         onDeleteUnit={handleDeleteUnit}
         onClose={() => setShowPropertyManager(false)}
       />
+
+      {/* 건물 수정: 관리 창 위에 겹쳐 뜨도록 관리 창 뒤에 둠 */}
+      {editingBuilding && (
+        <BuildingModal
+          key={editingBuilding.id}
+          showBuildingModal
+          isEdit
+          newBuildingName={editingBuilding.name}
+          setNewBuildingName={setEditBuildingName}
+          newBuildingAddress={editingBuilding.address}
+          setNewBuildingAddress={setEditBuildingAddress}
+          savingBuilding={savingBuilding}
+          onClose={() => setEditingBuilding(null)}
+          onSubmit={handleUpdateBuilding}
+        />
+      )}
 
       {paymentModalItem && (
       <PaymentModal

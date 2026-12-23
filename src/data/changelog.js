@@ -330,6 +330,16 @@ export const CHANGELOG = [
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
   {
+    id: 'highlight-2026-12-23-building-unit-edit',
+    date: '2026-12-23',
+    tag: '새 기능',
+    title: '건물 이름·주소도 이제 고칠 수 있어요',
+    items: [
+      '메뉴(☰) → 건물 · 호실 관리에서 건물 명칭·주소를 고치고, 호실 수정 창도 바로 열 수 있어요.',
+      '건물 삭제도 이 화면 한곳에서만 할 수 있어요.',
+    ],
+  },
+  {
     id: 'highlight-2026-12-23-move-in-date',
     date: '2026-12-23',
     tag: '개선',
