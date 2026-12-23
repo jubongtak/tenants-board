@@ -30,18 +30,6 @@
 - **요청 산출물·완료 기준**
   - 운영에서 JPG·HEIC·계약서 PDF를 한 번씩 올려 저장 확인. 막히면 `supabase/drafts/20261223_unit_inspections_bucket_limits.sql`의 ROLLBACK으로 복구
 
-### [핸드오프] 개발 본부 → QA 검수 (업데이트 소식 주요 소식만 표시)
-- **목표**
-  - 업데이트 소식 창에 사용자가 알면 좋은 큰 기능·개선만 보여 준다. (사용자 요청)
-- **확정된 사실·조건**
-  - 브랜치 `feat/changelog-highlights`, Preview https://tenants-board-git-feat-changelog-highlights-jubongtak.vercel.app
-  - 화면은 `src/data/changelog.js`의 `CHANGELOG_HIGHLIGHTS`(7개)만 표시. 기존 `CHANGELOG` 기록은 id·순서·날짜 그대로 보관(화면에는 안 나옴)
-  - NEW 배지는 `CHANGELOG_HIGHLIGHTS` 맨 위 id 기준. DB 변경 없음
-- **건드리면 안 되는 제약**
-  - 아래 "항상 지키는 제약" 전부
-- **요청 산출물·완료 기준**
-  - 소식 7개 문구, NEW 배지가 뜨고 창을 열면 사라지는지, Esc 닫기 확인
-
 ### [핸드오프] 기획·설계 PM → 개발 본부 (예정: 관리비 명세)
 - **목표**
   - 관리비를 항목별로 나눠 관리·고지하는 설계
@@ -92,6 +80,7 @@
 ---
 
 ## 운영 반영 기록 (최근 → 과거)
+- `e64b7a2` 업데이트 소식 주요 소식 7개만 표시 (사용자 승인): 화면·NEW 배지는 `CHANGELOG_HIGHLIGHTS` 기준, 기존 `CHANGELOG`는 기록 보관용, `CLAUDE.md` 소식 작성 규칙 변경
 - `dae7130` 사진 버킷 제한 사전 작업 (사용자 승인, PDF 확인 후 병합): 형식 정보가 빈 HEIC 등 원본 이미지의 형식을 확장자로 보정, 제한 SQL은 2026-12-23 별도 승인 후 운영 적용(16MB, 이미지 9종 + PDF)
 - `3e3cb6f` PDF 카드 첫 쪽 미리보기 (사용자 승인, 실기기 확인은 머지 후): 상세 창을 열면 PDF 첫 쪽이 카드에 바로 보임, 누르면 전체 보기
 - `5884397` 계약서 PDF 앱 안 보기 (사용자 승인, 실기기·실계정 확인은 머지 후 진행): '열기'(새 창) → '보기'(pdf.js 앱 안 보기 창, 앞 30쪽), 휴대폰·카카오톡에서 내려받기만 되던 문제 수정, pdf.js 보조 파일은 빌드 때 public/pdfjs로 자동 복사
