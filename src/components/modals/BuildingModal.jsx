@@ -41,7 +41,9 @@ export default function BuildingModal({
   // 레이어 닫기: 상태를 직접 해제한다.
   // 우편번호 화면은 iframe 안에서 페이지를 이동해 그 이동도 history 에 쌓이므로,
   // 여기서 history.back() 을 쓰면 레이어 대신 iframe 만 뒤로 가 흰 화면이 남는다.
+  // 포커스는 레이어를 연 [주소 검색] 버튼으로 되돌림 (레이어 안을 누른 뒤 닫으면 BODY 로 빠지던 문제).
   const closePostcode = useCallback(() => {
+    searchButtonRef.current?.focus();
     setPostcodeOpen(false);
   }, []);
 
@@ -49,11 +51,11 @@ export default function BuildingModal({
   useEffect(() => {
     if (!postcodeOpen) return undefined;
     const onPopState = () => {
-      setPostcodeOpen(false);
+      closePostcode();
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [postcodeOpen]);
+  }, [postcodeOpen, closePostcode]);
 
   // 레이어(embed) 방식: 팝업 차단·인앱 웹뷰 문제를 피하기 위해 새 창 대신 모달 안에 표시
   useEffect(() => {
