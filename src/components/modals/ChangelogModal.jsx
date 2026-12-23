@@ -6,7 +6,7 @@ import { CHANGELOG_TAG_STYLES, getSortedChangelog } from '../../data/changelog';
 
 const MENU_BUTTON_SELECTOR = 'button[data-nav-menu-button]';
 
-// 업데이트 소식 (최신순). 메뉴에서 열기 때문에 닫히면 ☰ 메뉴 버튼으로 포커스를 돌려줌
+// 업데이트 소식 (주요 소식만, 최신순). 메뉴에서 열기 때문에 닫히면 ☰ 메뉴 버튼으로 포커스를 돌려줌
 export default function ChangelogModal({ open, onClose }) {
   if (!open) return null;
   return <ChangelogDialog onClose={onClose} />;
@@ -49,6 +49,8 @@ function ChangelogDialog({ onClose }) {
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        <p className="shrink-0 text-xs text-slate-500">알아 두면 좋은 주요 소식만 모았어요.</p>
 
         <ol className="min-h-0 overflow-y-auto space-y-2.5 pr-0.5" aria-label="업데이트 소식 목록 (최신순)">
           {entries.map((entry) => (

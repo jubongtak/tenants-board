@@ -30,6 +30,18 @@
 - **요청 산출물·완료 기준**
   - 운영에서 JPG·HEIC·계약서 PDF를 한 번씩 올려 저장 확인. 막히면 `supabase/drafts/20261223_unit_inspections_bucket_limits.sql`의 ROLLBACK으로 복구
 
+### [핸드오프] 개발 본부 → QA 검수 (업데이트 소식 주요 소식만 표시)
+- **목표**
+  - 업데이트 소식 창에 사용자가 알면 좋은 큰 기능·개선만 보여 준다. (사용자 요청)
+- **확정된 사실·조건**
+  - 브랜치 `feat/changelog-highlights`, Preview https://tenants-board-git-feat-changelog-highlights-jubongtak.vercel.app
+  - 화면은 `src/data/changelog.js`의 `CHANGELOG_HIGHLIGHTS`(7개)만 표시. 기존 `CHANGELOG` 기록은 id·순서·날짜 그대로 보관(화면에는 안 나옴)
+  - NEW 배지는 `CHANGELOG_HIGHLIGHTS` 맨 위 id 기준. DB 변경 없음
+- **건드리면 안 되는 제약**
+  - 아래 "항상 지키는 제약" 전부
+- **요청 산출물·완료 기준**
+  - 소식 7개 문구, NEW 배지가 뜨고 창을 열면 사라지는지, Esc 닫기 확인
+
 ### [핸드오프] 기획·설계 PM → 개발 본부 (예정: 관리비 명세)
 - **목표**
   - 관리비를 항목별로 나눠 관리·고지하는 설계
