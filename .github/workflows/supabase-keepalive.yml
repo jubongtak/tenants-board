@@ -1,0 +1,48 @@
+# Supabase 무료 플랜 자동 일시정지 예방: 운영 DB(tenants-board)에 매일 읽기 요청 1회
+# - 필요한 GitHub Secrets: SUPABASE_URL, SUPABASE_ANON_KEY (공개용 키만, service_role·secret 키 금지)
+# - 버킷 목록 조회는 DB를 읽지만 비로그인 권한에는 빈 목록([])만 돌아옴 (쓰기 없음, 응답은 로그에 남기지 않음)
+# - 일반 테이블은 비로그인 권한을 회수해 두어 401이 정상이므로 사용하지 않음
+# - 공개 저장소는 60일간 활동이 없으면 GitHub이 예약 실행을 끔 → Actions 탭에서 다시 켜기
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: '17 0 * * *' # 매일 00:17 UTC = 09:17 KST (GitHub 사정으로 늦어질 수 있음)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read-only request
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::GitHub Secrets에 SUPABASE_URL, SUPABASE_ANON_KEY를 등록해 주세요."
+            exit 1
+          fi
+          case "$SUPABASE_ANON_KEY" in
+            sb_secret_*)
+              echo "::error::secret 키는 사용할 수 없습니다. 공개용(anon/publishable) 키로 바꿔 주세요."
+              exit 1
+              ;;
+          esac
+          # 일시적인 오류일 때만 최대 2번 다시 시도
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --max-time 30 --retry 2 --retry-delay 10 \
+            --header "apikey: $SUPABASE_ANON_KEY" \
+            "${SUPABASE_URL%/}/storage/v1/bucket") || true
+          echo "HTTP status: $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::Supabase 요청 실패 (HTTP $status). 프로젝트 일시정지 여부와 Secrets 값을 확인해 주세요."
+            exit 1
+          fi
