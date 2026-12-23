@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect, useMemo, useRef } from 'react';
 import ModalNightHeader from './ModalNightHeader';
+import PdfViewerModal from './PdfViewerModal';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import {
   X,
@@ -45,9 +46,6 @@ import {
   formatFileSize,
 } from '../../utils/photoUpload';
 
-// 카카오톡 인앱 브라우저: PDF가 바로 열리지 않을 수 있어 외부 브라우저 안내를 함께 표시
-const IS_KAKAO_INAPP =
-  typeof navigator !== 'undefined' && /KAKAOTALK/i.test(navigator.userAgent || '');
 import {
   formatAmountInput,
   toAmountDigits,
@@ -143,6 +141,8 @@ export default function UnitDetailModal({
 }) {
   const [photoFilterStage, setPhotoFilterStage] = useState('all');
   const [previewInspectionId, setPreviewInspectionId] = useState(null);
+  // 계약서·특약 PDF 앱 안 보기 (휴대폰·카카오톡 인앱에서도 내용 확인)
+  const [pdfViewInspection, setPdfViewInspection] = useState(null);
   const [zoomLevel, setZoomLevel] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [dragStart, setDragStart] = useState(null);
@@ -163,6 +163,7 @@ export default function UnitDetailModal({
   useEffect(() => {
     setPhotoFilterStage('all');
     setPreviewInspectionId(null);
+    setPdfViewInspection(null);
     setZoomLevel(1);
     setPanOffset({ x: 0, y: 0 });
     setDragStart(null);
@@ -178,6 +179,7 @@ export default function UnitDetailModal({
     setInfoFeedback('');
     setPhotoFeedback('');
     setBrokerFeedback('');
+    setPdfViewInspection(null);
   }, [detailTab]);
 
   useEffect(() => {
@@ -1488,16 +1490,15 @@ export default function UnitDetailModal({
                                 </div>
                                 {insp.photo_url ? (
                                   <div className="grid grid-cols-2 gap-1.5">
-                                    <a
-                                      href={insp.photo_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      aria-label={`${insp.title} PDF 열기 (새 창)`}
-                                      className="inline-flex whitespace-nowrap px-1 items-center justify-center gap-1 min-h-[32px] rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-slate-100"
+                                    <button
+                                      type="button"
+                                      onClick={() => setPdfViewInspection(insp)}
+                                      aria-label={`${insp.title} PDF 보기`}
+                                      className="inline-flex whitespace-nowrap px-1 items-center justify-center gap-1 min-h-[32px] rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-slate-100 cursor-pointer"
                                     >
-                                      <ExternalLink className="hidden sm:block w-3 h-3 shrink-0" aria-hidden="true" />
-                                      열기
-                                    </a>
+                                      <ZoomIn className="hidden sm:block w-3 h-3 shrink-0" aria-hidden="true" />
+                                      보기
+                                    </button>
                                     <a
                                       href={insp.download_url || insp.photo_url}
                                       download={`${insp.title || '계약서'}.pdf`}
@@ -1513,11 +1514,6 @@ export default function UnitDetailModal({
                                   <div className="text-[10px] text-slate-500">
                                     파일 주소를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.
                                   </div>
-                                )}
-                                {IS_KAKAO_INAPP && (
-                                  <p className="text-[10px] text-amber-700">
-                                    카카오톡 안에서 PDF가 열리지 않으면 외부 브라우저로 열어 주세요.
-                                  </p>
                                 )}
                               </div>
                             )}
@@ -1967,6 +1963,17 @@ export default function UnitDetailModal({
         )}
       </div>
       </div>
+
+      {/* 다른 호실로 바뀌거나 사진 탭을 벗어나면 위 초기화에서 보기 창을 닫음 */}
+      {pdfViewInspection && (
+        <PdfViewerModal
+          key={pdfViewInspection.id}
+          url={pdfViewInspection.photo_url}
+          downloadUrl={pdfViewInspection.download_url}
+          title={pdfViewInspection.title}
+          onClose={() => setPdfViewInspection(null)}
+        />
+      )}
 
       {/* 사진 확대 보기 라이트박스 */}
       {previewInspection && (

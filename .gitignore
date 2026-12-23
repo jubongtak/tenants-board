@@ -10,6 +10,8 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+# pdf.js 보조 파일 (npm run dev/build 때 node_modules에서 자동 복사)
+public/pdfjs
 *.local
 
 # Editor directories and files
