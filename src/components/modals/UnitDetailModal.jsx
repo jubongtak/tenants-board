@@ -92,8 +92,11 @@ const RENT_STEPS = [
 
 const MAINT_STEPS = [
   { label: '+10만', delta: 100000 },
+  { label: '+5만', delta: 50000 },
   { label: '+1만', delta: 10000 },
   { label: '-1만', delta: -10000 },
+  { label: '-5만', delta: -50000 },
+  { label: '-10만', delta: -100000 },
 ];
 
 const INFO_FORM_ID = 'unit-detail-info-form';

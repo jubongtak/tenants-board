@@ -23,6 +23,7 @@ import {
   formatPhoneInput,
   formatBusinessRegNoInput,
 } from '../../utils/leaseHelpers';
+import { formatAmountInput, toAmountDigits, AMOUNT_INPUT_PROPS } from '../../utils/amountInput';
 import { formatDateLong } from '../../utils/dateFormat';
 import { showConfirm } from '../../utils/appDialog';
 import DialogKeyboard from './DialogKeyboard';
@@ -45,8 +46,11 @@ const RENT_STEPS = [
 
 const MAINT_STEPS = [
   { label: '+10만', delta: 100000 },
+  { label: '+5만', delta: 50000 },
   { label: '+1만', delta: 10000 },
   { label: '-1만', delta: -10000 },
+  { label: '-5만', delta: -50000 },
+  { label: '-10만', delta: -100000 },
 ];
 
 export default function AddUnitModal({
@@ -566,12 +570,13 @@ export default function AddUnitModal({
                   </div>
                   <div className="flex items-center gap-1.5">
                     <input
-                      type="number"
-                      min="0"
-                      step="10000"
+                      {...AMOUNT_INPUT_PROPS}
+                      aria-label="보증금 (원)"
                       placeholder="0"
-                      value={newUnitForm.deposit}
-                      onChange={(e) => setNewUnitForm({ ...newUnitForm, deposit: e.target.value })}
+                      value={formatAmountInput(newUnitForm.deposit)}
+                      onChange={(e) =>
+                        setNewUnitForm({ ...newUnitForm, deposit: toAmountDigits(e.target.value) })
+                      }
                       className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                     <button
@@ -611,13 +616,12 @@ export default function AddUnitModal({
                   </div>
                   <div className="flex items-center gap-1.5">
                     <input
-                      type="number"
-                      min="0"
-                      step="10000"
-                      placeholder="예: 350000"
-                      value={newUnitForm.monthly_rent}
+                      {...AMOUNT_INPUT_PROPS}
+                      aria-label="월 임대료 (원)"
+                      placeholder="예: 350,000"
+                      value={formatAmountInput(newUnitForm.monthly_rent)}
                       onChange={(e) =>
-                        setNewUnitForm({ ...newUnitForm, monthly_rent: e.target.value })
+                        setNewUnitForm({ ...newUnitForm, monthly_rent: toAmountDigits(e.target.value) })
                       }
                       className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
@@ -663,13 +667,15 @@ export default function AddUnitModal({
                     <>
                       <div className="flex items-center gap-1.5">
                         <input
-                          type="number"
-                          min="0"
-                          step="1000"
+                          {...AMOUNT_INPUT_PROPS}
+                          aria-label="월 관리비 (원)"
                           placeholder="0"
-                          value={newUnitForm.maintenance_fee}
+                          value={formatAmountInput(newUnitForm.maintenance_fee)}
                           onChange={(e) =>
-                            setNewUnitForm({ ...newUnitForm, maintenance_fee: e.target.value })
+                            setNewUnitForm({
+                              ...newUnitForm,
+                              maintenance_fee: toAmountDigits(e.target.value),
+                            })
                           }
                           className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
