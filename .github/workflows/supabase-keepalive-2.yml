@@ -1,0 +1,60 @@
+# 임대체크와 별개인 보관용 Supabase 프로젝트의 자동 일시정지 예방: 하루 3회 읽기 요청 1건씩
+# - 앱에서 들어오는 요청이 없는 프로젝트라 운영 DB(supabase-keepalive.yml)보다 자주 실행
+# - 필요한 GitHub Secrets: SUPABASE_URL_2, SUPABASE_ANON_KEY_2 (공개용 키만, service_role·secret 키 금지)
+# - 공개 저장소이므로 프로젝트 주소·키를 이 파일에 적지 않음. 쓰기 없음, 응답은 로그에 남기지 않음
+# - 공개 저장소는 60일간 활동이 없으면 GitHub이 예약 실행을 끔 → Actions 탭에서 다시 켜기
+name: Supabase keep-alive (second project)
+
+on:
+  schedule:
+    - cron: '37 1,9,17 * * *' # 10:37, 18:37, 02:37 KST (GitHub 사정으로 늦어질 수 있음)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: supabase-keepalive-2
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read-only request
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL_2 }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY_2 }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::GitHub Secrets에 SUPABASE_URL_2, SUPABASE_ANON_KEY_2를 등록해 주세요."
+            exit 1
+          fi
+          headers=(--header "apikey: $SUPABASE_ANON_KEY")
+          case "$SUPABASE_ANON_KEY" in
+            sb_publishable_*) ;;
+            eyJ*)
+              # 예전 형식(JWT) 키: anon 권한인지 확인하고 Authorization 헤더도 함께 보냄
+              payload=$(printf '%s' "$SUPABASE_ANON_KEY" | cut -d. -f2 | tr '_-' '/+')
+              while [ $(( ${#payload} % 4 )) -ne 0 ]; do payload="${payload}="; done
+              if ! printf '%s' "$payload" | base64 -d 2>/dev/null | grep -Eq '"role" *: *"anon"'; then
+                echo "::error::anon 키가 아닙니다. 공개용(anon/publishable) 키로 바꿔 주세요."
+                exit 1
+              fi
+              headers+=(--header "Authorization: Bearer $SUPABASE_ANON_KEY")
+              ;;
+            *)
+              echo "::error::공개용(anon/publishable) 키만 사용할 수 있습니다."
+              exit 1
+              ;;
+          esac
+          # 일시적인 오류일 때만 최대 2번 다시 시도
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --max-time 30 --retry 2 --retry-delay 10 \
+            "${headers[@]}" \
+            "${SUPABASE_URL%/}/storage/v1/bucket") || true
+          echo "HTTP status: $status"
+          if [ "$status" != "200" ]; then
+            echo "::error::Supabase 요청 실패 (HTTP $status). 프로젝트 일시정지 여부와 Secrets 값을 확인해 주세요."
+            exit 1
+          fi

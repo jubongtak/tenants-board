@@ -112,7 +112,8 @@
 
 ## 주의
 - 운영 DB(`tenants-board`)는 무료 플랜. keep-alive 매일 1회(사용자 결정)는 일시정지를 보장하지 않으므로, 운영 DB 이름으로 예고 메일이 오면 횟수를 늘리거나 유료 플랜을 검토한다.
-  2026-12-23 예고 메일의 대상은 임대체크가 쓰지 않는 다른 프로젝트(jubongtak's Project).
+  2026-12-23 예고 메일의 대상은 임대체크가 쓰지 않는 다른 프로젝트(jubongtak's Project)이며, 보관할 데이터가 있어(사용자 확인)
+  `.github/workflows/supabase-keepalive-2.yml`로 하루 3회 읽기 요청을 보낸다. Secrets `SUPABASE_URL_2`·`SUPABASE_ANON_KEY_2` 등록 필요, 주소·키는 저장소에 적지 않는다.
 - 저장소에 60일간 활동이 없으면 GitHub이 keep-alive 예약 실행을 끈다 → Actions 탭에서 다시 켠다. 비로그인(anon) 권한은 다시 열지 않는다.
 - 사진 버킷 SQL 초안(`supabase/drafts/20261218_unit_inspections_private_storage.sql`)은 `main` 버전만 기준으로 삼는다.
   파일 기록상 STEP 1~3은 2026-12-19에 적용됨. 다시 실행하지 않는다.
