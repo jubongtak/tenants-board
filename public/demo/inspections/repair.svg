@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-label="수리·복구 · 도배 전후 예시 이미지 (실제 사진 아님)">
+<rect width="800" height="600" fill="#FDF4EA"/>
+<rect x="120" y="90" width="560" height="380" fill="#FFFBF5" stroke="#94A3B8" stroke-width="4"/>
+<polygon points="120,470 680,470 600,400 200,400" fill="#E7D8C3"/>
+<rect x="160" y="130" width="230" height="240" fill="#fff" stroke="#CBD5E1" stroke-width="4"/>
+<rect x="410" y="130" width="230" height="240" fill="#fff" stroke="#CBD5E1" stroke-width="4"/>
+<ellipse cx="275" cy="240" rx="55" ry="34" fill="#CBD5E1"/>
+<text x="275" y="400" text-anchor="middle" font-size="22" font-weight="700" fill="#64748B" font-family="sans-serif">전</text>
+<text x="525" y="400" text-anchor="middle" font-size="22" font-weight="700" fill="#16A34A" font-family="sans-serif">후</text>
+<path d="M490 250 l25 25 l55 -60" fill="none" stroke="#16A34A" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M395 250 h10" stroke="#94A3B8" stroke-width="6"/>
+<g font-family="-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif">
+<rect x="24" y="24" rx="14" width="400" height="52" fill="#0F172A" fill-opacity=".82"/>
+<text x="44" y="58" font-size="24" font-weight="700" fill="#fff">예시 이미지 · 실제 사진 아님</text>
+<rect x="24" y="524" rx="12" width="378" height="52" fill="#fff" fill-opacity=".9"/>
+<text x="44" y="558" font-size="26" font-weight="700" fill="#0F172A">수리·복구 · 도배 전후</text>
+</g>
+</svg>

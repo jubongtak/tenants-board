@@ -16,6 +16,16 @@ export const DEMO_SESSION = Object.freeze({
 
 const BUILDING_ID = 'demo-building-1';
 
+// 계약·현장 사진 예시: public/demo/inspections 의 가벼운 SVG 그림 (실제 사진·계약서 아님, 네트워크는 같은 사이트 파일만)
+// - 키는 실제 모드와 같은 'Storage 경로' 모양, 값은 화면에 띄울 로컬 파일 주소
+const DEMO_PHOTO_BASE = `${import.meta.env?.BASE_URL || '/'}demo/inspections/`;
+export const DEMO_SAMPLE_PHOTO_FILES = Object.freeze({
+  'demo-user/demo-unit-101/contract_example.svg': `${DEMO_PHOTO_BASE}contract.svg`,
+  'demo-user/demo-unit-101/move_in_example.svg': `${DEMO_PHOTO_BASE}move-in.svg`,
+  'demo-user/demo-unit-401/move_out_example.svg': `${DEMO_PHOTO_BASE}move-out.svg`,
+  'demo-user/demo-unit-401/repair_example.svg': `${DEMO_PHOTO_BASE}repair.svg`,
+});
+
 function ymd(year, month, day) {
   const lastDay = new Date(year, month, 0).getDate();
   return formatDateYmd(new Date(year, month - 1, Math.min(day, lastDay)));
@@ -357,6 +367,25 @@ export function createDemoTables(baseDate = new Date()) {
       p.paid_amount = p.total_amount;
     });
 
+  // 4개 분류가 한눈에 보이도록: 입주 호실 101(계약서·특약, 입실 시), 공실 401(퇴실 점검, 수리·복구)
+  const photoRow = (no, unitNo, leaseId, stage, file, title, memo, day) => ({
+    id: `demo-insp-${no}`,
+    user_id: DEMO_USER_ID,
+    unit_id: `demo-unit-${unitNo}`,
+    lease_id: leaseId,
+    stage,
+    title: `${title} (예시)`,
+    memo: `${memo} · 샘플 그림이며 실제 사진이 아닙니다.`,
+    photo_url: `demo-user/demo-unit-${unitNo}/${file}`,
+    created_at: new Date(year, month - 1, day, 10).toISOString(),
+  });
+  const unit_inspections = [
+    photoRow('1', '101', 'demo-lease-101', 'contract', 'contract_example.svg', '임대차 계약서 첫 장', '갱신 계약서 · 특약 3항(원상복구 범위) 표시', Math.max(1, today - 4)),
+    photoRow('2', '101', 'demo-lease-101', 'move_in', 'move_in_example.svg', '입실 시 내부 전경', '입주일 창호·출입문·바닥 상태 기록', Math.max(1, today - 5)),
+    photoRow('3', '401', null, 'move_out', 'move_out_example.svg', '퇴실 점검 벽면 얼룩', '퇴실일 동쪽 벽면 얼룩·실금 확인', Math.max(1, today - 3)),
+    photoRow('4', '401', null, 'repair', 'repair_example.svg', '도배 보수 전후', '도배 교체 후 확인 · 보증금 정산 반영', Math.max(1, today - 2)),
+  ];
+
   const broker_listings = [
     {
       id: 'demo-listing-104',
@@ -382,7 +411,7 @@ export function createDemoTables(baseDate = new Date()) {
     tenants,
     leases,
     rent_invoices_payments,
-    unit_inspections: [],
+    unit_inspections,
     broker_listings,
     profiles: [],
   };

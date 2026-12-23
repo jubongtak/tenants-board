@@ -2,7 +2,7 @@
 // - 앱이 사용하는 Supabase 쿼리 빌더의 일부(from/select/insert/update/upsert/delete/eq/order/single/maybeSingle,
 //   storage.upload/getPublicUrl/createSignedUrls/remove, rpc)만 흉내 내며, 네트워크 요청은 절대 보내지 않습니다.
 // - 모든 변경은 브라우저 메모리에만 반영되고 새로고침·나가기 시 사라집니다.
-import { createDemoTables } from './demoSampleData';
+import { createDemoTables, DEMO_SAMPLE_PHOTO_FILES } from './demoSampleData';
 
 const UNSUPPORTED_MESSAGE = '체험 모드에서는 지원되지 않는 기능입니다.';
 
@@ -204,7 +204,11 @@ class DemoQuery {
 
 export function createDemoClient(baseDate = new Date()) {
   const tables = createDemoTables(baseDate);
-  const objectUrls = new Map();
+  // 업로드한 사진은 브라우저 메모리 임시 주소(blob:), 기본 예시 사진은 같은 사이트의 로컬 그림 파일 주소
+  const objectUrls = new Map(Object.entries(DEMO_SAMPLE_PHOTO_FILES));
+  const revokeIfBlob = (url) => {
+    if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
+  };
 
   return {
     from(table) {
@@ -239,7 +243,7 @@ export function createDemoClient(baseDate = new Date()) {
             (paths || []).forEach((path) => {
               const url = objectUrls.get(path);
               if (url) {
-                URL.revokeObjectURL(url);
+                revokeIfBlob(url);
                 objectUrls.delete(path);
                 removed.push({ name: path });
               }
@@ -250,7 +254,7 @@ export function createDemoClient(baseDate = new Date()) {
       },
     },
     dispose() {
-      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      objectUrls.forEach((url) => revokeIfBlob(url));
       objectUrls.clear();
     },
   };
