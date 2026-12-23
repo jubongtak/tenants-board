@@ -17,7 +17,7 @@ export const PAYMENT_STATUS_LABELS = {
   awaiting: '입금대기', // 청구 완료 후 납부일 전
   overdue: '납부일 경과', // 납부일 지남 + 미입금
   paid: '입금완료',
-  before_start: '입주 전', // 계약 시작 월보다 앞선 달 (집계·알림·청구 대상 아님)
+  before_start: '입주 전', // 입주일(없으면 계약 시작일)이 속한 월보다 앞선 달 (집계·알림·청구 대상 아님)
 };
 
 export const TAX_STATUS_LABELS = {
@@ -87,12 +87,12 @@ export function getTaxStatus(lease, payment, paymentStatusKey, preBilling) {
 }
 
 /**
- * 화면·집계용 월 상태: 계약 시작 월 이전 달이면 '입주 전'(before_start), 아니면 getPaymentStatus 그대로.
+ * 화면·집계용 월 상태: 입주일(없으면 계약 시작일)이 속한 월 이전 달이면 '입주 전'(before_start), 아니면 getPaymentStatus 그대로.
  * getPaymentStatus 자체의 판정 규칙은 바꾸지 않고, 입주 전 달만 앞에서 걸러 낸다.
  */
 export function getMonthPaymentStatus(lease, payment, yearMonth, year, month, todayStr) {
   if (!lease) return null;
-  if (isBeforeLeaseStart(lease, yearMonth)) {
+  if (isBeforeLeaseStart(lease, yearMonth, payment)) {
     return {
       key: 'before_start',
       label: PAYMENT_STATUS_LABELS.before_start,

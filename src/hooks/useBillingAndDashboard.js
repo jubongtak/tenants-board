@@ -281,7 +281,7 @@ export default function useBillingAndDashboard({
         leasedCount += 1;
         const lease = item.activeLease;
         // 입주 전 달: 청구·납부·계산서 집계에서 모두 제외 (보증금·만기 정보만 유지)
-        if (isBeforeLeaseStart(lease, currentYearMonth)) {
+        if (isBeforeLeaseStart(lease, currentYearMonth, item.currentPayment)) {
           beforeStartCount += 1;
           totalDeposit += Number(lease.deposit || 0);
           const renewalBefore = getLeaseRenewalInfo(lease, todayStr);
@@ -447,7 +447,7 @@ export default function useBillingAndDashboard({
       months.forEach((ym) => {
         const [y, m] = ym.split('-').map(Number);
         const payment = rows.find((r) => r.year_month === ym) || null;
-        // 입주 전 달(계약 시작 월 이전)에 남은 청구 행은 경과·발행필요로 세지 않음
+        // 입주 전 달(입주일, 없으면 계약 시작일이 속한 월 이전)에 남은 청구 행은 경과·발행필요로 세지 않음
         const st = getMonthPaymentStatus(lease, payment, ym, y, m, todayStr);
         if (!st || isRecordlessStatusKey(st.key)) return;
         // 일부 입금된 달은 잔액만 경과 금액으로 셈
@@ -659,7 +659,7 @@ export default function useBillingAndDashboard({
         u.activeLease &&
         u.preBillingInfo?.isDueOrToday &&
         !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr) &&
-        !isBeforeLeaseStart(u.activeLease, currentYearMonth)
+        !isBeforeLeaseStart(u.activeLease, currentYearMonth, u.currentPayment)
     );
   }, [buildingScopedUnits, notificationSettings.monthlyBilling, currentYearMonth, todayStr]);
 
@@ -768,7 +768,7 @@ export default function useBillingAndDashboard({
         u.status === 'leased' &&
         u.activeLease &&
         !u.currentPayment &&
-        !isBeforeLeaseStart(u.activeLease, currentYearMonth)
+        !isBeforeLeaseStart(u.activeLease, currentYearMonth, u.currentPayment)
     );
     if (targets.length === 0) {
       showNotice(`${currentMonthLabel} 청구 스케줄을 새로 만들 임대 호실이 없습니다.`, { tone: 'info' });
@@ -857,7 +857,7 @@ export default function useBillingAndDashboard({
           u.activeLease &&
           (!u.currentPayment || !u.currentPayment.is_paid) &&
           !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr) &&
-          !isBeforeLeaseStart(u.activeLease, currentYearMonth)
+          !isBeforeLeaseStart(u.activeLease, currentYearMonth, u.currentPayment)
       ),
     [buildingScopedUnits, currentYearMonth, todayStr]
   );

@@ -41,6 +41,7 @@ const INITIAL_EDIT_FORM = {
   invoice_timing: 'after_payment',
   invoice_issue_day: '10',
   contract_date: '',
+  move_in_date: '',
   end_date: '',
   // 계약 기간(갱신 단위): '12' | '24' | 'custom'
   contract_term: '12',
@@ -154,6 +155,7 @@ export default function useUnitDetailModal({
           ? String(item.activeLease.invoice_issue_day)
           : '10',
         contract_date: item.activeLease?.contract_date || '',
+        move_in_date: item.activeLease?.move_in_date || '',
         end_date: item.activeLease?.end_date || '',
         contract_term: getLeaseTermPresetKey(item.activeLease),
         has_term_anchor: Boolean(item.activeLease?.start_date),
@@ -250,6 +252,7 @@ export default function useUnitDetailModal({
               invoice_issue_day: newInvoiceIssueDay,
               contract_date: editForm.contract_date || detailUnit.activeLease.contract_date,
               end_date: editForm.end_date || null,
+              move_in_date: editForm.move_in_date || null,
               // 계약 기간을 바꾼 경우에만 기간 시작일 저장 (기존 계약은 손대지 않으면 1년 기본 유지)
               ...(editForm.term_dirty
                 ? { start_date: editForm.contract_date || detailUnit.activeLease.contract_date }

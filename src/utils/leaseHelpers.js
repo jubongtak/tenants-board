@@ -374,11 +374,15 @@ export function getPaymentScheduleInfo(lease, payment, selectedYear, selectedMon
     };
   }
 
+  // 납부일이 실제 시작 기준일(입주일, 없으면 계약 시작일)보다 앞서면 경과로 보지 않음
+  const startDateStr = getLeaseStartDateStr(lease);
+  const isDueBeforeStart = Boolean(startDateStr && dueDateStr < startDateStr);
+
   const dueDateObj = new Date(`${dueDateStr}T00:00:00`);
   const todayObj = new Date(`${todayStr}T00:00:00`);
   const diffDays = Math.floor((todayObj.getTime() - dueDateObj.getTime()) / (1000 * 60 * 60 * 24));
 
-  if (diffDays > 0) {
+  if (diffDays > 0 && !isDueBeforeStart) {
     return {
       hasPayDay: true,
       payDay,
@@ -879,20 +883,36 @@ export function isFutureYearMonth(yearMonth, todayStr) {
   return yearMonth > todayStr.slice(0, 7);
 }
 
-// 계약(입주) 시작 월(YYYY-MM): 계약일·기간 시작일·입주일 중 가장 이른 날짜의 달.
-// start_date 가 비어 있는 기존 계약이 많아 세 값 중 있는 것으로 판단하고, 가장 이른 값을 써서
-// 실제 입주한 달을 '입주 전'으로 잘못 빼지 않게 한다. 세 값이 모두 없으면 null(제외 안 함).
-export function getLeaseStartYearMonth(lease) {
+// 실제 시작 기준일(YYYY-MM-DD): 입주일이 있으면 입주일, 없으면 계약 시작일.
+// start_date 가 비어 있거나 계약일과 다른 기존 계약이 있어, 입주일이 없으면 계약일·기간 시작일 중 이른 값을 쓴다.
+// 세 값이 모두 없으면 null(제외 안 함).
+export function getLeaseStartDateStr(lease) {
   if (!lease) return null;
-  const dates = [lease.contract_date, lease.start_date, lease.move_in_date]
-    .filter((d) => typeof d === 'string' && /^\d{4}-\d{2}/.test(d))
-    .map((d) => d.slice(0, 7))
+  const isDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d);
+  if (isDate(lease.move_in_date)) return lease.move_in_date.slice(0, 10);
+  const dates = [lease.contract_date, lease.start_date]
+    .filter(isDate)
+    .map((d) => d.slice(0, 10))
     .sort();
   return dates[0] || null;
 }
 
-// 선택 월이 계약 시작 월보다 앞선 '입주 전' 달인지 (청구 생성·경과·오늘 할 일·알림·공지 대상에서 제외)
-export function isBeforeLeaseStart(lease, yearMonth) {
+// 실제 시작 기준일이 속한 달(YYYY-MM)
+export function getLeaseStartYearMonth(lease) {
+  return getLeaseStartDateStr(lease)?.slice(0, 7) || null;
+}
+
+// 선택 월이 시작 기준 월보다 앞선 '입주 전' 달인지 (청구 생성·경과·오늘 할 일·알림·공지 대상에서 제외)
+// - 계약 후 입주 전에 이미 입금(일부 포함)·계산서 발행을 기록한 달은 받은 돈이 집계에서 사라지지 않게 그대로 둔다.
+export function isBeforeLeaseStart(lease, yearMonth, payment = null) {
   const startYm = getLeaseStartYearMonth(lease);
-  return Boolean(startYm && yearMonth && yearMonth < startYm);
+  if (!startYm || !yearMonth || yearMonth >= startYm) return false;
+  const contractYm = getLeaseStartYearMonth({ ...lease, move_in_date: null });
+  const hasRecord = Boolean(
+    payment &&
+      (payment.is_paid ||
+        Number(payment.paid_amount || 0) > 0 ||
+        payment.tax_invoice_status === 'issued')
+  );
+  return !(hasRecord && contractYm && yearMonth >= contractYm);
 }

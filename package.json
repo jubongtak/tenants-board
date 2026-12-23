@@ -9,6 +9,7 @@
     "prebuild": "node scripts/copy-pdfjs-assets.mjs",
     "build": "vite build",
     "lint": "oxlint",
+    "test": "node --test tests/",
     "preview": "vite preview",
     "gen:dark": "node scripts/gen-dark-theme.mjs"
   },
