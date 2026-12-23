@@ -20,6 +20,7 @@ import {
   RotateCcw,
   Info,
   Download,
+  RefreshCw,
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
@@ -44,6 +45,7 @@ import {
   canUploadPdfForStage,
   getInspectionAcceptAttr,
   formatFileSize,
+  isPdfFile,
 } from '../../utils/photoUpload';
 
 import {
@@ -244,12 +246,42 @@ export default function UnitDetailModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [previewInspection, previewIndex, previewableInspections]);
 
+  // 사진 탭에서 카드 수정 폼이 실제로 보이는 동안만 '수정 중'으로 봄 (다른 탭·분류로 가려지면 제외)
+  const visibleEditingId =
+    detailTab === 'photos' &&
+    canEditData &&
+    editingInspection &&
+    filteredInspections.some((insp) => insp.id === editingInspection.id)
+      ? editingInspection.id
+      : null;
   const dialogRef = useRef(null);
+  const replaceInputRef = useRef(null);
+  const inspEditFormRef = useRef(null);
+  const lastEditingIdRef = useRef(null);
+  // 등록 폼이 접히고 펴지면서 화면이 밀리므로, 수정 시작 시 수정 폼으로·끝나면 그 카드의 수정 버튼으로 포커스 이동
+  useEffect(() => {
+    if (visibleEditingId) {
+      lastEditingIdRef.current = visibleEditingId;
+      inspEditFormRef.current?.focus({ preventScroll: true });
+      inspEditFormRef.current?.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    const lastId = lastEditingIdRef.current;
+    lastEditingIdRef.current = null;
+    if (!lastId) return;
+    const editButton = [...(dialogRef.current?.querySelectorAll('[data-edit-inspection]') || [])].find(
+      (node) => node.dataset.editInspection === String(lastId)
+    );
+    editButton?.focus({ preventScroll: true });
+    editButton?.scrollIntoView({ block: 'nearest' });
+  }, [visibleEditingId]);
+
   // Esc 닫기·Tab 순환·포커스 복귀. 저장·계약 종료 처리 중에는 닫지 않음
   // 사진 크게 보기가 열려 있으면 그 화면의 Esc(사진만 닫기)·화살표 처리를 그대로 둠
+  // 사진 카드 수정 중 Esc는 수정만 취소하고 상세 창은 유지 (사진 수정 저장 중에는 무시)
   useDialogKeyboard(dialogRef, {
-    onEscape: onClose,
-    busy: Boolean(savingDetail || endingLease),
+    onEscape: visibleEditingId ? () => setEditingInspection(null) : onClose,
+    busy: Boolean(savingDetail || endingLease || (visibleEditingId && savingInspectionEdit)),
     disabled: Boolean(previewInspection),
   });
 
@@ -1237,10 +1269,22 @@ export default function UnitDetailModal({
               </div>
             )}
 
+            {visibleEditingId && (
+              <div
+                data-testid="upload-form-collapsed"
+                className="flex items-start gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-slate-600"
+              >
+                <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  아래 카드를 수정하는 동안 새 사진 등록은 잠시 접어 두었습니다. 저장하거나 취소하면 다시 열립니다.
+                </span>
+              </div>
+            )}
+            {/* 수정 중에는 숨기기만 함: 입력하던 제목·메모와 고른 파일을 그대로 유지 */}
             {canEditData && (
               <form
                 onSubmit={handleUploadInspectionSubmit}
-                className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5"
+                className={`bg-slate-50 p-3.5 rounded-2xl space-y-2.5 ${visibleEditingId ? 'hidden' : ''}`}
               >
                 <div className="font-bold text-slate-800">계약서·현장 사진 등록</div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1365,6 +1409,14 @@ export default function UnitDetailModal({
               <div className="grid grid-cols-2 gap-2.5">
                 {filteredInspections.map((insp) => {
                   const isEditingThis = editingInspection?.id === insp.id;
+                  // 저장하면 남을 파일이 PDF인지 (새 파일을 골랐으면 새 파일 기준)
+                  const keepsPdf =
+                    isEditingThis &&
+                    (editInspForm.newFile ? isPdfFile(editInspForm.newFile) : Boolean(insp.is_pdf));
+                  const replaceLabel =
+                    isEditingThis && canUploadPdfForStage(editInspForm.stage)
+                      ? '새 파일 선택 (사진·PDF 교체)'
+                      : '새 파일 선택 (사진 교체)';
 
                   return (
                     <div
@@ -1377,19 +1429,20 @@ export default function UnitDetailModal({
                     >
                       {isEditingThis ? (
                         <form
+                          ref={inspEditFormRef}
+                          tabIndex={-1}
+                          aria-label={`${insp.title || '사진'} 수정`}
                           onSubmit={handleUpdateInspectionSubmit}
-                          className="space-y-2 bg-slate-50 p-2.5 rounded-xl"
+                          className="space-y-2 bg-slate-50 p-2.5 rounded-xl outline-none"
                         >
                           <div className="grid grid-cols-2 gap-1.5">
                             {UPLOAD_STAGE_OPTIONS.map((st) => (
                               <button
                                 type="button"
                                 key={st.value}
-                                disabled={
-                                  insp.is_pdf && !editInspForm.newFile && !canUploadPdfForStage(st.value)
-                                }
+                                disabled={keepsPdf && !canUploadPdfForStage(st.value)}
                                 title={
-                                  insp.is_pdf && !editInspForm.newFile && !canUploadPdfForStage(st.value)
+                                  keepsPdf && !canUploadPdfForStage(st.value)
                                     ? 'PDF는 계약서·특약 분류에만 둘 수 있습니다.'
                                     : undefined
                                 }
@@ -1423,33 +1476,79 @@ export default function UnitDetailModal({
                             placeholder="상세 메모 (선택)"
                             className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                           />
-                          <div>
-                            <div className="text-[11px] text-slate-500 mb-1">
-                              {insp.is_pdf
-                                ? '파일 교체 (선택 시 새 파일로 변경)'
-                                : '사진 교체 (선택 시 새 사진으로 변경)'}
-                            </div>
+                          <div
+                            data-testid="inspection-replace"
+                            className="p-2.5 bg-white border border-slate-200 rounded-xl space-y-2"
+                          >
                             <input
+                              ref={replaceInputRef}
                               type="file"
                               accept={getInspectionAcceptAttr(editInspForm.stage)}
+                              aria-label={replaceLabel}
                               onChange={(e) => {
                                 const picked = e.target.files?.[0] || null;
+                                // 같은 파일을 다시 골라도 선택이 반영되도록 비움 (고른 파일은 newFile에 보관)
+                                e.target.value = '';
+                                if (!picked) return;
                                 // 교체는 장수가 늘지 않으므로 형식·용량만 확인
-                                const { error: limitError } = picked
-                                  ? validatePhotoSelection([picked], 0, {
-                                      allowPdf: canUploadPdfForStage(editInspForm.stage),
-                                    })
-                                  : { error: '' };
+                                const { error: limitError } = validatePhotoSelection([picked], 0, {
+                                  allowPdf: canUploadPdfForStage(editInspForm.stage),
+                                });
                                 if (limitError) {
                                   showNotice(limitError);
-                                  e.target.value = '';
                                   setEditInspForm({ ...editInspForm, newFile: null });
                                   return;
                                 }
                                 setEditInspForm({ ...editInspForm, newFile: picked });
                               }}
-                              className="w-full text-[11px] text-slate-600"
+                              className="hidden"
                             />
+                            <button
+                              type="button"
+                              disabled={savingInspectionEdit}
+                              onClick={() => replaceInputRef.current?.click()}
+                              className="w-full min-h-[44px] px-3 py-2 flex items-center justify-center gap-1.5 bg-white hover:bg-blue-50 border-2 border-blue-600 text-blue-700 text-xs font-bold rounded-xl transition cursor-pointer disabled:opacity-50"
+                            >
+                              <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
+                              <span>{editInspForm.newFile ? '다른 파일 선택' : replaceLabel}</span>
+                            </button>
+                            <div role="status">
+                              {editInspForm.newFile ? (
+                                <div className="flex items-start gap-1.5 p-2 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-900">
+                                  <CheckCircle2
+                                    className="w-3.5 h-3.5 mt-0.5 shrink-0 text-blue-600"
+                                    aria-hidden="true"
+                                  />
+                                  <div className="min-w-0 space-y-0.5">
+                                    <div className="font-bold break-all">
+                                      새 파일: {editInspForm.newFile.name}
+                                      {formatFileSize(editInspForm.newFile.size) &&
+                                        ` (${formatFileSize(editInspForm.newFile.size)})`}
+                                    </div>
+                                    <div>
+                                      [수정 저장]을 누르면 지금 파일이 새 파일로 바뀌고, 이전 파일은 삭제됩니다.
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="text-[11px] text-slate-500">
+                                  파일을 고르지 않으면 {insp.is_pdf ? '지금 PDF가' : '지금 사진이'} 그대로 유지됩니다.
+                                  {canUploadPdfForStage(editInspForm.stage)
+                                    ? ' 계약서·특약은 PDF로도 바꿀 수 있습니다.'
+                                    : ''}
+                                </div>
+                              )}
+                            </div>
+                            {editInspForm.newFile && (
+                              <button
+                                type="button"
+                                disabled={savingInspectionEdit}
+                                onClick={() => setEditInspForm({ ...editInspForm, newFile: null })}
+                                className="min-h-[32px] px-2 text-[11px] text-slate-600 font-semibold underline cursor-pointer disabled:opacity-50"
+                              >
+                                파일 선택 취소 (지금 파일 유지)
+                              </button>
+                            )}
                           </div>
 
                           <div className="flex gap-1.5 pt-1">
@@ -1462,8 +1561,9 @@ export default function UnitDetailModal({
                             </button>
                             <button
                               type="button"
+                              disabled={savingInspectionEdit}
                               onClick={() => setEditingInspection(null)}
-                              className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg cursor-pointer"
+                              className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 disabled:opacity-50 text-slate-700 font-semibold rounded-lg cursor-pointer"
                             >
                               취소
                             </button>
@@ -1548,6 +1648,7 @@ export default function UnitDetailModal({
                                 <div className="flex items-center gap-0.5 shrink-0">
                                   <button
                                     type="button"
+                                    data-edit-inspection={insp.id}
                                     onClick={() => {
                                       setPhotoFeedback('');
                                       onStartEditInspection(insp);
