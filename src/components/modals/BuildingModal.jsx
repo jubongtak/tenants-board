@@ -28,8 +28,12 @@ export default function BuildingModal({
   const [postcodeLoading, setPostcodeLoading] = useState(false);
   const postcodeContainerRef = useRef(null);
   const dialogRef = useRef(null);
-  const nameInputRef = useRef(null); // 열릴 때 첫 포커스(건물 명칭)
+  const searchButtonRef = useRef(null); // 열릴 때 첫 포커스(주소 검색)
+  const nameInputRef = useRef(null);
   const nameRef = useRef(newBuildingName);
+  // 마지막 주소 검색 결과 { address, buildingName }: 자동으로 넣은 명칭인지 구분하고 안내 문구를 고르는 데 사용
+  const [lookup, setLookup] = useState(null);
+  const autoNameRef = useRef('');
   useEffect(() => {
     nameRef.current = newBuildingName;
   }, [newBuildingName]);
@@ -65,9 +69,19 @@ export default function BuildingModal({
           oncomplete: (data) => {
             const { address, buildingName } = pickPostcodeResult(data);
             if (address) setNewBuildingAddress(address);
-            if (buildingName) {
-              const current = (nameRef.current || '').trim();
-              if (!current) {
+            setLookup({ address, buildingName });
+            const current = (nameRef.current || '').trim();
+            // 비어 있거나 앞선 검색에서 자동으로 넣은 그대로면 새 주소 기준으로 바꿈 (직접 고친 명칭은 유지)
+            const canReplace = !current || current === autoNameRef.current;
+            autoNameRef.current = buildingName;
+            if (!buildingName) {
+              if (canReplace) {
+                setNewBuildingName('');
+                // 건물 명칭이 없는 주소: 바로 직접 입력할 수 있게 명칭 칸으로 이동
+                setTimeout(() => nameInputRef.current?.focus(), 0);
+              }
+            } else {
+              if (canReplace) {
                 setNewBuildingName(buildingName);
               } else if (current !== buildingName) {
                 // 주소 검색 레이어를 먼저 닫은 뒤(뒤로가기 기록 정리) 화면 안 확인창으로 물어봄
@@ -113,6 +127,16 @@ export default function BuildingModal({
     onClose();
   }
 
+  // 주소·명칭을 고치거나 창을 비우면 지난 검색 안내는 저절로 사라짐
+  const trimmedName = newBuildingName.trim();
+  const isLookupCurrent = Boolean(lookup?.address) && lookup.address === newBuildingAddress;
+  const nameHint =
+    isLookupCurrent && lookup.buildingName && trimmedName === lookup.buildingName
+      ? '주소에서 찾은 건물 명칭을 넣었습니다. 다르면 직접 고쳐 주세요.'
+      : isLookupCurrent && !lookup.buildingName && !trimmedName
+      ? '이 주소에는 등록된 건물 명칭이 없습니다. 직접 입력해 주세요.'
+      : '';
+
   function handleApplyPreset(preset) {
     setNewBuildingName((prev) => appendBuildingSuffix(prev, preset));
   }
@@ -134,7 +158,7 @@ export default function BuildingModal({
           dialogRef={dialogRef}
           onEscape={() => (postcodeOpen ? closePostcode() : handleClose())}
           busy={savingBuilding}
-          initialFocusRef={nameInputRef}
+          initialFocusRef={searchButtonRef}
         />
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -144,8 +168,8 @@ export default function BuildingModal({
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               {isFirstBuilding
-                ? '건물 이름만 먼저 저장하면 바로 첫 호실·계약 등록으로 이어집니다.'
-                : '새 건물 정보를 입력해 관리 목록에 추가하세요.'}
+                ? '주소를 검색하면 건물 명칭이 자동으로 채워집니다. 저장하면 바로 첫 호실·계약 등록으로 이어집니다.'
+                : '주소를 검색하면 건물 명칭이 자동으로 채워집니다.'}
             </p>
           </div>
           <button
@@ -177,8 +201,42 @@ export default function BuildingModal({
 
         <div className="space-y-3 text-xs">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">건물 명칭 *</label>
+            <label htmlFor="new-building-address" className="block font-semibold text-slate-700 mb-1">
+              주소 (선택)
+            </label>
+            <div className="flex gap-1.5">
+              <input
+                id="new-building-address"
+                type="text"
+                placeholder="예: 경기도 성남시 분당구..."
+                value={newBuildingAddress}
+                onChange={(e) => setNewBuildingAddress(e.target.value)}
+                className="flex-1 min-w-0 px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button
+                ref={searchButtonRef}
+                type="button"
+                onClick={openPostcode}
+                className="shrink-0 min-h-[44px] inline-flex items-center gap-1 px-3 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>주소 검색</span>
+              </button>
+            </div>
+            {postcodeError && (
+              <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">
+                {postcodeError}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="new-building-name" className="block font-semibold text-slate-700 mb-1">
+              건물 명칭 *
+            </label>
             <input
+              id="new-building-name"
+              aria-describedby="new-building-name-hint"
               ref={nameInputRef}
               type="text"
               placeholder="예: 하늘타워 (예시)"
@@ -187,6 +245,13 @@ export default function BuildingModal({
               required
               className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <p
+              id="new-building-name-hint"
+              role="status"
+              className={nameHint ? 'mt-1.5 text-[11px] font-medium text-blue-700' : ''}
+            >
+              {nameHint}
+            </p>
             <div
               className="flex flex-nowrap gap-1.5 mt-2 overflow-x-auto pb-0.5"
               style={{ scrollbarWidth: 'none' }}
@@ -202,32 +267,6 @@ export default function BuildingModal({
                 </button>
               ))}
             </div>
-          </div>
-
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">주소 (선택)</label>
-            <div className="flex gap-1.5">
-              <input
-                type="text"
-                placeholder="예: 경기도 성남시 분당구..."
-                value={newBuildingAddress}
-                onChange={(e) => setNewBuildingAddress(e.target.value)}
-                className="flex-1 min-w-0 px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              <button
-                type="button"
-                onClick={openPostcode}
-                className="shrink-0 min-h-[44px] inline-flex items-center gap-1 px-3 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>주소 검색</span>
-              </button>
-            </div>
-            {postcodeError && (
-              <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">
-                {postcodeError}
-              </p>
-            )}
           </div>
 
           {isFirstBuilding && (
