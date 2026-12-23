@@ -6,7 +6,6 @@ import {
   Layers,
   Check,
   Plus,
-  Trash2,
   Users,
 } from 'lucide-react';
 
@@ -24,7 +23,6 @@ export default function BuildingToolbar({
   onCloseMonthPicker,
   canEditData,
   onOpenBuildingModal,
-  onDeleteBuilding,
   onOpenAddUnitModal,
   onOpenMembersModal,
 }) {
@@ -181,20 +179,6 @@ export default function BuildingToolbar({
                                 <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
                               )}
                             </button>
-
-                            {!isDelegated && onDeleteBuilding && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  onDeleteBuilding(b);
-                                }}
-                                className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition shrink-0"
-                                title="건물 삭제"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )}
                           </div>
                         );
                       })}
@@ -212,6 +196,11 @@ export default function BuildingToolbar({
                         <Plus className="w-3.5 h-3.5" />
                         <span>새 건물 등록하기</span>
                       </button>
+                      {ownedBuildings.length > 0 && (
+                        <p className="px-2 pt-0.5 pb-1 text-center text-[11px] text-slate-500">
+                          건물 삭제는 메뉴(☰) → 건물 · 호실 관리
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}

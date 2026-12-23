@@ -1944,7 +1944,6 @@ export default function App() {
           onCloseMonthPicker={() => setIsMonthPickerOpen(false)}
           canEditData={canEditData}
           onOpenBuildingModal={() => setShowBuildingModal(true)}
-          onDeleteBuilding={handleDeleteBuilding}
           onOpenAddUnitModal={openAddUnitModal}
           onOpenMembersModal={openMembersModal}
         />
