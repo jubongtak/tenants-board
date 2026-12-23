@@ -306,6 +306,72 @@ export const CHANGELOG = [
   },
 ];
 
+// 화면(업데이트 소식 창)에 실제로 보여 주는 주요 소식
+// - 위 CHANGELOG 는 전체 변경 기록(보관용)이고, 여기에는 사용자가 알면 좋은 큰 기능·개선만 묶어서 짧게 적음
+// - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
+export const CHANGELOG_HIGHLIGHTS = [
+  {
+    id: 'highlight-2026-12-23-contract-pdf',
+    date: '2026-12-23',
+    tag: '새 기능',
+    title: '계약서 PDF도 올리고 앱에서 바로 보기',
+    items: [
+      '계약·현장 사진의 계약서·특약 분류에 PDF를 올릴 수 있어요. (1개당 15MB 이하)',
+      '카드에 첫 쪽이 보이고, 누르면 휴대폰에서도 내려받지 않고 바로 볼 수 있어요.',
+    ],
+  },
+  {
+    id: 'highlight-2026-12-23-partial-payment',
+    date: '2026-12-23',
+    tag: '개선',
+    title: '덜 받은 금액까지 챙기는 일부 입금',
+    items: [
+      '청구액보다 적게 받으면 일부 입금으로 기록되고, 남은 금액이 호실 목록과 오늘 할 일에 보여요.',
+      '2년 계약도 만기 후 묵시적 갱신은 1년 단위로 계산해요. (상가·오피스 기준 참고용)',
+    ],
+  },
+  {
+    id: 'highlight-2026-12-22-dashboard',
+    date: '2026-12-22',
+    tag: '개선',
+    title: '건물 모양으로 한눈에 보는 이번 달 수납',
+    items: [
+      '호실 창 색으로 입금 상태를 바로 알 수 있고, 창을 누르면 그 호실의 입금·계산서를 처리할 수 있어요.',
+      '오늘 할 일이 맨 위에 있어 급한 일부터 확인할 수 있어요.',
+    ],
+  },
+  {
+    id: 'highlight-2026-12-22-csv-export',
+    date: '2026-12-22',
+    tag: '새 기능',
+    title: '수납 내역을 엑셀용 파일로 내려받기',
+    items: [
+      '한 달, 연도 전체, 원하는 기간(최대 24개월)을 골라 CSV 파일로 받을 수 있어요. ☰ 메뉴의 [설정 · 도움말]에 있어요. (건물 소유자 계정만)',
+    ],
+  },
+  {
+    id: 'highlight-2026-12-21-dark-mode',
+    date: '2026-12-21',
+    tag: '새 기능',
+    title: '다크 모드 지원',
+    items: ['휴대폰·PC 설정에 맞춰 자동으로 바뀌고, 화면 테마에서 직접 고를 수도 있어요.'],
+  },
+  {
+    id: 'highlight-2026-12-21-bulk-payment',
+    date: '2026-12-21',
+    tag: '개선',
+    title: '원하는 호실만 골라 한 번에 입금 기록',
+    items: ['일괄 입금 확인 창에서 체크한 호실만 입금 처리할 수 있어요.'],
+  },
+  {
+    id: 'highlight-2026-12-20-saved-settings',
+    date: '2026-12-20',
+    tag: '새 기능',
+    title: '공지 문구와 입금 계좌를 계정에 저장',
+    items: ['입주사 공지 문구, 입금 계좌, 기본 문자 문구를 한 번 저장하면 다른 기기에서도 그대로 쓸 수 있어요.'],
+  },
+];
+
 export const CHANGELOG_TAG_STYLES = {
   '새 기능': 'bg-blue-50 text-blue-700 border-blue-200',
   개선: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -313,7 +379,7 @@ export const CHANGELOG_TAG_STYLES = {
 };
 
 // 최신순 (날짜 내림차순, 같은 날은 파일 순서 유지)
-export function getSortedChangelog(list = CHANGELOG) {
+export function getSortedChangelog(list = CHANGELOG_HIGHLIGHTS) {
   return list
     .map((entry, index) => ({ entry, index }))
     .sort((a, b) => (a.entry.date === b.entry.date ? a.index - b.index : a.entry.date < b.entry.date ? 1 : -1))
