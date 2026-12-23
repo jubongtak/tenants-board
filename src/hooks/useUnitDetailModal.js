@@ -10,6 +10,9 @@ import {
   validatePhotoSelection,
   prepareInspectionPhoto,
   getPhotoExtension,
+  canUploadPdfForStage,
+  isPdfFile,
+  isPdfStoragePath,
 } from '../utils/photoUpload';
 import {
   calcBillingAmounts,
@@ -360,7 +363,8 @@ export default function useUnitDetailModal({
       e.preventDefault();
       if (!detailUnit || photoFiles.length === 0 || !session?.user?.id || !canEditData) return false;
       // 업로드 상한(한 번에 10장 · 호실당 30장 · 원본 15MB) 재확인
-      const { error: limitError } = validatePhotoSelection(photoFiles, inspections.length);
+      const allowPdf = canUploadPdfForStage(photoStage);
+      const { error: limitError } = validatePhotoSelection(photoFiles, inspections.length, { allowPdf });
       if (limitError) {
         showNotice(limitError);
         return false;
@@ -378,7 +382,8 @@ export default function useUnitDetailModal({
           let file;
           try {
             // 업로드 전 자동 압축 (긴 변 1600px, JPEG)
-            file = await prepareInspectionPhoto(photoFiles[i]);
+            // 계약서·특약 PDF는 압축 없이 형식·서명만 확인
+            file = await prepareInspectionPhoto(photoFiles[i], { allowPdf });
           } catch (prepareError) {
             hadUploadError = true;
             showNotice(prepareError.message);
@@ -388,7 +393,7 @@ export default function useUnitDetailModal({
           const filePath = `${ownerUserId}/${detailUnit.id}/${photoStage}_${Date.now()}_${i}.${ext}`;
           const { error: uploadError } = await db.storage
             .from(INSPECTION_BUCKET)
-            .upload(filePath, file);
+            .upload(filePath, file, { contentType: file.type || undefined });
 
           if (uploadError) {
             hadUploadError = true;
@@ -401,7 +406,13 @@ export default function useUnitDetailModal({
             unit_id: detailUnit.id,
             lease_id: detailUnit.activeLease?.id || null,
             stage: photoStage,
-            title: photoFiles.length > 1 ? `${baseTitle} (${i + 1})` : baseTitle,
+            // 제목을 비워 둔 PDF는 원래 파일 이름을 제목으로 사용 (DB 컬럼 추가 없음)
+            title:
+              isPdfFile(file) && !photoTitle.trim()
+                ? (photoFiles[i].name || '계약서.pdf').replace(/\.pdf$/i, '') || baseTitle
+                : photoFiles.length > 1
+                  ? `${baseTitle} (${i + 1})`
+                  : baseTitle,
             memo: photoMemo.trim() || null,
             // 공개 URL이 아닌 Storage 경로만 저장 (조회 시 서명 URL 발급)
             photo_url: filePath,
@@ -423,7 +434,12 @@ export default function useUnitDetailModal({
         setPhotoFiles([]);
         await fetchInspections(detailUnit.id);
         if (!hadUploadError) {
-          showToast(`사진 ${rowsToInsert.length}장이 저장되었습니다.`);
+          const hasPdf = rowsToInsert.some((row) => isPdfStoragePath(row.photo_url));
+          showToast(
+            hasPdf
+              ? `파일 ${rowsToInsert.length}개가 저장되었습니다.`
+              : `사진 ${rowsToInsert.length}장이 저장되었습니다.`
+          );
         }
         return !hadUploadError;
       } finally {
@@ -464,12 +480,18 @@ export default function useUnitDetailModal({
         // photo_url은 화면용 서명 URL이므로, DB에는 원본 경로(photo_path)를 다시 저장
         let nextPhotoUrl = editingInspection.photo_path ?? editingInspection.photo_url;
         const previousPhotoPath = editingInspection.photo_path || null;
+        const allowPdf = canUploadPdfForStage(editInspForm.stage);
+        // PDF 기록은 계약서·특약 분류에만 둘 수 있음 (새 이미지로 교체하는 경우는 예외)
+        if (!editInspForm.newFile && !allowPdf && isPdfStoragePath(nextPhotoUrl)) {
+          showNotice('PDF는 계약서·특약 분류에만 둘 수 있습니다. 분류를 바꾸려면 이미지로 교체해 주세요.');
+          return false;
+        }
         if (editInspForm.newFile) {
           const ownerUserId = detailUnit.user_id || detailUnit.buildings?.user_id || session.user.id;
           let replacementFile;
           try {
             // 교체 사진도 같은 상한·자동 압축 적용
-            replacementFile = await prepareInspectionPhoto(editInspForm.newFile);
+            replacementFile = await prepareInspectionPhoto(editInspForm.newFile, { allowPdf });
           } catch (prepareError) {
             showNotice(prepareError.message);
             return false;
@@ -478,7 +500,7 @@ export default function useUnitDetailModal({
           const filePath = `${ownerUserId}/${detailUnit.id}/${editInspForm.stage}_${Date.now()}_edit.${ext}`;
           const { error: uploadError } = await db.storage
             .from(INSPECTION_BUCKET)
-            .upload(filePath, replacementFile);
+            .upload(filePath, replacementFile, { contentType: replacementFile.type || undefined });
 
           if (uploadError) {
             showNotice('새 사진을 업로드하지 못했습니다. 잠시 후 다시 시도해 주세요.');

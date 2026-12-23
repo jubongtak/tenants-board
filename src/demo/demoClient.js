@@ -206,6 +206,7 @@ export function createDemoClient(baseDate = new Date()) {
   const tables = createDemoTables(baseDate);
   // 업로드한 사진은 브라우저 메모리 임시 주소(blob:), 기본 예시 사진은 같은 사이트의 로컬 그림 파일 주소
   const objectUrls = new Map(Object.entries(DEMO_SAMPLE_PHOTO_FILES));
+  const objectSizes = new Map();
   const revokeIfBlob = (url) => {
     if (String(url).startsWith('blob:')) URL.revokeObjectURL(url);
   };
@@ -223,6 +224,7 @@ export function createDemoClient(baseDate = new Date()) {
           async upload(path, file) {
             // 사진은 업로드하지 않고 브라우저 메모리의 임시 주소로만 미리보기
             objectUrls.set(path, URL.createObjectURL(file));
+            objectSizes.set(path, Number(file?.size) || 0);
             return { data: { path }, error: null };
           },
           getPublicUrl(path) {
@@ -238,6 +240,14 @@ export function createDemoClient(baseDate = new Date()) {
               error: null,
             };
           },
+          // 폴더 안 파일 목록 (PDF 용량 표시용). 업로드한 파일만 크기를 알 수 있음
+          async list(folder) {
+            const prefix = folder ? `${folder}/` : '';
+            const data = [...objectSizes.entries()]
+              .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
+              .map(([path, size]) => ({ name: path.slice(prefix.length), metadata: { size } }));
+            return { data, error: null };
+          },
           async remove(paths) {
             const removed = [];
             (paths || []).forEach((path) => {
@@ -245,6 +255,7 @@ export function createDemoClient(baseDate = new Date()) {
               if (url) {
                 revokeIfBlob(url);
                 objectUrls.delete(path);
+                objectSizes.delete(path);
                 removed.push({ name: path });
               }
             });

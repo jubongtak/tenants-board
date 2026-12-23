@@ -8,6 +8,10 @@ export const PHOTO_MAX_FILES_PER_UPLOAD = 10; // 한 번에 올리는 최대 장
 export const PHOTO_MAX_PER_UNIT = 30; // 호실당 최대 장수
 export const PHOTO_MAX_DIMENSION = 1600; // 압축 후 긴 변 최대 px
 export const PHOTO_JPEG_QUALITY = 0.8;
+// 계약서·특약 분류에서만 PDF 허용 (압축 없이 원본 업로드, 사진과 합쳐 호실당 30개)
+export const PDF_MAX_BYTES = 15 * 1024 * 1024; // PDF 1개 최대 15MB
+export const PDF_ALLOWED_STAGE = 'contract';
+export const PDF_LIMIT_GUIDE = `계약서·특약은 PDF도 가능 (1개당 ${PDF_MAX_BYTES / 1024 / 1024}MB 이하, 사진과 합쳐 호실당 최대 ${PHOTO_MAX_PER_UNIT}개)`;
 
 export const PHOTO_LIMIT_GUIDE = `한 번에 최대 ${PHOTO_MAX_FILES_PER_UPLOAD}장 · 호실당 최대 ${PHOTO_MAX_PER_UNIT}장 · 1장당 원본 ${
   PHOTO_MAX_ORIGINAL_BYTES / 1024 / 1024
@@ -17,18 +21,65 @@ function formatMb(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 }
 
+export function isPdfFile(file) {
+  if (file?.type) return file.type === 'application/pdf';
+  return /\.pdf$/i.test(file?.name || '');
+}
+
+// 저장 경로(또는 표시용 값)가 PDF인지: 경로 끝 확장자로 구분 (DB 컬럼 추가 없음)
+export function isPdfStoragePath(value) {
+  return /\.pdf$/i.test(String(value || '').split(/[?#]/)[0]);
+}
+
+export function canUploadPdfForStage(stage) {
+  return stage === PDF_ALLOWED_STAGE;
+}
+
+// 파일 선택 창 허용 형식 (계약서·특약일 때만 PDF 포함)
+export function getInspectionAcceptAttr(stage) {
+  return canUploadPdfForStage(stage) ? 'image/*,application/pdf,.pdf' : 'image/*';
+}
+
+export function formatFileSize(bytes) {
+  const n = Number(bytes);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))}KB`;
+  return formatMb(n);
+}
+
 function isImageFile(file) {
   if (file?.type) return file.type.startsWith('image/');
   return /\.(jpe?g|png|gif|webp|heic|heif|bmp)$/i.test(file?.name || '');
 }
 
 // 파일 선택 직후 검사: 장수·용량·형식. 문제가 있으면 error 문구를 돌려줍니다.
-export function validatePhotoSelection(files, existingCount = 0) {
+// - options.allowPdf: 계약서·특약 분류일 때 true (PDF 허용)
+export function validatePhotoSelection(files, existingCount = 0, options = {}) {
   const list = Array.from(files || []);
   if (list.length === 0) return { error: '' };
+  const allowPdf = Boolean(options.allowPdf);
 
-  const nonImage = list.find((f) => !isImageFile(f));
-  if (nonImage) return { error: `이미지 파일만 올릴 수 있습니다. (${nonImage.name})` };
+  const pdfNotAllowed = !allowPdf ? list.find((f) => isPdfFile(f)) : null;
+  if (pdfNotAllowed) {
+    return { error: `PDF는 계약서·특약 분류에서만 올릴 수 있습니다. (${pdfNotAllowed.name})` };
+  }
+  const unsupported = list.find((f) => !isImageFile(f) && !(allowPdf && isPdfFile(f)));
+  if (unsupported) {
+    return {
+      error: allowPdf
+        ? `이미지 또는 PDF 파일만 올릴 수 있습니다. (${unsupported.name})`
+        : `이미지 파일만 올릴 수 있습니다. (${unsupported.name})`,
+    };
+  }
+
+  const tooLargePdf = list.find((f) => isPdfFile(f) && f.size > PDF_MAX_BYTES);
+  if (tooLargePdf) {
+    return {
+      error: `PDF 1개는 ${formatMb(PDF_MAX_BYTES)} 이하만 올릴 수 있습니다. (${tooLargePdf.name}: ${formatMb(
+        tooLargePdf.size
+      )})`,
+    };
+  }
 
   if (list.length > PHOTO_MAX_FILES_PER_UPLOAD) {
     return {
@@ -46,7 +97,7 @@ export function validatePhotoSelection(files, existingCount = 0) {
     };
   }
 
-  const tooLarge = list.find((f) => f.size > PHOTO_MAX_ORIGINAL_BYTES);
+  const tooLarge = list.find((f) => !isPdfFile(f) && f.size > PHOTO_MAX_ORIGINAL_BYTES);
   if (tooLarge) {
     return {
       error: `사진 1장은 ${formatMb(PHOTO_MAX_ORIGINAL_BYTES)} 이하만 올릴 수 있습니다. (${tooLarge.name}: ${formatMb(
@@ -84,7 +135,36 @@ function toJpegName(name) {
 }
 
 // 업로드 직전 변환: 압축된 JPEG File 을 돌려주거나, 올릴 수 없으면 사용자 안내 문구로 Error 를 던집니다.
-export async function prepareInspectionPhoto(file) {
+// PDF 내용 확인: 파일 첫 5바이트가 '%PDF-' 인지 (확장자만 바꾼 파일 차단)
+async function hasPdfSignature(file) {
+  try {
+    const head = new Uint8Array(await file.slice(0, 5).arrayBuffer());
+    return String.fromCharCode(...head) === '%PDF-';
+  } catch {
+    return false;
+  }
+}
+
+// PDF 업로드 직전 검사: 형식·용량·서명 확인 후 형식이 application/pdf 로 지정된 원본 File 반환
+async function prepareInspectionPdf(file) {
+  if (file.size > PDF_MAX_BYTES) {
+    throw new Error(
+      `PDF 1개는 ${formatMb(PDF_MAX_BYTES)} 이하만 올릴 수 있습니다. (${file.name}: ${formatMb(file.size)})`
+    );
+  }
+  if (!(await hasPdfSignature(file))) {
+    throw new Error(`올바른 PDF 파일이 아닙니다. 파일을 다시 확인해 주세요. (${file.name})`);
+  }
+  if (file.type === 'application/pdf') return file;
+  return new File([file], file.name || 'document.pdf', { type: 'application/pdf', lastModified: Date.now() });
+}
+
+// - options.allowPdf: 계약서·특약 분류일 때 true. PDF는 압축하지 않고 원본 그대로 올림
+export async function prepareInspectionPhoto(file, options = {}) {
+  if (isPdfFile(file)) {
+    if (!options.allowPdf) throw new Error(`PDF는 계약서·특약 분류에서만 올릴 수 있습니다. (${file?.name || ''})`);
+    return prepareInspectionPdf(file);
+  }
   if (!isImageFile(file)) throw new Error(`이미지 파일만 올릴 수 있습니다. (${file?.name || ''})`);
   if (file.size > PHOTO_MAX_ORIGINAL_BYTES) {
     throw new Error(
@@ -140,6 +220,7 @@ export async function prepareInspectionPhoto(file) {
 
 // 저장 경로용 확장자 (압축본은 jpg)
 export function getPhotoExtension(file) {
+  if (isPdfFile(file)) return 'pdf';
   const fromName = (file?.name || '').split('.').pop();
   return fromName && fromName !== file?.name ? fromName.toLowerCase() : 'jpg';
 }

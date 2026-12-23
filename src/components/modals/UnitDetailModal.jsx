@@ -17,6 +17,8 @@ import {
   CheckCircle2,
   RotateCcw,
   Info,
+  FileText,
+  Download,
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
@@ -37,7 +39,15 @@ import {
   validatePhotoSelection,
   PHOTO_LIMIT_GUIDE,
   PHOTO_MAX_PER_UNIT,
+  PDF_LIMIT_GUIDE,
+  canUploadPdfForStage,
+  getInspectionAcceptAttr,
+  formatFileSize,
 } from '../../utils/photoUpload';
+
+// 카카오톡 인앱 브라우저: PDF가 바로 열리지 않을 수 있어 외부 브라우저 안내를 함께 표시
+const IS_KAKAO_INAPP =
+  typeof navigator !== 'undefined' && /KAKAOTALK/i.test(navigator.userAgent || '');
 import {
   formatAmountInput,
   toAmountDigits,
@@ -202,7 +212,8 @@ export default function UnitDetailModal({
   }, [inspections, photoFilterStage]);
 
   const previewableInspections = useMemo(
-    () => filteredInspections.filter((insp) => Boolean(insp.photo_url)),
+    // PDF는 크게 보기(사진 넘겨 보기)에서 제외
+    () => filteredInspections.filter((insp) => Boolean(insp.photo_url) && !insp.is_pdf),
     [filteredInspections]
   );
 
@@ -1267,13 +1278,17 @@ export default function UnitDetailModal({
                 />
                 <input
                   type="file"
-                  accept="image/*"
+                  accept={getInspectionAcceptAttr(photoStage)}
                   multiple
+                  aria-label={
+                    canUploadPdfForStage(photoStage) ? '사진 또는 PDF 파일 선택' : '사진 파일 선택'
+                  }
                   onChange={(e) => {
                     const picked = Array.from(e.target.files || []);
                     const { error: limitError } = validatePhotoSelection(
                       picked,
-                      (inspections || []).length
+                      (inspections || []).length,
+                      { allowPdf: canUploadPdfForStage(photoStage) }
                     );
                     if (limitError) {
                       showNotice(limitError);
@@ -1289,6 +1304,11 @@ export default function UnitDetailModal({
                 <div className="text-[11px] text-slate-500">
                   {PHOTO_LIMIT_GUIDE} · 현재 {(inspections || []).length}/{PHOTO_MAX_PER_UNIT}장
                 </div>
+                {canUploadPdfForStage(photoStage) && (
+                  <div data-testid="pdf-limit-guide" className="text-[11px] text-blue-700 font-medium">
+                    {PDF_LIMIT_GUIDE}
+                  </div>
+                )}
                 {photoFiles.length > 0 && (
                   <div className="text-[11px] text-blue-600 font-medium break-all">
                     선택된 파일 {photoFiles.length}장 (
@@ -1363,8 +1383,16 @@ export default function UnitDetailModal({
                               <button
                                 type="button"
                                 key={st.value}
+                                disabled={
+                                  insp.is_pdf && !editInspForm.newFile && !canUploadPdfForStage(st.value)
+                                }
+                                title={
+                                  insp.is_pdf && !editInspForm.newFile && !canUploadPdfForStage(st.value)
+                                    ? 'PDF는 계약서·특약 분류에만 둘 수 있습니다.'
+                                    : undefined
+                                }
                                 onClick={() => setEditInspForm({ ...editInspForm, stage: st.value })}
-                                className={`py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
+                                className={`py-1 rounded-md text-[11px] font-semibold border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                   editInspForm.stage === st.value
                                     ? 'bg-slate-900 text-white border-slate-900'
                                     : 'bg-white text-slate-600 border-slate-200'
@@ -1395,16 +1423,20 @@ export default function UnitDetailModal({
                           />
                           <div>
                             <div className="text-[11px] text-slate-500 mb-1">
-                              사진 교체 (선택 시 새 사진으로 변경)
+                              {insp.is_pdf
+                                ? '파일 교체 (선택 시 새 파일로 변경)'
+                                : '사진 교체 (선택 시 새 사진으로 변경)'}
                             </div>
                             <input
                               type="file"
-                              accept="image/*"
+                              accept={getInspectionAcceptAttr(editInspForm.stage)}
                               onChange={(e) => {
                                 const picked = e.target.files?.[0] || null;
                                 // 교체는 장수가 늘지 않으므로 형식·용량만 확인
                                 const { error: limitError } = picked
-                                  ? validatePhotoSelection([picked], 0)
+                                  ? validatePhotoSelection([picked], 0, {
+                                      allowPdf: canUploadPdfForStage(editInspForm.stage),
+                                    })
                                   : { error: '' };
                                 if (limitError) {
                                   showNotice(limitError);
@@ -1438,7 +1470,58 @@ export default function UnitDetailModal({
                       ) : (
                         <>
                           <div className="space-y-1.5">
-                            {insp.photo_url && (
+                            {insp.is_pdf && (
+                              <div
+                                data-testid="inspection-pdf-card"
+                                className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-2"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <FileText className="w-7 h-7 text-red-500 shrink-0" aria-hidden="true" />
+                                  <div className="min-w-0">
+                                    <span className="inline-block px-1.5 py-0.5 rounded bg-red-50 text-red-700 text-[10px] font-bold">
+                                      PDF
+                                    </span>
+                                    <div className="text-[10px] text-slate-500 mt-0.5">
+                                      {formatFileSize(insp.file_size) || '용량 정보 없음'}
+                                    </div>
+                                  </div>
+                                </div>
+                                {insp.photo_url ? (
+                                  <div className="grid grid-cols-2 gap-1.5">
+                                    <a
+                                      href={insp.photo_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={`${insp.title} PDF 열기 (새 창)`}
+                                      className="inline-flex whitespace-nowrap px-1 items-center justify-center gap-1 min-h-[32px] rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-slate-100"
+                                    >
+                                      <ExternalLink className="hidden sm:block w-3 h-3 shrink-0" aria-hidden="true" />
+                                      열기
+                                    </a>
+                                    <a
+                                      href={insp.download_url || insp.photo_url}
+                                      download={`${insp.title || '계약서'}.pdf`}
+                                      rel="noopener noreferrer"
+                                      aria-label={`${insp.title} PDF 내려받기`}
+                                      className="inline-flex whitespace-nowrap px-1 items-center justify-center gap-1 min-h-[32px] rounded-lg bg-white border border-slate-200 text-slate-700 text-[11px] font-semibold hover:bg-slate-100"
+                                    >
+                                      <Download className="hidden sm:block w-3 h-3 shrink-0" aria-hidden="true" />
+                                      내려받기
+                                    </a>
+                                  </div>
+                                ) : (
+                                  <div className="text-[10px] text-slate-500">
+                                    파일 주소를 불러오지 못했습니다. 잠시 후 다시 열어 주세요.
+                                  </div>
+                                )}
+                                {IS_KAKAO_INAPP && (
+                                  <p className="text-[10px] text-amber-700">
+                                    카카오톡 안에서 PDF가 열리지 않으면 외부 브라우저로 열어 주세요.
+                                  </p>
+                                )}
+                              </div>
+                            )}
+                            {insp.photo_url && !insp.is_pdf && (
                               <button
                                 type="button"
                                 onClick={() => setPreviewInspectionId(insp.id)}
