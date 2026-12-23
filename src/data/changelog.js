@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-24-preview-close-button',
+    date: '2026-12-24',
+    tag: '개선',
+    title: '건물 창 호실 카드 닫기 버튼 위치',
+    items: [
+      '건물 창을 눌러 띄운 호실 카드의 닫기 버튼을 카드 위 별도 줄로 옮겨, 톱니바퀴(상세) 버튼과 헷갈려 잘못 누르지 않게 했어요.',
+    ],
+  },
+  {
     id: '2026-12-23-building-address-first',
     date: '2026-12-23',
     tag: '개선',

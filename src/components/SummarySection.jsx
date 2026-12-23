@@ -177,16 +177,21 @@ export default function SummarySection({
           onSelectUnit={(id) => setSelectedUnitId((cur) => (cur === id ? null : id))}
         />
         {selectedUnit && renderUnitPreview ? (
-          <div ref={previewRef} data-testid="dash-unit-preview" aria-live="polite" className="relative scroll-mt-24">
-            <button
-              type="button"
-              onClick={() => closePreview()}
-              aria-label={`${selectedUnit.unit_no} 카드 닫기`}
-              data-testid="dash-unit-preview-close"
-              className="absolute -top-2 -right-1 z-10 w-8 h-8 inline-flex items-center justify-center rounded-full bg-slate-900 text-white shadow-md hover:bg-slate-700 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+          <div ref={previewRef} data-testid="dash-unit-preview" aria-live="polite" className="scroll-mt-24">
+            {/* 닫기 버튼은 카드 위 별도 줄에 둠: 카드 오른쪽 위 톱니바퀴(상세) 버튼과 겹쳐 잘못 누르지 않도록 */}
+            <div className="flex items-center justify-between gap-2 mb-1.5 pl-1">
+              <span className="text-xs font-semibold text-slate-500">{selectedUnit.unit_no} 미리보기</span>
+              <button
+                type="button"
+                onClick={() => closePreview()}
+                aria-label={`${selectedUnit.unit_no} 카드 닫기`}
+                data-testid="dash-unit-preview-close"
+                className="inline-flex items-center gap-1 h-9 px-3 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+                닫기
+              </button>
+            </div>
             {renderUnitPreview(selectedUnit)}
           </div>
         ) : (
