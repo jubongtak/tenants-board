@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   CheckCircle2,
   FileText,
@@ -21,6 +21,7 @@ import {
 import { supabase, APP_NAME } from '../lib/supabase';
 import BrandMark from './BrandMark';
 import PolicyModal from './modals/PolicyModal';
+import DialogKeyboard from './modals/DialogKeyboard';
 import { GUIDE_ITEMS, LANDING_EXTRA_FAQ, LANDING_TAIL_FAQ } from '../data/guide';
 import BuildingFacade from './landing/BuildingFacade';
 import { BUSINESS_INFO, BUSINESS_INFO_FIELDS } from '../data/businessInfo';
@@ -247,9 +248,14 @@ export default function LandingAuthView({
   const emailInputRef = useRef(null);
   const backdropDownRef = useRef(false);
   const reopenAuthAfterPolicyRef = useRef(null); // 'signup' | null
+  const authDialogRef = useRef(null); // 로그인·가입·비밀번호 재설정 창 (화면 전환 시 같은 ref를 이어 씀)
+  // 닫힐 때 여는 버튼으로 포커스를 돌려줄지 (약관 보기로 잠시 넘어갈 땐 false → 약관 창이 포커스를 가짐)
+  const authRestoreFocusRef = useRef(true);
+  const headerLoginButtonRef = useRef(null);
 
   const openAuthModal = (nextMode, { preserveAgreedPolicy = false } = {}) => {
     reopenAuthAfterPolicyRef.current = null;
+    authRestoreFocusRef.current = true;
     if (nextMode && setAuthMode) {
       setAuthMode(nextMode);
     }
@@ -278,6 +284,7 @@ export default function LandingAuthView({
 
   const openPolicyFromSignup = (tab) => {
     reopenAuthAfterPolicyRef.current = 'signup';
+    authRestoreFocusRef.current = false;
     closeAuthModal();
     setPolicyTab(tab);
   };
@@ -374,17 +381,6 @@ export default function LandingAuthView({
     });
   }
 
-  useEffect(() => {
-    if (!isAuthOpen) return;
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        closeAuthModal();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isAuthOpen]);
-
   return (
     <div
       translate="no"
@@ -410,6 +406,7 @@ export default function LandingAuthView({
             </a>
             <button
               type="button"
+              ref={headerLoginButtonRef}
               onClick={() => openAuthModal('login')}
               className="text-slate-700 hover:text-slate-900 hover:bg-slate-100 px-3 py-2 rounded-xl transition cursor-pointer"
             >
@@ -665,8 +662,20 @@ export default function LandingAuthView({
             backdropDownRef.current = false;
           }}
         >
+          {/* Esc 닫기·Tab 순환·포커스 복귀 (공통). 열리면 이메일 입력칸으로 포커스 */}
+          <DialogKeyboard
+            dialogRef={authDialogRef}
+            onEscape={closeAuthModal}
+            initialFocusRef={emailInputRef}
+            restoreFocusRef={authRestoreFocusRef}
+            returnFocusFallback={() => headerLoginButtonRef.current}
+          />
           {isResetMode ? (
             <form
+              ref={authDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="auth-reset-title"
               onSubmit={handleSendPasswordReset}
               onMouseDown={() => {
                 backdropDownRef.current = false;
@@ -677,7 +686,7 @@ export default function LandingAuthView({
               <div className="flex items-center justify-between">
                 <div className="inline-flex items-center gap-1.5 text-sm font-extrabold text-blue-600">
                   <KeyRound className="w-4 h-4" />
-                  <span>비밀번호 재설정</span>
+                  <span id="auth-reset-title">비밀번호 재설정</span>
                 </div>
                 <button
                   type="button"
@@ -739,6 +748,10 @@ export default function LandingAuthView({
             </form>
           ) : (
             <form
+              ref={authDialogRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={authMode === 'signup' ? '회원가입' : '로그인'}
               onSubmit={onSubmit}
               onMouseDown={() => {
                 backdropDownRef.current = false;

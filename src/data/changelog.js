@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-23-auth-dialog-keyboard',
+    date: '2026-12-23',
+    tag: '개선',
+    title: '로그인·가입 창을 키보드로 더 편하게',
+    items: [
+      '로그인·회원가입·비밀번호 재설정 창이 열리면 바로 이메일 칸에서 입력할 수 있고, Tab 키가 창 밖으로 빠져나가지 않아요. 닫으면 누르던 버튼으로 돌아가요.',
+    ],
+  },
+  {
     id: '2026-12-22-esc-close-and-light-readability',
     date: '2026-12-22',
     tag: '개선',
