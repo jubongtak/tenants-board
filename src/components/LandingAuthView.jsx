@@ -249,13 +249,24 @@ export default function LandingAuthView({
   const backdropDownRef = useRef(false);
   const reopenAuthAfterPolicyRef = useRef(null); // 'signup' | null
   const authDialogRef = useRef(null); // 로그인·가입·비밀번호 재설정 창 (화면 전환 시 같은 ref를 이어 씀)
-  // 닫힐 때 여는 버튼으로 포커스를 돌려줄지 (약관 보기로 잠시 넘어갈 땐 false → 약관 창이 포커스를 가짐)
-  const authRestoreFocusRef = useRef(true);
+  // 포커스 복귀는 이 파일에서 직접 처리 (탭·화면 전환, 약관 왕복을 거쳐도 처음 창을 연 버튼으로 돌아가도록)
+  // → 공통 훅의 자동 복귀는 끔
+  const authRestoreFocusRef = useRef(false);
+  const authOpenerRef = useRef(null); // 처음 창을 연 버튼 (약관 왕복 중에는 유지)
   const headerLoginButtonRef = useRef(null);
+  const termsButtonRef = useRef(null);
+  const privacyButtonRef = useRef(null);
+  // 창이 열릴 때 첫 포커스: 'email' | 'terms' | 'privacy' (약관을 닫고 돌아오면 그 약관 버튼으로)
+  const [authFocusTarget, setAuthFocusTarget] = useState('email');
 
-  const openAuthModal = (nextMode, { preserveAgreedPolicy = false } = {}) => {
+  const openAuthModal = (nextMode, { preserveAgreedPolicy = false, focusTarget = 'email' } = {}) => {
     reopenAuthAfterPolicyRef.current = null;
-    authRestoreFocusRef.current = true;
+    if (focusTarget === 'email') {
+      // 새로 여는 경우에만 여는 버튼을 기억 (약관에서 돌아올 땐 처음 버튼 유지)
+      const active = typeof document !== 'undefined' ? document.activeElement : null;
+      authOpenerRef.current = active && active !== document.body ? active : null;
+    }
+    setAuthFocusTarget(focusTarget);
     if (nextMode && setAuthMode) {
       setAuthMode(nextMode);
     }
@@ -269,32 +280,67 @@ export default function LandingAuthView({
     setAuthNotice?.('');
     backdropDownRef.current = false;
     setIsAuthOpen(true);
-    window.setTimeout(() => {
-      emailInputRef.current?.focus();
-    }, 80);
+    if (focusTarget === 'email') {
+      window.setTimeout(() => {
+        emailInputRef.current?.focus();
+      }, 80);
+    }
   };
 
-  const closeAuthModal = () => {
+  // 로그인 / 회원가입 탭 (클릭과 ←·→·Home·End 키 모두 같은 처리)
+  const loginTabRef = useRef(null);
+  const signupTabRef = useRef(null);
+  const selectAuthTab = (mode) => {
+    setAuthMode?.(mode);
+    setAuthError?.('');
+    setAuthNotice?.('');
+    setShowEmailHelp(false);
+  };
+  const handleAuthTabKeyDown = (e) => {
+    let next = null;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') next = authMode === 'login' ? 'signup' : 'login';
+    else if (e.key === 'Home') next = 'login';
+    else if (e.key === 'End') next = 'signup';
+    if (!next) return;
+    e.preventDefault();
+    selectAuthTab(next);
+    (next === 'login' ? loginTabRef : signupTabRef).current?.focus();
+  };
+
+  // toPolicy: 가입 중 약관 보기로 잠시 넘어가는 경우 (포커스는 약관 창이 가짐)
+  // (버튼 onClick 으로 바로 쓰여 이벤트 객체가 들어와도 toPolicy 는 없음)
+  const closeAuthModal = ({ toPolicy = false } = {}) => {
     backdropDownRef.current = false;
     setIsAuthOpen(false);
     setIsResetMode(false);
     setShowEmailHelp(false);
     setResetMessage({ type: '', text: '' });
+    if (toPolicy) return;
+    const opener = authOpenerRef.current;
+    authOpenerRef.current = null;
+    window.setTimeout(() => {
+      // 처음 연 버튼이 화면에 없으면(창이 자동으로 열린 경우 등) 헤더 '로그인'으로
+      const target = opener && opener.isConnected ? opener : headerLoginButtonRef.current;
+      if (target && target.isConnected && typeof target.focus === 'function') target.focus();
+    }, 0);
   };
 
   const openPolicyFromSignup = (tab) => {
     reopenAuthAfterPolicyRef.current = 'signup';
-    authRestoreFocusRef.current = false;
-    closeAuthModal();
+    closeAuthModal({ toPolicy: true });
     setPolicyTab(tab);
   };
 
   const closePolicyModal = () => {
     const returnMode = reopenAuthAfterPolicyRef.current;
+    const openedTab = policyTab; // 약관 창을 연 버튼('이용약관' / '개인정보 처리방침')으로 포커스 복귀
     reopenAuthAfterPolicyRef.current = null;
     setPolicyTab(null);
     if (returnMode) {
-      openAuthModal(returnMode, { preserveAgreedPolicy: true });
+      openAuthModal(returnMode, {
+        preserveAgreedPolicy: true,
+        focusTarget: openedTab === 'privacy' ? 'privacy' : 'terms',
+      });
     }
   };
 
@@ -666,9 +712,14 @@ export default function LandingAuthView({
           <DialogKeyboard
             dialogRef={authDialogRef}
             onEscape={closeAuthModal}
-            initialFocusRef={emailInputRef}
+            initialFocusRef={
+              authFocusTarget === 'terms'
+                ? termsButtonRef
+                : authFocusTarget === 'privacy'
+                ? privacyButtonRef
+                : emailInputRef
+            }
             restoreFocusRef={authRestoreFocusRef}
-            returnFocusFallback={() => headerLoginButtonRef.current}
           />
           {isResetMode ? (
             <form
@@ -718,6 +769,7 @@ export default function LandingAuthView({
                 ref={emailInputRef}
                 type="email"
                 autoComplete="email"
+                aria-label="가입한 이메일 주소"
                 placeholder="가입한 이메일 주소"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -774,38 +826,41 @@ export default function LandingAuthView({
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+              <div
+                role="tablist"
+                aria-label="로그인 또는 회원가입"
+                onKeyDown={handleAuthTabKeyDown}
+                className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold"
+              >
                 <button
+                  ref={loginTabRef}
                   type="button"
-                  onClick={() => {
-                    setAuthMode?.('login');
-                    setAuthError?.('');
-                    setAuthNotice?.('');
-                    setShowEmailHelp(false);
-                  }}
+                  role="tab"
+                  aria-selected={authMode === 'login'}
+                  tabIndex={authMode === 'login' ? 0 : -1}
+                  onClick={() => selectAuthTab('login')}
                   className={`py-2.5 rounded-lg transition cursor-pointer ${
                     authMode === 'login'
                       ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-700'
+                      : 'text-slate-600 hover:text-slate-800'
                   }`}
                 >
                   로그인
                 </button>
                 <button
+                  ref={signupTabRef}
                   type="button"
-                  onClick={() => {
-                    setAuthMode?.('signup');
-                    setAuthError?.('');
-                    setAuthNotice?.('');
-                    setShowEmailHelp(false);
-                  }}
+                  role="tab"
+                  aria-selected={authMode === 'signup'}
+                  tabIndex={authMode === 'signup' ? 0 : -1}
+                  onClick={() => selectAuthTab('signup')}
                   className={`py-2.5 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
                     authMode === 'signup'
                       ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-500 hover:text-slate-700'
+                      : 'text-slate-600 hover:text-slate-800'
                   }`}
                 >
-                  <UserPlus className="w-3.5 h-3.5" />
+                  <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>회원가입</span>
                 </button>
               </div>
@@ -888,6 +943,7 @@ export default function LandingAuthView({
                   ref={emailInputRef}
                   type="email"
                   autoComplete="email"
+                  aria-label="이메일 주소"
                   placeholder="이메일 주소"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -897,6 +953,7 @@ export default function LandingAuthView({
                 <input
                   type="password"
                   autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
+                  aria-label={authMode === 'signup' ? '비밀번호 (6자 이상)' : '비밀번호'}
                   placeholder={authMode === 'signup' ? '비밀번호 (6자 이상)' : '비밀번호'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -907,6 +964,7 @@ export default function LandingAuthView({
                   <input
                     type="password"
                     autoComplete="new-password"
+                    aria-label="비밀번호 확인"
                     placeholder="비밀번호 확인"
                     value={passwordConfirm}
                     onChange={(e) => setPasswordConfirm(e.target.value)}
@@ -921,12 +979,14 @@ export default function LandingAuthView({
                   <input
                     type="checkbox"
                     checked={agreedPolicy}
+                    aria-label="이용약관 및 개인정보 처리방침에 동의합니다"
                     onChange={(e) => setAgreedPolicy(e.target.checked)}
                     required
                     className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                   />
                   <span>
                     <button
+                      ref={termsButtonRef}
                       type="button"
                       onClick={() => openPolicyFromSignup('terms')}
                       className="underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
@@ -935,6 +995,7 @@ export default function LandingAuthView({
                     </button>
                     {' 및 '}
                     <button
+                      ref={privacyButtonRef}
                       type="button"
                       onClick={() => openPolicyFromSignup('privacy')}
                       className="underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
