@@ -49,3 +49,38 @@
 - 끝낼 때: `HANDOFF.md`를 갱신하고, 미완성이어도 작업 브랜치에 커밋·푸시한다. 미완성이면 `HANDOFF.md`에 그렇게 적는다.
 - `main`은 푸시하면 운영에 바로 배포되므로, QA 통과와 사용자 승인 후에만 병합한다.
 - `HANDOFF.md`에 비밀키, `.env` 값, 임차인 개인정보를 적지 않는다.
+
+## 스킬·플러그인 자동 선택 규칙
+사용자가 이름을 말하지 않아도 아래 기준으로 골라 쓴다. 스킬·플러그인 지침이 이 파일이나 `HANDOFF.md`와 다르면 이 파일과 `HANDOFF.md`를 따른다.
+
+| 상황 | 쓸 것 |
+| --- | --- |
+| 범위나 방식이 정해지지 않은 새 기능·설계 | `grill-me` |
+| 범위는 정해졌고 여러 파일에 걸친 큰 새 기능 | `superpowers`의 `writing-plans` → `executing-plans` |
+| 원인을 모르는 버그 | `superpowers`의 `systematic-debugging` |
+| 원인을 아는 버그, 문구·화면의 작은 수정, 범위가 확정된 구현 | `ponytail` |
+| 코드를 바꾼 뒤 QA로 넘기기 전 | `ponytail-review` |
+| 로그인·권한·파일 업로드·개인정보 관련 변경 | `web-security-checklist` |
+| 테이블·RLS·쿼리 설계와 검토 | `postgres-patterns` |
+| 앱 화면(대시보드·창·입력 폼)의 새 UI | `frontend-design` |
+| 랜딩의 디자인 / 문구 / 가입 전환 | `design-taste-frontend` / `copywriting` / `cro` |
+| 가입 후 첫 건물·호실 등록까지의 흐름 | `onboarding` |
+| 화면 녹화 영상 분석 | `watch` (`--engine local`만 사용) |
+| 바뀐 화면 확인 (자체 검증 3번) | `playwright` |
+| React·Vite·Tailwind·Supabase 등의 사용법이나 버전 차이 확인 | `context7` |
+| 배포 상태·오류 로그 / 운영 DB 구조 확인 | Vercel / Supabase 커넥터 (읽기만) |
+
+### 고르는 방법
+- 단순 질문, 상태 확인, `HANDOFF.md`·문서 갱신에는 스킬을 쓰지 않는다.
+- 작업 방식을 정하는 스킬은 단계마다 하나만 쓴다. `playwright`·`context7`·커넥터는 필요할 때 함께 쓴다.
+- 시작할 때 "사용: 이름 (이유)"를 한 줄로 알린다. 없으면 없다고 알리고 그냥 진행한다.
+- `superpowers`는 위 표의 두 경우에만 쓴다. 이때 `ponytail`·`brainstorming`은 함께 쓰지 않는다.
+- `HANDOFF.md`에서 이미 확정된 결정은 다시 묻지 않는다.
+- 예약 실행처럼 사용자가 없는 세션에서는 `grill-me`를 쓰지 않는다. 결정이 필요한 일은 `HANDOFF.md`에 질문으로 남기고, 확정된 일만 진행한다.
+
+### 안전 기준
+- 스킬이나 플러그인이 권해도 SQL은 제안만 한다. 기존 `uuid` 키, HEIC·PDF 업로드, 기존 화면 디자인은 유지한다.
+- Supabase·Vercel 커넥터로 마이그레이션, 데이터 쓰기·삭제, 환경 변수 변경, 배포·롤백을 하지 않는다. 필요하면 먼저 제안하고 승인을 받는다. 임차인 데이터 행은 조회하지 않고 구조만 본다.
+- `playwright`는 개발 서버나 Preview의 체험 모드에서만 쓴다. 운영 실계정으로 로그인하거나 데이터를 저장하지 않는다.
+- `context7` 등 외부 검색어에 비밀키, 임차인 개인정보, 코드 전문을 넣지 않는다.
+- 스킬·플러그인이 만든 캡처·영상·분석 파일은 커밋하지 않는다. (공개 저장소)
