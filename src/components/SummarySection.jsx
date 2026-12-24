@@ -111,12 +111,12 @@ export default function SummarySection({
           aria-label="오늘 할 일"
           className="bg-white rounded-3xl border border-slate-200 px-3.5 py-3 sm:px-4 sm:py-3.5 shadow-2xs"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-slate-900">
+          <div className="flex items-center justify-between gap-x-2 gap-y-0.5 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 text-[15px] font-extrabold tracking-tight text-slate-900">
               <CalendarCheck className="w-4 h-4 text-blue-600" />
               오늘 할 일
             </span>
-            <span className="text-[11px] text-slate-500">
+            <span className="text-[13px] text-slate-500">
               {formatTodayLabel(todaySummary.todayStr)} 기준 · 선택한 달과 무관
             </span>
           </div>
@@ -125,9 +125,9 @@ export default function SummarySection({
               const clickable = it.count > 0 && Boolean(onOpenTodayTask);
               const inner = (
                 <>
-                  <span className="inline-flex items-center gap-1.5 min-w-0 text-[11px] sm:text-xs font-semibold text-slate-600">
+                  <span className="inline-flex items-center gap-1.5 min-w-0 text-[13px] sm:text-sm font-semibold text-slate-600">
                     <span aria-hidden="true" className="w-2 h-2 rounded-sm shrink-0" style={{ background: it.dot }} />
-                    <span className="truncate">{it.label}</span>
+                    <span className="leading-snug break-keep">{it.label}</span>
                   </span>
                   <span
                     className={`text-lg font-extrabold tabular-nums leading-none ${
@@ -135,11 +135,11 @@ export default function SummarySection({
                     }`}
                   >
                     {it.count}
-                    <span className="text-[11px] font-bold ml-0.5">건</span>
+                    <span className="text-[13px] font-bold ml-0.5">건</span>
                   </span>
                 </>
               );
-              const base = 'flex items-center justify-between gap-2 min-w-0 rounded-2xl border px-2.5 py-2 sm:px-3 sm:py-2.5 text-left';
+              const base = 'flex items-center justify-between gap-2 min-w-0 rounded-2xl border min-h-[48px] px-2.5 py-2 sm:px-3 sm:py-2.5 text-left';
               // 건수가 있을 때만 눌러서 대상 목록 창 열기 (0건은 표시만)
               return clickable ? (
                 <button
@@ -180,13 +180,13 @@ export default function SummarySection({
           <div ref={previewRef} data-testid="dash-unit-preview" aria-live="polite" className="scroll-mt-24">
             {/* 닫기 버튼은 카드 위 별도 줄에 둠: 카드 오른쪽 위 톱니바퀴(상세) 버튼과 겹쳐 잘못 누르지 않도록 */}
             <div className="flex items-center justify-between gap-2 mb-1.5 pl-1">
-              <span className="text-xs font-semibold text-slate-500">{selectedUnit.unit_no} 미리보기</span>
+              <span className="text-sm font-semibold text-slate-500">{selectedUnit.unit_no} 미리보기</span>
               <button
                 type="button"
                 onClick={() => closePreview()}
                 aria-label={`${selectedUnit.unit_no} 카드 닫기`}
                 data-testid="dash-unit-preview-close"
-                className="inline-flex items-center gap-1 h-9 px-3 rounded-full border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="inline-flex items-center gap-1 h-11 px-4 rounded-full border border-slate-200 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
                 닫기
@@ -197,7 +197,7 @@ export default function SummarySection({
         ) : (
           <div className="hidden lg:flex flex-col items-center justify-center gap-2 h-full min-h-[180px] rounded-3xl border border-dashed border-slate-300 text-center px-6 text-slate-500">
             <MousePointerClick className="w-5 h-5 text-slate-500" />
-            <p className="text-xs leading-relaxed">
+            <p className="text-sm leading-relaxed">
               왼쪽 건물의 창을 누르면
               <br />그 호실 카드가 여기에 떠요
             </p>

@@ -16,18 +16,18 @@ export default function LoadingDashboardSkeleton({ currentMonthLabel }) {
             <Building2 className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-slate-900 truncate">
+            <div className="flex items-center gap-1.5 text-sm font-bold text-slate-900 truncate">
               <span>{APP_NAME}</span>
               <span className="text-slate-300">·</span>
               <span className="text-blue-600">{currentMonthLabel}</span>
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-500 truncate">
+            <p className="text-[13px] sm:text-sm text-slate-500 truncate">
               건물·호실 수납 및 세금계산서 현황을 동기화하고 있습니다.
             </p>
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[11px] font-semibold shrink-0">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[13px] font-semibold shrink-0">
           <Loader2 className="w-3.5 h-3.5 text-blue-600 animate-spin" />
           <span>불러오는 중</span>
         </div>

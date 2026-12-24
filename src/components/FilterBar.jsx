@@ -60,8 +60,8 @@ export default function FilterBar({
     <div className="space-y-2 sm:space-y-3">
       {/* 일괄 처리 & 공지 복사 액션 바 */}
       {buildingScopedUnits.length > 0 && (
-        <div className="flex items-center justify-between gap-2 sm:gap-2.5 flex-wrap bg-white border border-slate-200 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-xs">
-          <div className="text-slate-600 font-medium min-w-0 truncate">
+        <div className="flex items-center justify-between gap-2 sm:gap-2.5 flex-wrap bg-white border border-slate-200 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-sm">
+          <div className="text-slate-600 font-medium min-w-0">
             {canEditData ? (
               summary.missingScheduleCount > 0 ? (
                 `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
@@ -81,7 +81,7 @@ export default function FilterBar({
               type="button"
               onClick={onCopyAllNoticeList}
               aria-label="입주사 공지 문구 작성·복사"
-              className="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+              className="min-h-[44px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
             >
               {copiedBroadcast ? (
                 <>
@@ -102,7 +102,7 @@ export default function FilterBar({
                 type="button"
                 onClick={onBulkGenerateSchedule}
                 disabled={bulkProcessing}
-                className="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
+                className="min-h-[44px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold bg-blue-50 text-blue-700 hover:bg-blue-100 transition disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{shortMonthLabel} 일괄 생성</span>
@@ -119,7 +119,7 @@ export default function FilterBar({
                     : undefined
                 }
                 aria-label="선택 호실 일괄 입금 기록"
-                className="min-h-[34px] sm:min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
+                className="min-h-[44px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition disabled:opacity-50"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span className="sm:hidden">일괄 입금 기록</span>
@@ -127,7 +127,7 @@ export default function FilterBar({
               </button>
             )}
             {canEditData && summary.unpaidCount > 0 && isFutureMonth && (
-              <span className="text-[11px] font-medium text-slate-500">
+              <span className="text-[13px] font-medium text-slate-500">
                 미래 달은 일괄 입금 불가 · 해당 달이 되면 처리
               </span>
             )}
@@ -153,7 +153,7 @@ export default function FilterBar({
               type="button"
               onClick={() => setFilter(tab.key)}
               aria-pressed={filter === tab.key}
-              className={`min-h-[34px] sm:min-h-[36px] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+              className={`min-h-[44px] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-sm font-semibold whitespace-nowrap transition ${
                 filter === tab.key
                   ? 'bg-slate-900 text-white'
                   : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
@@ -169,7 +169,7 @@ export default function FilterBar({
             data-testid="filter-chips-more"
             aria-label="필터 더 보기 (오른쪽으로 넘기기)"
             onClick={() => chipsRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
-            className="absolute right-0 top-1/2 -translate-y-1/2 -mt-px w-7 h-7 rounded-full bg-white border border-slate-200 shadow-sm text-slate-500 inline-flex items-center justify-center cursor-pointer"
+            className="absolute right-0 top-1/2 -translate-y-1/2 -mt-px w-11 h-11 rounded-full bg-white border border-slate-200 shadow-sm text-slate-500 inline-flex items-center justify-center cursor-pointer"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
@@ -177,9 +177,9 @@ export default function FilterBar({
         </div>
 
         {/* 검색 + 정렬 + 보기 방식(리스트|카드): 공간이 부족하면 필터 아래 줄로 내려감 */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap justify-end ml-auto w-full sm:w-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap sm:flex-nowrap justify-end ml-auto w-full sm:w-auto">
         {onSearchChange && (
-          <div className="relative flex-1 min-w-0 sm:flex-none sm:w-52">
+          <div className="relative w-full min-w-0 sm:w-64">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
@@ -188,14 +188,14 @@ export default function FilterBar({
               placeholder="호실·상호·임차인 검색"
               aria-label="호실·상호·임차인 검색"
               autoComplete="off"
-              className="w-full min-h-[36px] pl-8 pr-8 py-1.5 text-xs bg-white border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-search-cancel-button]:hidden"
+              className="w-full min-h-[44px] pl-9 pr-11 py-1.5 text-base bg-white border border-slate-200 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 [&::-webkit-search-cancel-button]:hidden"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => onSearchChange('')}
                 aria-label="검색어 지우기"
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-700 rounded-full cursor-pointer"
+                className="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 inline-flex items-center justify-center text-slate-500 hover:text-slate-700 rounded-full cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -207,7 +207,7 @@ export default function FilterBar({
           onClick={() =>
             setSortBy((prev) => (prev === 'unit_no' ? 'payment_day' : 'unit_no'))
           }
-          className={`min-h-[36px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition shrink-0 ${
+          className={`min-h-[44px] inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-full text-sm font-semibold border transition shrink-0 ${
             sortBy === 'payment_day'
               ? 'bg-blue-50 text-blue-700 border-blue-200'
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
