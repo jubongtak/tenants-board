@@ -69,7 +69,7 @@ function DrawerNightBand({ children }) {
 }
 
 function DrawerGroupLabel({ children }) {
-  return <div className="px-1 text-[11px] font-bold text-slate-500">{children}</div>;
+  return <div className="px-1 text-[13px] font-bold text-slate-500">{children}</div>;
 }
 
 const NOTIFICATION_TOGGLE_ITEMS = [
@@ -559,7 +559,7 @@ export default function HeaderBar({
             {drawerView === 'main' && (
               <div className="space-y-5">
                 <DrawerNightBand>
-                  <div className="inline-flex items-center gap-2 text-sm font-extrabold tracking-tight">
+                  <div className="inline-flex items-center gap-2 text-[15px] font-extrabold tracking-tight">
                     <BrandMark size={22} />
                     <span>{APP_NAME}</span>
                   </div>
@@ -567,14 +567,14 @@ export default function HeaderBar({
                     type="button"
                     onClick={closeDrawer}
                     aria-label="메뉴 닫기"
-                    className="p-1.5 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-lg cursor-pointer"
+                    className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-lg cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </DrawerNightBand>
 
                 <div className="space-y-1">
-                  <div className="px-2 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                  <div className="px-2 text-[13px] font-bold text-slate-500 uppercase tracking-wider">
                     바로가기
                   </div>
                   <button
@@ -583,7 +583,7 @@ export default function HeaderBar({
                       closeDrawer();
                       onGoHome?.();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    className="min-h-[44px] w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                   >
                     <Home className="w-4 h-4 text-blue-600" />
                     <span>대시보드 홈</span>
@@ -596,7 +596,7 @@ export default function HeaderBar({
                         closeDrawer();
                         onOpenTaxChecklist();
                       }}
-                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                      className="min-h-[44px] w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2.5">
                         <CalendarCheck2 className="w-4 h-4 text-emerald-600" />
@@ -609,7 +609,7 @@ export default function HeaderBar({
 
                 {buildings.length > 0 && (
                   <div className="space-y-1.5">
-                    <div className="px-2 text-[11px] font-bold text-slate-500">
+                    <div className="px-2 text-[13px] font-bold text-slate-500">
                       건물 선택 ({buildings.length})
                     </div>
                     <div className="space-y-1">
@@ -620,7 +620,7 @@ export default function HeaderBar({
                             onSelectBuilding?.('all');
                             closeDrawer();
                           }}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                          className={`min-h-[44px] w-full text-left px-3 py-2 rounded-xl text-[15px] font-bold transition cursor-pointer ${
                             selectedBuildingId === 'all'
                               ? 'bg-blue-50 text-blue-700'
                               : 'text-slate-600 hover:bg-slate-50'
@@ -639,7 +639,7 @@ export default function HeaderBar({
                               onSelectBuilding?.(b.id);
                               closeDrawer();
                             }}
-                            className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold truncate transition cursor-pointer ${
+                            className={`min-h-[44px] w-full text-left px-3 py-2 rounded-xl text-[15px] font-semibold truncate transition cursor-pointer ${
                               active
                                 ? 'bg-blue-50 text-blue-700 font-bold'
                                 : 'text-slate-700 hover:bg-slate-50'
@@ -654,7 +654,7 @@ export default function HeaderBar({
                 )}
 
                 <div className="space-y-1.5 pt-2 border-t border-slate-100">
-                  <div className="px-2 text-[11px] font-bold text-slate-500">
+                  <div className="px-2 text-[13px] font-bold text-slate-500">
                     등록 · 권한 · 설정
                   </div>
                   <button
@@ -663,7 +663,7 @@ export default function HeaderBar({
                       closeDrawer();
                       onOpenBuildingModal?.();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    className="min-h-[44px] w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                   >
                     <Plus className="w-4 h-4 text-slate-600" />
                     <span>새 건물 등록</span>
@@ -676,7 +676,7 @@ export default function HeaderBar({
                         closeDrawer();
                         onOpenAddUnitModal?.();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-blue-700 bg-blue-50/70 hover:bg-blue-100/70 transition cursor-pointer"
+                      className="min-h-[44px] w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[15px] font-bold text-blue-700 bg-blue-50/70 hover:bg-blue-100/70 transition cursor-pointer"
                     >
                       <Plus className="w-4 h-4 text-blue-600" />
                       <span>호실 · 계약 추가</span>
@@ -690,7 +690,7 @@ export default function HeaderBar({
                         closeDrawer();
                         onOpenMembersModal?.();
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                      className="min-h-[44px] w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                     >
                       <Users className="w-4 h-4 text-slate-600" />
                       <span>공동 운영·대리인 관리</span>
@@ -704,7 +704,7 @@ export default function HeaderBar({
                         closeDrawer();
                         onOpenPropertyManager?.();
                       }}
-                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 hover:bg-slate-100 transition cursor-pointer"
+                      className="min-h-[44px] w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-800 hover:bg-slate-100 transition cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2.5">
                         <SlidersHorizontal className="w-4 h-4 text-slate-600" />
@@ -722,7 +722,7 @@ export default function HeaderBar({
                     }}
                     aria-label={hasNewChangelog ? '설정 · 도움말 (새 업데이트 소식 있음)' : '설정 · 도움말'}
                     data-testid="drawer-settings-button"
-                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 hover:bg-slate-100 transition cursor-pointer"
+                    className="min-h-[44px] w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-800 hover:bg-slate-100 transition cursor-pointer"
                   >
                     <span className="inline-flex items-center gap-2.5">
                       <Settings className="w-4 h-4 text-slate-600" />
@@ -730,7 +730,7 @@ export default function HeaderBar({
                       {hasNewChangelog && (
                         <span
                           data-testid="settings-new-badge"
-                          className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold leading-none"
+                          className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[13px] font-extrabold leading-none"
                         >
                           NEW
                         </span>
@@ -748,7 +748,7 @@ export default function HeaderBar({
                   <button
                     type="button"
                     onClick={() => setDrawerView('main')}
-                    className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-white hover:text-[#FBBF24] transition cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 text-[15px] font-extrabold tracking-tight text-white hover:text-[#FBBF24] transition cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>설정</span>
@@ -757,7 +757,7 @@ export default function HeaderBar({
                     type="button"
                     onClick={closeDrawer}
                     aria-label="메뉴 닫기"
-                    className="p-1.5 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-lg cursor-pointer"
+                    className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-lg cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -772,15 +772,15 @@ export default function HeaderBar({
                       closeDrawer();
                       onOpenRecurringSettings();
                     }}
-                    className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
+                    className="min-h-[44px] w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="theme-keep w-9 h-9 rounded-xl bg-[#0E1A33] text-[#7DD3FC] ring-1 ring-[#24345C] flex items-center justify-center shrink-0">
                         <SlidersHorizontal className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="text-xs font-extrabold text-slate-900">반복 설정</div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <div className="text-sm font-extrabold text-slate-900">반복 설정</div>
+                        <p className="text-[13px] text-slate-500 mt-0.5">
                           입금 계좌 · 기본 문자 템플릿 · 만기·납부 알림 기준일
                         </p>
                       </div>
@@ -791,15 +791,15 @@ export default function HeaderBar({
                 <button
                   type="button"
                   onClick={() => setDrawerView('notifications')}
-                  className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
+                  className="min-h-[44px] w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="theme-keep w-9 h-9 rounded-xl bg-[#0E1A33] text-[#7DD3FC] ring-1 ring-[#24345C] flex items-center justify-center shrink-0">
                       <Bell className="w-4 h-4" />
                     </div>
                     <div>
-                      <div className="text-xs font-extrabold text-slate-900">알림</div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <div className="text-sm font-extrabold text-slate-900">알림</div>
+                      <p className="text-[13px] text-slate-500 mt-0.5">
                         보유세·신고세금·수납·만기 알림 각각 켜고 끄기
                       </p>
                     </div>
@@ -815,21 +815,21 @@ export default function HeaderBar({
                     aria-expanded={isThemeOpen}
                     aria-controls="theme-setting-panel"
                     data-testid="theme-accordion-toggle"
-                    className="w-full flex items-center justify-between gap-2 px-3.5 py-3.5 rounded-2xl hover:bg-slate-50 transition text-left cursor-pointer"
+                    className="min-h-[44px] w-full flex items-center justify-between gap-2 px-3.5 py-3.5 rounded-2xl hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="theme-keep w-9 h-9 rounded-xl bg-[#0E1A33] text-[#7DD3FC] ring-1 ring-[#24345C] flex items-center justify-center shrink-0">
                         {themeResolved === 'dark' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
                       </div>
                       <div className="min-w-0">
-                        <div id="theme-setting-title" className="text-xs font-extrabold text-slate-900">
+                        <div id="theme-setting-title" className="text-sm font-extrabold text-slate-900">
                           화면 테마
                         </div>
-                        <p className="text-[11px] text-slate-500 mt-0.5">테마 · 기본 보기 방식 (이 기기에만 적용)</p>
+                        <p className="text-[13px] text-slate-500 mt-0.5">테마 · 기본 보기 방식 (이 기기에만 적용)</p>
                       </div>
                     </div>
                     <span className="flex items-center gap-1 shrink-0">
-                      <span data-testid="theme-current-value" className="text-[11px] font-bold text-slate-600">
+                      <span data-testid="theme-current-value" className="text-[13px] font-bold text-slate-600">
                         {themePreference === 'system' ? '시스템' : themePreference === 'dark' ? '다크' : '라이트'}
                       </span>
                       <ChevronDown
@@ -854,7 +854,7 @@ export default function HeaderBar({
                               role="radio"
                               aria-checked={selected}
                               onClick={() => setThemePreference(opt.value)}
-                              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-lg text-[11px] leading-tight whitespace-nowrap font-bold transition cursor-pointer ${
+                              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 px-1 py-1.5 rounded-lg text-[13px] leading-tight break-keep font-bold transition cursor-pointer ${
                                 selected
                                   ? 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200'
                                   : 'text-slate-600 hover:text-slate-900'
@@ -873,13 +873,13 @@ export default function HeaderBar({
                         })}
                       </div>
                       {themePreference === 'system' && (
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[13px] text-slate-500">
                           지금 기기 설정에 따라 {themeResolved === 'dark' ? '다크' : '라이트'} 모드로 보입니다.
                         </p>
                       )}
                       {onChangeUnitViewMode && (
                         <div className="pt-2 space-y-1.5">
-                          <div id="unit-view-setting-title" className="text-[11px] font-bold text-slate-700">
+                          <div id="unit-view-setting-title" className="text-[13px] font-bold text-slate-700">
                             기본 보기 방식
                           </div>
                           <div
@@ -897,7 +897,7 @@ export default function HeaderBar({
                                   role="radio"
                                   aria-checked={selected}
                                   onClick={() => onChangeUnitViewMode(value)}
-                                  className={`min-h-[40px] inline-flex items-center justify-center gap-1.5 px-2 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                                  className={`min-h-[44px] inline-flex items-center justify-center gap-1.5 px-2 rounded-lg text-[13px] font-bold transition cursor-pointer ${
                                     selected
                                       ? 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200'
                                       : 'text-slate-600 hover:text-slate-900'
@@ -909,7 +909,7 @@ export default function HeaderBar({
                               );
                             })}
                           </div>
-                          <p className="text-[11px] text-slate-500">호실 목록을 처음 열 때 보이는 방식입니다.</p>
+                          <p className="text-[13px] text-slate-500">호실 목록을 처음 열 때 보이는 방식입니다.</p>
                         </div>
                       )}
                     </div>
@@ -939,7 +939,7 @@ export default function HeaderBar({
                       onOpenMyPage?.();
                     }}
                     data-testid="account-card"
-                    className="w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
+                    className="min-h-[44px] w-full flex items-center justify-between px-3.5 py-3.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="theme-keep w-9 h-9 rounded-xl bg-[#0E1A33] text-[#7DD3FC] ring-1 ring-[#24345C] flex items-center justify-center shrink-0">
@@ -947,21 +947,21 @@ export default function HeaderBar({
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="text-xs font-extrabold text-slate-900">내 계정 · 권한</span>
+                          <span className="text-sm font-extrabold text-slate-900">내 계정 · 권한</span>
                           <span
                             data-testid="account-role-badge"
-                            className={`px-1.5 py-0.5 rounded-full border text-[10px] font-bold leading-none ${
+                            className={`px-1.5 py-0.5 rounded-full border text-[13px] font-bold leading-none ${
                               (ROLE_BADGES[currentRole] || ROLE_BADGES.viewer).tone
                             }`}
                           >
                             {(ROLE_BADGES[currentRole] || ROLE_BADGES.viewer).label}
                           </span>
                         </div>
-                        <p data-testid="account-email" className="text-[11px] text-slate-500 mt-0.5 truncate">
+                        <p data-testid="account-email" className="text-[13px] text-slate-500 mt-0.5 break-all">
                           {isDemoMode ? '체험 모드 (로그인 계정 없음)' : accountEmail || '로그인 계정'}
                         </p>
                         {(ownedBuildingsCount > 0 || delegatedBuildingsCount > 0) && (
-                          <p className="text-[11px] text-slate-500 mt-0.5">
+                          <p className="text-[13px] text-slate-500 mt-0.5">
                             보유 건물 {ownedBuildingsCount}개 · 업무 대행 {delegatedBuildingsCount}개
                           </p>
                         )}
@@ -980,7 +980,7 @@ export default function HeaderBar({
                         closeDrawer();
                         onOpenGuide();
                       }}
-                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                      className="min-h-[44px] w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2.5">
                         <BookOpen className="w-4 h-4 text-blue-600" />
@@ -997,7 +997,7 @@ export default function HeaderBar({
                         onOpenChangelog();
                       }}
                       aria-label={hasNewChangelog ? '업데이트 소식 (새 소식 있음)' : '업데이트 소식'}
-                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                      className="min-h-[44px] w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2.5">
                         <Sparkles className="w-4 h-4 text-blue-600" />
@@ -1005,7 +1005,7 @@ export default function HeaderBar({
                         {hasNewChangelog && (
                           <span
                             data-testid="changelog-new-badge"
-                            className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold leading-none"
+                            className="px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[13px] font-extrabold leading-none"
                           >
                             NEW
                           </span>
@@ -1027,7 +1027,7 @@ export default function HeaderBar({
                       setIsThemeOpen(false);
                       setDrawerView('settings');
                     }}
-                    className="inline-flex items-center gap-1.5 text-sm font-extrabold tracking-tight text-white hover:text-[#FBBF24] transition cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center gap-1.5 text-[15px] font-extrabold tracking-tight text-white hover:text-[#FBBF24] transition cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>알림</span>
@@ -1036,13 +1036,13 @@ export default function HeaderBar({
                     type="button"
                     onClick={closeDrawer}
                     aria-label="메뉴 닫기"
-                    className="p-1.5 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-lg cursor-pointer"
+                    className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-lg cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </DrawerNightBand>
 
-                <p className="text-[11px] text-slate-500 leading-relaxed">
+                <p className="text-[13px] text-slate-500 leading-relaxed">
                   알림 기능을 항목별로 각각 켜고 끌 수 있습니다.
                 </p>
 
@@ -1055,8 +1055,8 @@ export default function HeaderBar({
                         className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-slate-200 bg-slate-50/70"
                       >
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-900">{item.title}</div>
-                          <div className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                          <div className="text-sm font-bold text-slate-900">{item.title}</div>
+                          <div className="text-[13px] text-slate-500 mt-0.5 leading-snug">
                             {item.desc}
                           </div>
                         </div>
@@ -1067,7 +1067,7 @@ export default function HeaderBar({
                           aria-checked={enabled}
                           aria-label={item.title}
                           onClick={() => onToggleNotificationSetting?.(item.key)}
-                          className={`w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
+                          className={`relative before:absolute before:-inset-y-2.5 before:inset-x-0 w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
                             enabled ? 'bg-blue-600' : 'bg-slate-300'
                           }`}
                         >
@@ -1092,7 +1092,7 @@ export default function HeaderBar({
                     closeDrawer();
                     onSignOut?.();
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                  className="min-h-[44px] w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[15px] font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>로그아웃</span>
@@ -1104,7 +1104,7 @@ export default function HeaderBar({
                       closeDrawer();
                       onDeleteAccount();
                     }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[11px] font-semibold text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer"
+                    className="min-h-[44px] w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-semibold text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer"
                   >
                     <UserX className="w-4 h-4" />
                     <span>회원 탈퇴</span>

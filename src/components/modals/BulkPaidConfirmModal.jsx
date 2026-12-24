@@ -48,7 +48,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <span className="text-xs font-semibold text-emerald-700">{monthLabel} 선택 호실 일괄 입금 기록</span>
+            <span className="text-sm font-semibold text-emerald-700">{monthLabel} 선택 호실 일괄 입금 기록</span>
             <h2 className="text-lg font-bold text-slate-900">입금 처리 대상 확인</h2>
           </div>
           <button
@@ -56,7 +56,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
             onClick={onCancel}
             disabled={processing}
             aria-label="닫기"
-            className="p-2 text-slate-500 hover:text-slate-600 rounded-full disabled:opacity-50"
+            className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 text-slate-500 hover:text-slate-600 rounded-full disabled:opacity-50"
           >
             <X className="w-5 h-5" />
           </button>
@@ -64,7 +64,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
 
         <div className="grid grid-cols-2 gap-2 text-center">
           <div className="bg-emerald-50 rounded-2xl py-2.5">
-            <div className="text-[11px] font-semibold text-emerald-700">선택 호실</div>
+            <div className="text-[13px] font-semibold text-emerald-700">선택 호실</div>
             <div
               className="text-lg font-extrabold text-emerald-900"
               data-testid="bulk-paid-count"
@@ -72,12 +72,12 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
             >
               {selectedCount}개
               {selectedCount !== items.length && (
-                <span className="text-xs font-bold text-emerald-700"> / {items.length}</span>
+                <span className="text-sm font-bold text-emerald-700"> / {items.length}</span>
               )}
             </div>
           </div>
           <div className="bg-emerald-50 rounded-2xl py-2.5">
-            <div className="text-[11px] font-semibold text-emerald-700">합계 금액</div>
+            <div className="text-[13px] font-semibold text-emerald-700">합계 금액</div>
             <div
               className="text-lg font-extrabold text-emerald-900"
               data-testid="bulk-paid-total"
@@ -89,7 +89,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
         </div>
 
         <div className="space-y-1.5">
-          <label className="flex items-center gap-2 px-1 text-xs font-bold text-slate-700 cursor-pointer select-none">
+          <label className="min-h-[44px] flex items-center gap-2 px-1 text-sm font-bold text-slate-700 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={allSelected}
@@ -99,7 +99,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
               onChange={toggleAll}
               disabled={processing}
               aria-label="전체 선택"
-              className="w-4 h-4 accent-emerald-600 cursor-pointer"
+              className="w-5 h-5 accent-emerald-600 cursor-pointer"
             />
             <span>전체 선택</span>
             <span className="font-semibold text-slate-500">
@@ -115,7 +115,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
               return (
                 <li key={row.id}>
                   <label
-                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs cursor-pointer ${
+                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm cursor-pointer ${
                       checked ? '' : 'bg-slate-50 text-slate-400'
                     }`}
                   >
@@ -126,15 +126,15 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
                         onChange={() => toggleOne(row.id)}
                         disabled={processing}
                         aria-label={`${row.unitNo} ${row.companyName} 선택`}
-                        className="w-4 h-4 shrink-0 accent-emerald-600 cursor-pointer"
+                        className="w-5 h-5 shrink-0 accent-emerald-600 cursor-pointer"
                       />
                       <span className="min-w-0">
                         <span
-                          className={`block font-bold truncate ${checked ? 'text-slate-900' : 'text-slate-400'}`}
+                          className={`block font-bold break-words ${checked ? 'text-slate-900' : 'text-slate-400'}`}
                         >
                           {row.unitNo} · {row.companyName}
                         </span>
-                        <span className="block text-[11px] text-slate-500">{row.statusLabel}</span>
+                        <span className="block text-[13px] text-slate-500">{row.statusLabel}</span>
                       </span>
                     </span>
                     <span
@@ -151,7 +151,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
           </ul>
         </div>
 
-        <p className="text-[11px] leading-relaxed text-slate-600 bg-slate-50 rounded-xl px-3.5 py-2.5">
+        <p className="text-[13px] leading-relaxed text-slate-600 bg-slate-50 rounded-xl px-3.5 py-2.5">
           입금일은 오늘({formatDateLong(todayStr)}), 입금액은 각 호실의 청구 금액으로 기록됩니다. 체크한
           호실만 처리됩니다. '기록 없음'·입주 전 호실과 이미 입금완료된 호실은 대상에서 제외했습니다.
         </p>
@@ -162,7 +162,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
             ref={cancelRef}
             onClick={onCancel}
             disabled={processing}
-            className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold rounded-xl transition disabled:opacity-50"
+            className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[15px] font-bold rounded-xl transition disabled:opacity-50"
           >
             취소
           </button>
@@ -170,9 +170,9 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
             type="button"
             onClick={() => onConfirm(selectedIds)}
             disabled={processing || selectedCount === 0}
-            className="min-h-[44px] py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition disabled:opacity-50"
+            className="min-h-[44px] px-2 py-2.5 leading-tight break-keep bg-emerald-700 hover:bg-emerald-800 text-white text-[15px] font-bold rounded-xl inline-flex items-center justify-center gap-1.5 transition disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700"
           >
-            <CheckCheck className="w-4 h-4" />
+            <CheckCheck className="w-4 h-4 shrink-0" />
             <span>{processing
                 ? '처리 중...'
                 : selectedCount === 0

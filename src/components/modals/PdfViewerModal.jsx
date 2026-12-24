@@ -92,16 +92,16 @@ export default function PdfViewerModal({ url, downloadUrl, title, onClose }) {
       >
         <div className="flex items-center justify-between gap-2 text-white shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="px-2 py-0.5 rounded-md text-xs font-bold bg-red-500/80 shrink-0">PDF</span>
-            <span className="font-bold text-sm truncate">{title}</span>
-            {pageCount > 0 && <span className="text-xs text-slate-300 shrink-0">{pageCount}쪽</span>}
+            <span className="px-2 py-0.5 rounded-md text-sm font-bold bg-red-500/80 shrink-0">PDF</span>
+            <span className="font-bold text-[15px] truncate">{title}</span>
+            {pageCount > 0 && <span className="text-sm text-slate-300 shrink-0">{pageCount}쪽</span>}
           </div>
           <div className="flex items-center gap-1 shrink-0">
             <a
               href={downloadUrl || url}
               download={`${title || '계약서'}.pdf`}
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold"
+              className="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-sm font-semibold"
             >
               <Download className="w-3.5 h-3.5" aria-hidden="true" />
               내려받기
@@ -111,7 +111,7 @@ export default function PdfViewerModal({ url, downloadUrl, title, onClose }) {
               type="button"
               onClick={onClose}
               aria-label="PDF 보기 닫기"
-              className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
+              className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 rounded-lg bg-white/15 hover:bg-white/25 cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
@@ -120,20 +120,20 @@ export default function PdfViewerModal({ url, downloadUrl, title, onClose }) {
 
         <div className="flex-1 min-h-0 overflow-y-auto rounded-xl bg-slate-800/60 p-1" tabIndex={0} aria-label="PDF 페이지">
           {viewStatus === 'loading' && (
-            <div role="status" className="flex items-center justify-center gap-2 py-16 text-slate-200 text-sm">
+            <div role="status" className="flex items-center justify-center gap-2 py-16 text-slate-200 text-[15px]">
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
               PDF를 불러오는 중입니다...
             </div>
           )}
           {viewStatus === 'error' && (
-            <div role="alert" className="py-12 px-4 text-center text-slate-100 text-sm space-y-3">
+            <div role="alert" className="py-12 px-4 text-center text-slate-100 text-[15px] space-y-3">
               <p>앱에서 PDF를 열지 못했습니다. 내려받거나 새 창에서 열어 확인해 주세요.</p>
               {url && (
                 <a
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold"
+                  className="min-h-[44px] inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/25 text-sm font-semibold"
                 >
                   <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                   새 창에서 열기
@@ -143,13 +143,13 @@ export default function PdfViewerModal({ url, downloadUrl, title, onClose }) {
           )}
           <div ref={pagesRef} className="space-y-2" data-testid="pdf-pages" />
           {status === 'ready' && renderedCount < Math.min(pageCount, PDF_VIEWER_MAX_PAGES) && (
-            <div className="flex items-center justify-center gap-2 py-3 text-slate-300 text-xs">
+            <div className="flex items-center justify-center gap-2 py-3 text-slate-300 text-sm">
               <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
               {renderedCount + 1}쪽 그리는 중...
             </div>
           )}
           {hiddenPages > 0 && renderedCount >= PDF_VIEWER_MAX_PAGES && (
-            <p className="py-3 text-center text-slate-300 text-xs">
+            <p className="py-3 text-center text-slate-300 text-sm">
               앞 {PDF_VIEWER_MAX_PAGES}쪽까지 보여 드립니다. 나머지 {hiddenPages}쪽은 내려받아 확인해 주세요.
             </p>
           )}

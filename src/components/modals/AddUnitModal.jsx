@@ -1176,7 +1176,7 @@ export default function AddUnitModal({
             <button
               type="submit"
               disabled={savingNewUnit}
-              className="flex-1 min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[15px] font-bold rounded-xl transition cursor-pointer"
+              className="flex-1 min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white text-[15px] font-bold rounded-xl transition cursor-pointer"
             >
               {savingNewUnit
                 ? '저장 중...'

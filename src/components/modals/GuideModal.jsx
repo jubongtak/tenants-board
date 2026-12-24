@@ -39,7 +39,7 @@ function GuideDialog({ onClose }) {
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-slate-500 hover:text-slate-600 rounded-full"
+            className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 text-slate-500 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />
           </button>
@@ -54,14 +54,14 @@ function GuideDialog({ onClose }) {
             >
               <h3
                 id={`guide-section-${section.id}-title`}
-                className="text-xs font-extrabold text-blue-700 tracking-tight"
+                className="text-sm font-extrabold text-blue-700 tracking-tight"
               >
                 {sectionIndex + 1}. {section.title}
               </h3>
               {section.items.map((item) => (
                 <article key={item.q} className="border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
-                  <h4 className="text-sm font-bold text-slate-900">Q. {item.q}</h4>
-                  <ul className="space-y-1 text-xs text-slate-600 leading-relaxed list-disc pl-4">
+                  <h4 className="text-[15px] font-bold text-slate-900">Q. {item.q}</h4>
+                  <ul className="space-y-1 text-[15px] text-slate-600 leading-relaxed list-disc pl-4">
                     {item.a.map((line) => (
                       <li key={line}>{line}</li>
                     ))}
@@ -74,7 +74,7 @@ function GuideDialog({ onClose }) {
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 w-full min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-700"
+          className="shrink-0 w-full min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-[15px] font-bold text-slate-700"
         >
           확인
         </button>

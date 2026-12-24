@@ -50,23 +50,23 @@ export default function MyPageModal({
         />
         <div className="flex items-center justify-between">
           <div>
-            <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
+            <span className="text-sm font-semibold text-blue-600">{APP_NAME}</span>
             <h2 id="my-page-modal-title" className="text-lg font-bold text-slate-900">마이페이지</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-slate-500 hover:text-slate-600 rounded-full"
+            className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 text-slate-500 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="bg-slate-50 rounded-2xl p-3.5 text-xs space-y-1.5">
+        <div className="bg-slate-50 rounded-2xl p-3.5 text-[15px] space-y-1.5">
           <div className="text-slate-500">로그인 계정</div>
-          <div className="font-bold text-slate-900 text-sm">{userEmail}</div>
-          <div className="flex items-center gap-3 text-[11px] text-slate-500 pt-1">
+          <div className="font-bold text-slate-900 text-[15px] break-all">{userEmail}</div>
+          <div className="flex items-center gap-3 text-[13px] text-slate-500 pt-1">
             <span>보유 건물 {ownedBuildingsCount}개</span>
             <span>·</span>
             <span>업무 대행 중 {delegatedBuildingsCount}개</span>
@@ -75,9 +75,9 @@ export default function MyPageModal({
 
         <form
           onSubmit={onSaveProfile}
-          className="border border-slate-200 rounded-2xl p-4 space-y-3 text-xs"
+          className="border border-slate-200 rounded-2xl p-4 space-y-3 text-[15px]"
         >
-          <div className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
+          <div className="flex items-center gap-1.5 font-bold text-slate-900 text-[15px]">
             <User className="w-4 h-4 text-blue-600" />
             <span>개인정보 수정</span>
           </div>
@@ -89,7 +89,7 @@ export default function MyPageModal({
               placeholder="예: 홍길동 임대인"
               value={profileForm.display_name}
               onChange={(e) => setProfileForm({ ...profileForm, display_name: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
@@ -105,7 +105,7 @@ export default function MyPageModal({
               placeholder="010-0000-0000"
               value={profileForm.phone}
               onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
@@ -124,7 +124,7 @@ export default function MyPageModal({
           <button
             type="submit"
             disabled={savingProfile}
-            className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl transition"
+            className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white font-bold rounded-xl transition"
           >
             {savingProfile ? '저장 중...' : '개인정보 저장'}
           </button>
@@ -132,9 +132,9 @@ export default function MyPageModal({
 
         <form
           onSubmit={onChangePassword}
-          className="border border-slate-200 rounded-2xl p-4 space-y-3 text-xs"
+          className="border border-slate-200 rounded-2xl p-4 space-y-3 text-[15px]"
         >
-          <div className="flex items-center gap-1.5 font-bold text-slate-900 text-sm">
+          <div className="flex items-center gap-1.5 font-bold text-slate-900 text-[15px]">
             <Lock className="w-4 h-4 text-slate-700" />
             <span>비밀번호 변경</span>
           </div>
@@ -148,7 +148,7 @@ export default function MyPageModal({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="text-base w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
@@ -161,7 +161,7 @@ export default function MyPageModal({
               value={newPasswordConfirm}
               onChange={(e) => setNewPasswordConfirm(e.target.value)}
               required
-              className="w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="text-base w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
@@ -180,14 +180,14 @@ export default function MyPageModal({
           <button
             type="submit"
             disabled={savingPassword}
-            className="w-full min-h-[42px] py-2.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white font-bold rounded-xl transition"
+            className="w-full min-h-[44px] py-2.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white font-bold rounded-xl transition"
           >
             {savingPassword ? '변경 중...' : '비밀번호 변경하기'}
           </button>
         </form>
 
-        <div className="border border-rose-200 bg-rose-50/40 rounded-2xl p-4 space-y-2.5 text-xs">
-          <div className="font-bold text-rose-700 text-sm">회원탈퇴</div>
+        <div className="border border-rose-200 bg-rose-50/40 rounded-2xl p-4 space-y-2.5 text-[15px]">
+          <div className="font-bold text-rose-700 text-[15px]">회원탈퇴</div>
           <p className="text-slate-600 leading-relaxed">
             {ownedBuildingsCount > 0
               ? `보유 건물 ${ownedBuildingsCount}개의 데이터가 함께 삭제됩니다. 퇴사 직원 권한 해제는 상단 '대리인' 메뉴에서 먼저 진행할 수 있습니다.`
@@ -210,7 +210,7 @@ export default function MyPageModal({
             type="button"
             onClick={onDeleteAccount}
             disabled={deletingAccount}
-            className="w-full min-h-[40px] py-2 bg-white hover:bg-rose-50 disabled:opacity-50 text-rose-600 border border-rose-300 font-bold rounded-xl transition cursor-pointer"
+            className="w-full min-h-[44px] py-2 bg-white hover:bg-rose-50 disabled:opacity-50 text-rose-600 border border-rose-300 font-bold rounded-xl transition cursor-pointer"
           >
             {deletingAccount ? '탈퇴 처리 중...' : '회원탈퇴'}
           </button>

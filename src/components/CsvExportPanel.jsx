@@ -67,7 +67,7 @@ export default function CsvExportPanel({
         }`;
 
   const selectClass =
-    'w-full min-h-[40px] px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500';
+    'w-full min-h-[44px] px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-base text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500';
 
   return (
     <div
@@ -86,7 +86,7 @@ export default function CsvExportPanel({
         aria-expanded={canExportCsv ? open : undefined}
         aria-controls={canExportCsv ? panelId : undefined}
         data-testid="export-csv-button"
-        className={`w-full flex items-center justify-between gap-2 px-3.5 py-3.5 rounded-2xl transition text-left ${
+        className={`min-h-[44px] w-full flex items-center justify-between gap-2 px-3.5 py-3.5 rounded-2xl transition text-left ${
           canExportCsv ? 'hover:bg-slate-50 cursor-pointer' : 'cursor-not-allowed'
         }`}
       >
@@ -101,12 +101,12 @@ export default function CsvExportPanel({
             <Download className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <div className={`text-xs font-extrabold ${canExportCsv ? 'text-slate-900' : 'text-slate-500'}`}>
+            <div className={`text-sm font-extrabold ${canExportCsv ? 'text-slate-900' : 'text-slate-500'}`}>
               데이터 내보내기 (CSV)
             </div>
             <p
               id={!canExportCsv ? 'export-csv-disabled-reason' : undefined}
-              className="text-[11px] text-slate-500 mt-0.5"
+              className="text-[13px] text-slate-500 mt-0.5"
             >
               {canExportCsv
                 ? `${isDemoMode ? '샘플 데이터 · ' : ''}호실·수납 내역 (엑셀용) · 기간 선택`
@@ -138,7 +138,7 @@ export default function CsvExportPanel({
                   role="radio"
                   aria-checked={active}
                   onClick={() => setMode(opt.value)}
-                  className={`min-h-[36px] px-2 rounded-xl text-[11px] font-bold border transition ${
+                  className={`min-h-[44px] px-2 rounded-xl text-[13px] font-bold border transition ${
                     active
                       ? 'bg-emerald-600 text-white border-emerald-600'
                       : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
@@ -152,7 +152,7 @@ export default function CsvExportPanel({
 
           {mode === 'year' && (
             <label className="block space-y-1">
-              <span className="block text-[11px] font-semibold text-slate-600">연도</span>
+              <span className="block text-[13px] font-semibold text-slate-600">연도</span>
               <select
                 value={year}
                 onChange={(e) => setYear(Number(e.target.value))}
@@ -171,7 +171,7 @@ export default function CsvExportPanel({
           {mode === 'range' && (
             <div className="grid grid-cols-2 gap-2">
               <label className="block space-y-1 min-w-0">
-                <span className="block text-[11px] font-semibold text-slate-600">시작월</span>
+                <span className="block text-[13px] font-semibold text-slate-600">시작월</span>
                 <select
                   value={startYm}
                   onChange={(e) => setStartYm(e.target.value)}
@@ -186,7 +186,7 @@ export default function CsvExportPanel({
                 </select>
               </label>
               <label className="block space-y-1 min-w-0">
-                <span className="block text-[11px] font-semibold text-slate-600">종료월</span>
+                <span className="block text-[13px] font-semibold text-slate-600">종료월</span>
                 <select
                   value={endYm}
                   onChange={(e) => setEndYm(e.target.value)}
@@ -203,7 +203,7 @@ export default function CsvExportPanel({
             </div>
           )}
 
-          <p className="text-[11px] text-slate-500 leading-snug" data-testid="export-csv-summary">
+          <p className="text-[13px] text-slate-500 leading-snug" data-testid="export-csv-summary">
             {rangeError ? (
               <span role="alert" className="font-semibold text-rose-600">
                 {rangeError}
@@ -227,7 +227,7 @@ export default function CsvExportPanel({
               }
             }}
             data-testid="export-csv-download"
-            className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed"
           >
             <Download className="w-3.5 h-3.5" />
             CSV 내려받기

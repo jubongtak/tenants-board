@@ -159,11 +159,11 @@ export default function BuildingModal({
         />
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
+            <span className="text-sm font-semibold text-blue-600">{APP_NAME}</span>
             <h2 id="building-modal-title" className="text-lg font-bold text-slate-900">
               {isEdit ? '건물 정보 수정' : isFirstBuilding ? '첫 관리 건물 등록' : '관리 건물 등록'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-sm text-slate-500 mt-0.5">
               {isEdit
                 ? '건물 명칭과 주소를 고칠 수 있습니다. 주소를 검색해도 입력된 명칭은 바뀌지 않습니다.'
                 : isFirstBuilding
@@ -175,22 +175,22 @@ export default function BuildingModal({
             type="button"
             onClick={handleClose}
             aria-label="닫기"
-            className="p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
+            className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {isFirstBuilding && (
-          <div className="grid grid-cols-2 gap-1.5 bg-slate-100/80 p-1.5 rounded-2xl text-xs">
+          <div className="grid grid-cols-2 gap-1.5 bg-slate-100/80 p-1.5 rounded-2xl text-sm">
             <div className="py-2 px-2.5 rounded-xl bg-white text-blue-700 font-bold shadow-xs ring-1 ring-blue-200 flex items-center justify-center gap-1.5">
-              <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] inline-flex items-center justify-center">
+              <span className="w-4 h-4 rounded-full bg-blue-600 text-white text-[13px] inline-flex items-center justify-center">
                 1
               </span>
               <span>건물 정보</span>
             </div>
             <div className="py-2 px-2.5 rounded-xl text-slate-500 font-semibold flex items-center justify-center gap-1.5">
-              <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[10px] inline-flex items-center justify-center">
+              <span className="w-4 h-4 rounded-full bg-slate-200 text-slate-600 text-[13px] inline-flex items-center justify-center">
                 2
               </span>
               <span>첫 호실·계약</span>
@@ -198,7 +198,7 @@ export default function BuildingModal({
           </div>
         )}
 
-        <div className="space-y-3 text-xs">
+        <div className="space-y-3 text-[15px]">
           <div>
             <label htmlFor="new-building-address" className="block font-semibold text-slate-700 mb-1">
               주소 (선택)
@@ -210,20 +210,20 @@ export default function BuildingModal({
                 placeholder="예: 경기도 성남시 분당구..."
                 value={newBuildingAddress}
                 onChange={(e) => setNewBuildingAddress(e.target.value)}
-                className="flex-1 min-w-0 px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="min-h-[44px] flex-1 min-w-0 px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
               <button
                 ref={searchButtonRef}
                 type="button"
                 onClick={openPostcode}
-                className="shrink-0 min-h-[44px] inline-flex items-center gap-1 px-3 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer"
+                className="shrink-0 min-h-[44px] inline-flex items-center gap-1 px-3 rounded-xl text-sm font-bold bg-slate-800 hover:bg-slate-900 text-white transition cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5" />
                 <span>주소 검색</span>
               </button>
             </div>
             {postcodeError && (
-              <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-600">
+              <p role="alert" className="mt-1.5 text-[13px] font-medium text-rose-600">
                 {postcodeError}
               </p>
             )}
@@ -242,12 +242,12 @@ export default function BuildingModal({
               value={newBuildingName}
               onChange={(e) => setNewBuildingName(e.target.value)}
               required
-              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="min-h-[44px] w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <p
               id="new-building-name-hint"
               role="status"
-              className={nameHint ? 'mt-1.5 text-[11px] font-medium text-blue-700' : ''}
+              className={nameHint ? 'mt-1.5 text-[13px] font-medium text-blue-700' : ''}
             >
               {nameHint}
             </p>
@@ -260,7 +260,7 @@ export default function BuildingModal({
                   key={preset}
                   type="button"
                   onClick={() => handleApplyPreset(preset)}
-                  className="shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200/80 transition cursor-pointer"
+                  className="min-h-[44px] shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-[13px] font-medium bg-slate-100 hover:bg-blue-50 text-slate-600 hover:text-blue-700 border border-slate-200/80 transition cursor-pointer"
                 >
                   + {preset}
                 </button>
@@ -269,7 +269,7 @@ export default function BuildingModal({
           </div>
 
           {isFirstBuilding && (
-            <div className="flex items-start gap-2 text-[11px] text-blue-800 bg-blue-50 border border-blue-100 px-3 py-2.5 rounded-xl leading-relaxed">
+            <div className="flex items-start gap-2 text-[13px] text-blue-800 bg-blue-50 border border-blue-100 px-3 py-2.5 rounded-xl leading-relaxed">
               <Building2 className="w-3.5 h-3.5 shrink-0 text-blue-600 mt-0.5" />
               <span>
                 저장 직후 해당 건물이 자동 선택되며, 이어서 <strong>첫 호실(임대 중 또는 공실)</strong>을 바로 등록할 수 있습니다.
@@ -281,7 +281,7 @@ export default function BuildingModal({
         <button
           type="submit"
           disabled={savingBuilding}
-          className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition cursor-pointer inline-flex items-center justify-center gap-1.5"
+          className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white text-[15px] font-bold rounded-xl transition cursor-pointer inline-flex items-center justify-center gap-1.5"
         >
           <CheckCircle2 className="w-4 h-4" />
           <span>
@@ -307,18 +307,18 @@ export default function BuildingModal({
         >
           <div className="bg-white w-full max-w-md h-[85vh] sm:h-[560px] rounded-t-3xl sm:rounded-3xl overflow-hidden flex flex-col shadow-xl">
             <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200">
-              <span className="text-sm font-bold text-slate-900">주소 검색</span>
+              <span className="text-[15px] font-bold text-slate-900">주소 검색</span>
               <button
                 type="button"
                 onClick={closePostcode}
                 aria-label="주소 검색 닫기"
-                className="p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer"
+                className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
             {postcodeLoading && (
-              <div className="px-4 py-6 text-xs text-slate-500 text-center">주소 검색 불러오는 중...</div>
+              <div className="px-4 py-6 text-sm text-slate-500 text-center">주소 검색 불러오는 중...</div>
             )}
             <div ref={postcodeContainerRef} className="flex-1 min-h-0" />
           </div>

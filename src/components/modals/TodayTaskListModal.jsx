@@ -45,7 +45,7 @@ function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
       >
         <div className="flex items-start justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <span className="text-xs font-semibold text-blue-700">
+            <span className="text-sm font-semibold text-blue-700">
               오늘 할 일 · {formatMonthDay(todayStr)} 기준
             </span>
             <h2 id={titleId} className="text-lg font-bold text-slate-900">
@@ -57,19 +57,19 @@ function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
             ref={closeRef}
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-slate-500 hover:text-slate-600 rounded-full"
+            className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 text-slate-500 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {items.length === 0 ? (
-          <p className="text-sm text-slate-500 bg-slate-50 rounded-xl px-3.5 py-3">
+          <p className="text-[15px] text-slate-500 bg-slate-50 rounded-xl px-3.5 py-3">
             지금 처리할 대상이 없습니다.
           </p>
         ) : (
           <>
-            <p className="text-[11px] text-slate-500 shrink-0">
+            <p className="text-[13px] text-slate-500 shrink-0">
               줄을 누르면 해당 월로 이동해 대상 호실만 보여 줍니다.
             </p>
             <ul
@@ -84,19 +84,19 @@ function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
                       restoreFocusRef.current = false;
                       onSelectItem(row);
                     }}
-                    className="w-full flex items-center gap-2 px-3.5 py-2.5 text-left hover:bg-slate-50 transition"
+                    className="min-h-[44px] w-full flex items-center gap-2 px-3.5 py-2.5 text-left hover:bg-slate-50 transition"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline gap-1.5 min-w-0">
-                        <span className="text-sm font-bold text-slate-900 shrink-0">{row.unitNo}</span>
-                        <span className="text-[11px] font-semibold text-blue-700 shrink-0">
+                        <span className="text-[15px] font-bold text-slate-900 shrink-0">{row.unitNo}</span>
+                        <span className="text-[13px] font-semibold text-blue-700 shrink-0">
                           {formatYearMonthLabel(row.yearMonth, todayYm)}
                         </span>
                         {row.companyName && (
-                          <span className="text-[11px] text-slate-500 truncate">{row.companyName}</span>
+                          <span className="text-[13px] text-slate-500 truncate">{row.companyName}</span>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-600 truncate">
+                      <div className="text-[13px] text-slate-600 break-keep">
                         {row.statusLabel}
                         {row.amount != null ? ` · ${Number(row.amount).toLocaleString()}원` : ''}
                       </div>
@@ -112,7 +112,7 @@ function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold rounded-xl transition inline-flex items-center justify-center gap-1.5"
+          className="shrink-0 min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[15px] font-bold rounded-xl transition inline-flex items-center justify-center gap-1.5"
         >
           <ListChecks className="w-4 h-4" />
           확인

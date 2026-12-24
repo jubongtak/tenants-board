@@ -127,13 +127,13 @@ function ConfirmDialog({ request, onDone }) {
             {title}
           </h2>
         </div>
-        <p id={descId} className="text-sm leading-relaxed text-slate-700 whitespace-pre-line">
+        <p id={descId} className="text-[15px] leading-relaxed text-slate-700 whitespace-pre-line">
           {message}
         </p>
 
         {requireText && (
           <div className="space-y-1.5">
-            <label htmlFor={`${titleId}-input`} className="block text-xs font-semibold text-slate-700">
+            <label htmlFor={`${titleId}-input`} className="block text-sm font-semibold text-slate-700">
               {requireTextLabel || `확인을 위해 "${requireText}"를 정확히 입력해 주세요.`}
             </label>
             <input
@@ -146,10 +146,10 @@ function ConfirmDialog({ request, onDone }) {
               autoComplete="off"
               spellCheck={false}
               placeholder={String(requireText)}
-              className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:bg-slate-100"
+              className="min-h-[44px] w-full px-3 py-2.5 border border-slate-300 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:bg-slate-100"
             />
             {typed && !textMatches && (
-              <p className="text-[11px] font-medium text-rose-600">입력한 내용이 일치하지 않습니다.</p>
+              <p className="text-[13px] font-medium text-rose-600">입력한 내용이 일치하지 않습니다.</p>
             )}
           </div>
         )}
@@ -160,7 +160,7 @@ function ConfirmDialog({ request, onDone }) {
             ref={requireText ? undefined : firstFieldRef}
             onClick={cancel}
             disabled={busy}
-            className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold rounded-xl transition disabled:opacity-50"
+            className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-[15px] font-bold rounded-xl transition disabled:opacity-50"
           >
             {cancelLabel}
           </button>
@@ -169,7 +169,7 @@ function ConfirmDialog({ request, onDone }) {
             onClick={confirm}
             disabled={!canConfirm}
             aria-disabled={!canConfirm}
-            className={`min-h-[44px] py-2.5 text-white text-sm font-bold rounded-xl transition disabled:opacity-50 disabled:cursor-not-allowed ${
+            className={`min-h-[44px] py-2.5 text-white text-[15px] font-bold rounded-xl transition disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed ${
               isDanger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-blue-600 hover:bg-blue-700'
             }`}
           >
@@ -282,7 +282,7 @@ export default function AppDialogHost() {
               <div
                 key={notice.id}
                 role={notice.tone === 'error' || notice.tone === 'warning' ? 'alert' : 'status'}
-                className={`theme-keep flex items-start gap-2 px-3.5 py-3 rounded-2xl border shadow-lg text-sm ${tone.box}`}
+                className={`theme-keep flex items-start gap-2 px-3.5 py-3 rounded-2xl border shadow-lg text-[15px] ${tone.box}`}
               >
                 <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${tone.icon}`} aria-hidden="true" />
                 <div className="flex-1 min-w-0">
@@ -293,7 +293,7 @@ export default function AppDialogHost() {
                   type="button"
                   onClick={() => dismissNotice(notice.id)}
                   aria-label="안내 닫기"
-                  className="p-1 -m-1 rounded-full opacity-70 hover:opacity-100 shrink-0"
+                  className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1 -m-1 rounded-full opacity-70 hover:opacity-100 shrink-0"
                 >
                   <X className="w-4 h-4" />
                 </button>

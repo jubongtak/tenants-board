@@ -58,7 +58,7 @@ export default function SmsModal({
           onClose={onClose}
         />
 
-        <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl text-xs">
+        <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl text-sm">
           <span className="text-slate-500">수신 연락처</span>
           <span className="font-bold text-slate-900">
             {smsModalItem.resolvedPhone
@@ -67,7 +67,7 @@ export default function SmsModal({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 text-xs">
+        <div className="grid grid-cols-2 gap-1.5 text-sm">
           {SMS_TEMPLATES.map((t) => {
             const blocked = blockedTemplates.some((b) => b.key === t.key);
             return (
@@ -78,7 +78,7 @@ export default function SmsModal({
                 disabled={blocked}
                 aria-disabled={blocked}
                 title={blocked ? getSmsTemplateBlockReason(t.key, guardState) : undefined}
-                className={`py-2 px-2.5 rounded-xl font-semibold border transition text-left disabled:cursor-not-allowed ${
+                className={`min-h-[44px] py-2 px-2.5 leading-snug break-keep rounded-xl font-semibold border transition text-left disabled:cursor-not-allowed ${
                   blocked
                     ? 'bg-slate-50 text-slate-400 border-dashed border-slate-200'
                     : smsTemplateKey === t.key
@@ -87,7 +87,7 @@ export default function SmsModal({
                 }`}
               >
                 {t.label}
-                {blocked && <span className="block text-[10px] font-medium">사용 불가</span>}
+                {blocked && <span className="block text-[13px] font-medium">사용 불가</span>}
               </button>
             );
           })}
@@ -97,7 +97,7 @@ export default function SmsModal({
           <ul
             role="note"
             aria-label="사용할 수 없는 템플릿 안내"
-            className="px-3.5 py-2.5 rounded-xl text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200 space-y-1"
+            className="px-3.5 py-2.5 rounded-xl text-[13px] font-medium bg-amber-50 text-amber-800 border border-amber-200 space-y-1"
           >
             {blockedTemplates.map((t) => (
               <li key={t.key}>
@@ -111,7 +111,7 @@ export default function SmsModal({
           <div
             role="alert"
             data-testid="sms-month-block"
-            className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 border border-dashed border-slate-300"
+            className="px-3.5 py-2.5 rounded-xl text-sm font-bold bg-slate-100 text-slate-700 border border-dashed border-slate-300"
           >
             {monthBlockReason}
           </div>
@@ -120,14 +120,14 @@ export default function SmsModal({
         {!monthBlockReason && activeBlockReason && (
           <div
             role="alert"
-            className="px-3.5 py-2.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200"
+            className="px-3.5 py-2.5 rounded-xl text-sm font-bold bg-rose-50 text-rose-700 border border-rose-200"
           >
             {activeBlockReason} 다른 템플릿을 선택해 주세요.
           </div>
         )}
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 mb-1">
+          <label className="block text-sm font-semibold text-slate-700 mb-1">
             발송 문구 (필요시 계좌번호 등을 직접 수정하세요)
           </label>
           <textarea
@@ -137,7 +137,7 @@ export default function SmsModal({
               setSmsBody(e.target.value);
               setEditedBody(e.target.value);
             }}
-            className="w-full px-3.5 py-2.5 text-xs leading-relaxed border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="min-h-[44px] w-full px-3.5 py-2.5 text-base leading-relaxed border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           {(() => {
             // '• 입금 계좌: ' 처럼 값이 지워진 줄 → 보내기 전 주의 안내
@@ -146,13 +146,13 @@ export default function SmsModal({
               <p
                 role="status"
                 data-testid="sms-empty-warning"
-                className="mt-1 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5"
+                className="mt-1 text-[13px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5"
               >
                 {emptyFields.map((f) => `'${f}'`).join('·')}이(가) 비어 있습니다. 보내기 전에 채워 주세요.
               </p>
             ) : null;
           })()}
-          <p data-testid="sms-account-source" className="mt-1 text-[11px] text-slate-500">
+          <p data-testid="sms-account-source" className="mt-1 text-[13px] text-slate-500">
             {bankAccountText
               ? `입금 계좌: ☰ 설정 > 반복 설정에서 불러옴 (${bankAccountText})`
               : '입금 계좌: 반복 설정에 등록된 계좌가 없어 계좌 줄을 넣지 않았습니다. (☰ 설정 > 반복 설정)'}
@@ -165,7 +165,7 @@ export default function SmsModal({
             onClick={onCopyBody}
             disabled={sendBlocked}
             title={monthBlockReason || activeBlockReason || undefined}
-            className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
+            className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {smsCopied ? (
               <>
@@ -185,7 +185,7 @@ export default function SmsModal({
               type="button"
               disabled
               title={monthBlockReason || activeBlockReason}
-              className="min-h-[44px] py-2.5 bg-blue-600 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 opacity-50 cursor-not-allowed"
+              className="min-h-[44px] py-2.5 bg-slate-300 text-slate-700 text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed"
             >
               <Send className="w-4 h-4" />
               <span>문자 앱으로 보내기</span>
@@ -196,7 +196,7 @@ export default function SmsModal({
                 /[^0-9+]/g,
                 ''
               )}?body=${encodeURIComponent(smsBody)}`}
-              className="min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
+              className="min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
             >
               <Send className="w-4 h-4" />
               <span>문자 앱으로 보내기</span>

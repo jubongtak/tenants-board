@@ -10,7 +10,7 @@ import {
 } from '../../hooks/useUserSettings';
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500';
+  'w-full min-h-[44px] px-3 py-2 text-base bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500';
 
 function OptionChips({ options, value, onChange, format, ariaLabel }) {
   return (
@@ -24,7 +24,7 @@ function OptionChips({ options, value, onChange, format, ariaLabel }) {
             role="radio"
             aria-checked={active}
             onClick={() => onChange(opt)}
-            className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+            className={`min-h-[44px] px-3 py-1.5 rounded-lg text-sm font-semibold border transition cursor-pointer ${
               active
                 ? 'bg-blue-600 text-white border-blue-600'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
@@ -75,9 +75,9 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
       >
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-xs font-semibold text-blue-600">{APP_NAME} · 설정</span>
+            <span className="text-sm font-semibold text-blue-600">{APP_NAME} · 설정</span>
             <h2 className="text-lg font-bold text-slate-900">반복 설정</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-sm text-slate-500 mt-0.5">
               {isDemoMode
                 ? '체험 모드에서는 이 화면을 닫거나 체험을 끝내면 사라집니다.'
                 : '로그인한 계정에 저장되어 다른 기기에서도 같은 설정이 적용됩니다.'}
@@ -87,13 +87,13 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
+            className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <fieldset className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2 text-xs">
+        <fieldset className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2 text-[15px]">
           <legend className="sr-only">입금 계좌</legend>
           <div className="flex items-center gap-1.5 font-bold text-slate-800">
             <Landmark className="w-4 h-4 text-blue-600" />
@@ -136,14 +136,14 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
               className={INPUT_CLASS}
             />
           </label>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
+          <p className="text-[13px] text-slate-500 leading-relaxed">
             {accountPreview
               ? `안내 문자에 "• 입금 계좌: ${accountPreview}" 줄이 자동으로 들어갑니다.`
               : '계좌번호를 넣으면 청구·리마인드 안내 문자에 입금 계좌 줄이 자동으로 들어갑니다.'}
           </p>
         </fieldset>
 
-        <fieldset className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2 text-xs">
+        <fieldset className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2 text-[15px]">
           <legend className="sr-only">기본 안내 문자 템플릿</legend>
           <div className="flex items-center gap-1.5 font-bold text-slate-800">
             <MessageSquareText className="w-4 h-4 text-blue-600" />
@@ -162,13 +162,13 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
               </option>
             ))}
           </select>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
+          <p className="text-[13px] text-slate-500 leading-relaxed">
             입금완료 호실은 항상 입금 확인 안내가, 계산서 발행 전 선청구 호실은 '청구 발행해 드렸습니다'
             템플릿 대신 자동 선택이 적용됩니다.
           </p>
         </fieldset>
 
-        <fieldset className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2.5 text-xs">
+        <fieldset className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2.5 text-[15px]">
           <legend className="sr-only">알림 기준일</legend>
           <div className="flex items-center gap-1.5 font-bold text-slate-800">
             <BellRing className="w-4 h-4 text-blue-600" />
@@ -199,7 +199,7 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
         <button
           type="submit"
           disabled={saving}
-          className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold rounded-xl transition cursor-pointer inline-flex items-center justify-center gap-1.5"
+          className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white text-[15px] font-bold rounded-xl transition cursor-pointer inline-flex items-center justify-center gap-1.5"
         >
           <CheckCircle2 className="w-4 h-4" />
           <span>{saving ? '저장 중...' : '설정 저장'}</span>

@@ -44,18 +44,18 @@ function ChangelogDialog({ onClose }) {
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="p-2 text-slate-500 hover:text-slate-600 rounded-full"
+            className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 text-slate-500 hover:text-slate-600 rounded-full"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <p className="shrink-0 text-xs text-slate-500">알아 두면 좋은 주요 소식만 모았어요.</p>
+        <p className="shrink-0 text-sm text-slate-500">알아 두면 좋은 주요 소식만 모았어요.</p>
 
         <ol className="min-h-0 overflow-y-auto space-y-2.5 pr-0.5" aria-label="업데이트 소식 목록 (최신순)">
           {entries.map((entry) => (
             <li key={entry.id} className="border border-slate-200 rounded-2xl p-3.5 space-y-1.5">
-              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+              <div className="flex items-center gap-1.5 flex-wrap text-[13px]">
                 <span
                   className={`px-2 py-0.5 rounded-full border font-bold ${
                     CHANGELOG_TAG_STYLES[entry.tag] || CHANGELOG_TAG_STYLES['안내']
@@ -67,8 +67,8 @@ function ChangelogDialog({ onClose }) {
                   {formatDateLong(entry.date)}
                 </time>
               </div>
-              <h3 className="text-sm font-bold text-slate-900 break-words">{entry.title}</h3>
-              <ul className="space-y-1 text-xs text-slate-600 leading-relaxed list-disc pl-4">
+              <h3 className="text-[15px] font-bold text-slate-900 break-words">{entry.title}</h3>
+              <ul className="space-y-1 text-[15px] text-slate-600 leading-relaxed list-disc pl-4">
                 {entry.items.map((line) => (
                   <li key={line} className="break-words">
                     {line}
@@ -82,7 +82,7 @@ function ChangelogDialog({ onClose }) {
         <button
           type="button"
           onClick={onClose}
-          className="shrink-0 w-full min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-700"
+          className="shrink-0 w-full min-h-[44px] rounded-xl bg-slate-100 hover:bg-slate-200 text-[15px] font-bold text-slate-700"
         >
           확인
         </button>

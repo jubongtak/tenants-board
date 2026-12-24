@@ -1405,7 +1405,7 @@ export default function UnitDetailModal({
                 <button
                   type="submit"
                   disabled={uploadingPhoto || photoFiles.length === 0}
-                  className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl cursor-pointer"
+                  className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white font-bold rounded-xl cursor-pointer"
                 >
                   {uploadingPhoto
                     ? `${photoFiles.length}장 업로드 중...`
@@ -1596,7 +1596,7 @@ export default function UnitDetailModal({
                             <button
                               type="submit"
                               disabled={savingInspectionEdit}
-                              className="min-h-[44px] flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg cursor-pointer"
+                              className="min-h-[44px] flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white font-semibold rounded-lg cursor-pointer"
                             >
                               {savingInspectionEdit ? '저장 중...' : '수정 저장'}
                             </button>
@@ -1860,7 +1860,7 @@ export default function UnitDetailModal({
                 <button
                   type="submit"
                   disabled={addingBroker}
-                  className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
+                  className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{addingBroker ? '저장 중...' : '기록 추가'}</span>
@@ -1990,7 +1990,7 @@ export default function UnitDetailModal({
                           <button
                             type="submit"
                             disabled={savingBrokerEdit}
-                            className="min-h-[44px] flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg cursor-pointer"
+                            className="min-h-[44px] flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white font-semibold rounded-lg cursor-pointer"
                           >
                             {savingBrokerEdit ? '저장 중...' : '수정 저장'}
                           </button>
@@ -2095,7 +2095,7 @@ export default function UnitDetailModal({
             disabled={savingDetail || !isEditFormDirty}
             data-testid="unit-detail-save"
             title={!isEditFormDirty && !savingDetail ? '바뀐 내용이 없습니다. 값을 고치면 저장할 수 있습니다.' : undefined}
-            className="flex-[2] min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-[15px] font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex-[2] min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-white text-[15px] font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Save className="w-4 h-4" />
             <span>{savingDetail ? '저장 중...' : isEditFormDirty ? '변경 내용 저장하기' : '변경 사항 없음'}</span>

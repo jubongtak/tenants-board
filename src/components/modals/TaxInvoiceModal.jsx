@@ -52,13 +52,13 @@ function TaxInvoiceDialog({
           onClose={onClose}
         />
 
-        <div className="bg-slate-50 rounded-2xl p-3.5 space-y-2.5 text-xs">
+        <div className="bg-slate-50 rounded-2xl p-3.5 space-y-2.5 text-[15px]">
           <div className="flex items-center justify-between">
             <span className="text-slate-500">사업자등록번호</span>
             <button
               type="button"
               onClick={() => onCopyField('reg', selectedInvoiceItem.tenant?.business_reg_no)}
-              className="flex items-center gap-1 font-bold text-slate-900 hover:text-blue-600"
+              className="min-h-[44px] flex items-center gap-1 font-bold text-slate-900 hover:text-blue-600"
             >
               <span>{selectedInvoiceItem.tenant?.business_reg_no || '-'}</span>
               {copiedField === 'reg' ? (
@@ -81,7 +81,7 @@ function TaxInvoiceDialog({
             <div className="flex items-center justify-between">
               <span className="text-slate-500">수신 이메일</span>
               {!editableTaxEmail && (
-                <span className="flex items-center gap-1 text-[11px] text-amber-600 font-medium">
+                <span className="flex items-center gap-1 text-[13px] text-amber-600 font-medium">
                   <AlertCircle className="w-3 h-3" /> 이메일 미등록 (입력 시 자동 저장)
                 </span>
               )}
@@ -92,7 +92,7 @@ function TaxInvoiceDialog({
               onChange={(e) => setEditableTaxEmail(e.target.value)}
               disabled={!canEditData}
               placeholder="예: tax@company.com"
-              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
+              className="min-h-[44px] w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
             />
           </div>
 
@@ -115,12 +115,12 @@ function TaxInvoiceDialog({
               value={issuedDateInput}
               onChange={(e) => setIssuedDateInput(e.target.value)}
               disabled={!canEditData}
-              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
+              className="min-h-[44px] w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
             />
             {selectedInvoiceItem.preBillingInfo &&
               selectedInvoiceItem.isFutureMonth &&
               selectedInvoiceItem.currentPayment?.tax_invoice_status !== 'issued' && (
-                <p data-testid="tax-future-hint" className="text-[11px] text-amber-700">
+                <p data-testid="tax-future-hint" className="text-[13px] text-amber-700">
                   아직 오지 않은 달입니다. 기록하기 전에 예정 발행일과 한 번 더 확인합니다.
                 </p>
               )}
@@ -139,7 +139,7 @@ function TaxInvoiceDialog({
                 {Number(selectedInvoiceItem.currentPayment?.vat_amount || 0).toLocaleString()}원
               </span>
             </div>
-            <div className="flex justify-between text-sm font-bold text-blue-700 pt-1">
+            <div className="flex justify-between text-[15px] font-bold text-blue-700 pt-1">
               <span>합계금액</span>
               <span>
                 {Number(selectedInvoiceItem.currentPayment?.total_amount || 0).toLocaleString()}원
@@ -152,7 +152,7 @@ function TaxInvoiceDialog({
           {selectedInvoiceItem.isFutureMonth && (
             <p
               data-testid="tax-copy-future-hint"
-              className="text-[11px] text-amber-700 leading-snug"
+              className="text-[13px] text-amber-700 leading-snug"
             >
               아직 오지 않은 달입니다 · 복사는 가능하며, 홈택스에서 작성일자를 꼭 확인하세요.
             </p>
@@ -160,7 +160,7 @@ function TaxInvoiceDialog({
           <button
             type="button"
             onClick={() => onCopyAllPayload(selectedInvoiceItem)}
-            className="w-full min-h-[42px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold rounded-xl flex items-center justify-center gap-1.5 transition"
+            className="w-full min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 transition"
           >
             {copiedField === 'all' ? (
               <>
@@ -178,7 +178,7 @@ function TaxInvoiceDialog({
           {canEditData && selectedInvoiceItem.issueBlockReason && (
             <div
               role="alert"
-              className="px-3.5 py-2.5 rounded-xl text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200"
+              className="px-3.5 py-2.5 rounded-xl text-sm font-medium bg-amber-50 text-amber-800 border border-amber-200"
             >
               {selectedInvoiceItem.issueBlockReason}
             </div>
@@ -189,7 +189,7 @@ function TaxInvoiceDialog({
               onClick={onConfirmTaxIssued}
               disabled={submitting || Boolean(selectedInvoiceItem.issueBlockReason)}
               aria-disabled={submitting || Boolean(selectedInvoiceItem.issueBlockReason)}
-              className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold rounded-xl transition"
+              className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-white text-[15px] font-bold rounded-xl transition"
             >
               {submitting ? '저장 중...' : '세금계산서 발행 완료로 기록하기'}
             </button>
