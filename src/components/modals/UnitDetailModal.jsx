@@ -605,18 +605,18 @@ export default function UnitDetailModal({
           onClose={onClose}
           badges={
             detailUnit.user_id && detailUnit.user_id !== currentUserId ? (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#2E2A6B] text-[#C7D2FE]">
+              <span className="px-2 py-0.5 rounded-full text-[13px] font-bold bg-[#2E2A6B] text-[#C7D2FE]">
                 업무 대행 중
               </span>
             ) : null
           }
         />
 
-        <div className="grid grid-cols-[auto_auto_auto] sm:grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold whitespace-nowrap">
+        <div className="grid grid-cols-3 gap-1 sm:gap-1.5 bg-slate-100 p-1 rounded-xl text-sm leading-tight font-semibold break-keep">
           <button
             type="button"
             onClick={() => setDetailTab('info')}
-            className={`py-2 rounded-lg transition cursor-pointer ${
+            className={`min-h-[44px] py-2 rounded-lg transition cursor-pointer ${
               detailTab === 'info' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
             }`}
           >
@@ -625,7 +625,7 @@ export default function UnitDetailModal({
           <button
             type="button"
             onClick={() => setDetailTab('photos')}
-            className={`py-2 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
+            className={`min-h-[44px] py-2 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
               detailTab === 'photos' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
             }`}
           >
@@ -635,7 +635,7 @@ export default function UnitDetailModal({
           <button
             type="button"
             onClick={() => setDetailTab('brokers')}
-            className={`py-2 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
+            className={`min-h-[44px] py-2 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
               detailTab === 'brokers' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
             }`}
           >
@@ -647,11 +647,11 @@ export default function UnitDetailModal({
 
       <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
         {detailRenewalInfo && (
-          <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-xs text-teal-900 space-y-1">
+          <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-sm text-teal-900 space-y-1">
             <div className="font-bold">
               {renewalHeadline} · {renewalStatus}
             </div>
-            <div className="text-[11px] text-teal-800">
+            <div className="text-[13px] text-teal-800">
               최초 만기일 {formatDateLong(detailRenewalInfo.baseEndStr)} → 현재 유효 만기일{' '}
               <span className="whitespace-nowrap">
                 <strong>{formatDateLong(detailRenewalInfo.effectiveEndStr)}</strong> ({detailRenewalInfo.ddayLabel})
@@ -661,7 +661,7 @@ export default function UnitDetailModal({
         )}
 
         {detailTab === 'info' && (
-          <form id={INFO_FORM_ID} onSubmit={handleSaveInfoSubmit} className="space-y-3 text-xs">
+          <form id={INFO_FORM_ID} onSubmit={handleSaveInfoSubmit} className="space-y-3 text-[15px]">
             {infoFeedback && (
               <div
                 role="status"
@@ -675,7 +675,7 @@ export default function UnitDetailModal({
             {/* 하위 탭: 입력값은 모두 editForm에 유지되어 탭을 바꿔도 사라지지 않음 */}
             <div
               role="tablist"
-              className="grid grid-cols-2 gap-1 border-b border-slate-200 text-xs font-bold"
+              className="grid grid-cols-2 gap-1 border-b border-slate-200 text-sm font-bold"
             >
               {[
                 { key: 'amount', label: '금액·인상' },
@@ -687,7 +687,7 @@ export default function UnitDetailModal({
                   role="tab"
                   aria-selected={infoSection === sec.key}
                   onClick={() => setInfoSection(sec.key)}
-                  className={`py-2 -mb-px border-b-2 transition cursor-pointer ${
+                  className={`min-h-[44px] py-2 -mb-px border-b-2 transition cursor-pointer ${
                     infoSection === sec.key
                       ? 'border-blue-600 text-blue-700'
                       : 'border-transparent text-slate-500 hover:text-slate-700'
@@ -700,7 +700,7 @@ export default function UnitDetailModal({
 
             {infoSection === 'memo' && (
             <>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-slate-500 mb-1">상호명</label>
                 <input
@@ -708,7 +708,7 @@ export default function UnitDetailModal({
                   value={editForm.company_name}
                   onChange={(e) => setEditForm({ ...editForm, company_name: e.target.value })}
                   disabled={!canEditData}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                  className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                 />
               </div>
               <div>
@@ -718,12 +718,12 @@ export default function UnitDetailModal({
                   value={editForm.tenant_name}
                   onChange={(e) => setEditForm({ ...editForm, tenant_name: e.target.value })}
                   disabled={!canEditData}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                  className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-slate-500 mb-1">임차인 휴대폰 연락처</label>
                 <input
@@ -739,7 +739,7 @@ export default function UnitDetailModal({
                     })
                   }
                   disabled={!canEditData}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                  className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                 />
               </div>
               <div>
@@ -748,7 +748,7 @@ export default function UnitDetailModal({
                   value={editForm.payment_day}
                   onChange={(e) => setEditForm({ ...editForm, payment_day: e.target.value })}
                   disabled={!canEditData}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl bg-white disabled:bg-slate-100"
+                  className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl bg-white disabled:bg-slate-100"
                 >
                   <option value="">미지정</option>
                   {DAY_OPTIONS.map((d) => (
@@ -758,7 +758,7 @@ export default function UnitDetailModal({
                   ))}
                 </select>
                 {canEditData && !editForm.payment_day && (
-                  <p className="mt-1.5 text-sm text-amber-800 leading-snug break-keep">{NO_PAYMENT_DAY_NOTICE}</p>
+                  <p className="mt-1.5 text-[15px] text-amber-800 leading-snug break-keep">{NO_PAYMENT_DAY_NOTICE}</p>
                 )}
               </div>
             </div>
@@ -766,7 +766,7 @@ export default function UnitDetailModal({
             <div className="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-indigo-950">세금계산서 발행 시점</span>
-                <span className="text-[11px] text-indigo-700">
+                <span className="text-[13px] text-indigo-700">
                   {isPreBilling ? '먼저 청구 발행 후 월말 입금' : '입금 확인 후 발행'}
                 </span>
               </div>
@@ -789,7 +789,7 @@ export default function UnitDetailModal({
                             : editForm.invoice_issue_day,
                       })
                     }
-                    className={`py-2 rounded-xl font-semibold border transition cursor-pointer disabled:opacity-60 ${
+                    className={`min-h-[44px] px-1 py-2 leading-tight break-keep rounded-xl font-semibold border transition cursor-pointer disabled:opacity-60 ${
                       editForm.invoice_timing === opt.value
                         ? 'bg-indigo-600 text-white border-indigo-600'
                         : 'bg-white text-slate-600 border-slate-200'
@@ -811,7 +811,7 @@ export default function UnitDetailModal({
                       setEditForm({ ...editForm, invoice_issue_day: e.target.value })
                     }
                     disabled={!canEditData}
-                    className="w-full px-3 py-2 border border-indigo-200 rounded-xl bg-white disabled:bg-slate-100"
+                    className="min-h-[44px] text-base w-full px-3 py-2 border border-indigo-200 rounded-xl bg-white disabled:bg-slate-100"
                   >
                     {DAY_OPTIONS.map((d) => (
                       <option key={d} value={d}>
@@ -832,7 +832,7 @@ export default function UnitDetailModal({
                     type="button"
                     onClick={() => selectEditTerm(opt)}
                     disabled={!canEditData}
-                    className={`min-h-[40px] py-2 font-semibold rounded-xl border transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
+                    className={`min-h-[44px] py-2 font-semibold rounded-xl border transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 ${
                       editForm.contract_term === opt.key
                         ? 'bg-teal-600 text-white border-teal-600'
                         : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -844,7 +844,7 @@ export default function UnitDetailModal({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5">
               <div>
                 <label className="block text-slate-500 mb-1">계약 시작일</label>
                 <input
@@ -869,7 +869,7 @@ export default function UnitDetailModal({
                     });
                   }}
                   disabled={!canEditData}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                  className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                 />
               </div>
               <div>
@@ -889,10 +889,10 @@ export default function UnitDetailModal({
                     })
                   }
                   disabled={!canEditData}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                  className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                 />
               </div>
-              <div className="col-span-2">
+              <div className="min-[380px]:col-span-2">
                 <label htmlFor="detail-move-in-date" className="block text-slate-500 mb-1">
                   입주일 (선택)
                 </label>
@@ -902,14 +902,14 @@ export default function UnitDetailModal({
                   value={editForm.move_in_date}
                   onChange={(e) => setEditForm({ ...editForm, move_in_date: e.target.value })}
                   disabled={!canEditData}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                  className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
                 />
-                <p className="mt-1 text-[11px] text-slate-500">
+                <p className="mt-1 text-[13px] text-slate-500">
                   입주한 달부터 청구·납부일을 계산합니다. 비워 두면 계약 시작일 기준입니다.
                 </p>
               </div>
             </div>
-            <div className="text-[11px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
+            <div className="text-[13px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
               {editTermLabel
                 ? `${
                     isEditTermSpan
@@ -938,7 +938,7 @@ export default function UnitDetailModal({
                   })
                 }
                 disabled={!canEditData}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
               />
             </div>
             </>
@@ -949,14 +949,14 @@ export default function UnitDetailModal({
             <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-bold text-slate-800">보증금 · 월세 · 관리비</span>
-                <span className="text-[11px] text-slate-500">단위 버튼 또는 직접 입력</span>
+                <span className="text-[13px] text-slate-500">단위 버튼 또는 직접 입력</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="font-semibold text-slate-700">보증금 (원)</label>
-                  <span className="text-xs font-bold text-blue-700 tabular-nums">
+                  <span className="text-sm font-bold text-blue-700 tabular-nums">
                     {formatKoreanAmountPreview(editForm.deposit)}
                   </span>
                 </div>
@@ -969,13 +969,13 @@ export default function UnitDetailModal({
                       setEditForm({ ...editForm, deposit: parseAmountInput(e.target.value) })
                     }
                     disabled={!canEditData}
-                    className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                    className="min-h-[44px] w-full px-3 py-2 text-base bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
                   />
                   {canEditData && (
                     <button
                       type="button"
                       onClick={() => resetEditAmount('deposit')}
-                      className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-2 text-[13px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>0원</span>
@@ -983,13 +983,13 @@ export default function UnitDetailModal({
                   )}
                 </div>
                 {canEditData && (
-                  <div className="flex flex-wrap gap-1">
+                  <div className="grid grid-cols-3 gap-1.5">
                     {DEPOSIT_STEPS.map((step) => (
                       <button
                         key={step.label}
                         type="button"
                         onClick={() => adjustEditAmount('deposit', step.delta)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                        className={`min-h-[44px] px-2.5 py-1 rounded-md text-sm font-semibold border transition cursor-pointer ${
                           step.delta > 0
                             ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
                             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -1005,7 +1005,7 @@ export default function UnitDetailModal({
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="font-semibold text-slate-700">월 임대료 (원)</label>
-                  <span className="text-xs font-bold text-blue-700 tabular-nums">
+                  <span className="text-sm font-bold text-blue-700 tabular-nums">
                     {formatKoreanAmountPreview(editForm.monthly_rent)}
                   </span>
                 </div>
@@ -1018,13 +1018,13 @@ export default function UnitDetailModal({
                       setEditForm({ ...editForm, monthly_rent: parseAmountInput(e.target.value) })
                     }
                     disabled={!canEditData}
-                    className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                    className="min-h-[44px] w-full px-3 py-2 text-base bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
                   />
                   {canEditData && (
                     <button
                       type="button"
                       onClick={() => resetEditAmount('monthly_rent')}
-                      className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-2 text-[13px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>0원</span>
@@ -1032,13 +1032,13 @@ export default function UnitDetailModal({
                   )}
                 </div>
                 {canEditData && (
-                  <div className="flex flex-wrap gap-1">
+                  <div className="grid grid-cols-3 gap-1.5">
                     {RENT_STEPS.map((step) => (
                       <button
                         key={step.label}
                         type="button"
                         onClick={() => adjustEditAmount('monthly_rent', step.delta)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                        className={`min-h-[44px] px-2.5 py-1 rounded-md text-sm font-semibold border transition cursor-pointer ${
                           step.delta > 0
                             ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
                             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -1056,11 +1056,11 @@ export default function UnitDetailModal({
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-700">관리비</span>
-                  <span className="text-xs font-bold text-amber-700">
+                  <span className="text-sm font-bold text-amber-700">
                     임대인 부담 (공실 관리비·공과금)
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-600 leading-relaxed">
+                <p className="text-[13px] text-slate-600 leading-relaxed">
                   공실 기간 관리비·공과금은 임대인이 직접 부담합니다. (임대료 수납·청구 합계 제외)
                 </p>
               </div>
@@ -1068,7 +1068,7 @@ export default function UnitDetailModal({
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="font-semibold text-slate-700">월 관리비 (원)</label>
-                  <span className="text-xs font-bold text-slate-700 tabular-nums">
+                  <span className="text-sm font-bold text-slate-700 tabular-nums">
                     {isDirectMaint
                       ? '임차인 직접 납부 (0원)'
                       : formatKoreanAmountPreview(editForm.maintenance_fee)}
@@ -1089,13 +1089,13 @@ export default function UnitDetailModal({
                           })
                         }
                         disabled={!canEditData}
-                        className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                        className="min-h-[44px] w-full px-3 py-2 text-base bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
                       />
                       {canEditData && (
                         <button
                           type="button"
                           onClick={() => resetEditAmount('maintenance_fee')}
-                          className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                          className="min-h-[44px] px-2.5 py-2 text-[13px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
                         >
                           <RotateCcw className="w-3 h-3" />
                           <span>0원</span>
@@ -1103,13 +1103,13 @@ export default function UnitDetailModal({
                       )}
                     </div>
                     {canEditData && (
-                      <div className="flex flex-wrap gap-1">
+                      <div className="grid grid-cols-3 gap-1.5">
                         {MAINT_STEPS.map((step) => (
                           <button
                             key={step.label}
                             type="button"
                             onClick={() => adjustEditAmount('maintenance_fee', step.delta)}
-                            className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                            className={`min-h-[44px] px-2.5 py-1 rounded-md text-sm font-semibold border transition cursor-pointer ${
                               step.delta > 0
                                 ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -1123,15 +1123,15 @@ export default function UnitDetailModal({
                   </>
                 )}
 
-                <label className="flex items-center gap-2 pt-0.5 cursor-pointer">
+                <label className="min-h-[44px] flex items-center gap-2 pt-0.5 cursor-pointer">
                   <input
                     type="checkbox"
                     disabled={!canEditData}
                     checked={isDirectMaint}
                     onChange={handleToggleDirectMaint}
-                    className="rounded text-blue-600"
+                    className="w-5 h-5 shrink-0 rounded text-blue-600"
                   />
-                  <span className="text-[11px] font-medium text-slate-600">
+                  <span className="text-sm font-medium text-slate-600">
                     임차인 직접 납부 (0원) — 관리비 별도 청구·수납 없음
                   </span>
                 </label>
@@ -1151,7 +1151,7 @@ export default function UnitDetailModal({
                     key={vm.value}
                     disabled={!canEditData}
                     onClick={() => setEditForm({ ...editForm, vat_mode: vm.value })}
-                    className={`py-2 rounded-xl font-semibold border transition cursor-pointer ${
+                    className={`min-h-[44px] px-1 py-2 leading-tight break-keep rounded-xl font-semibold border transition cursor-pointer ${
                       editForm.vat_mode === vm.value
                         ? 'bg-blue-600 text-white border-blue-600'
                         : 'bg-white text-slate-600 border-slate-200'
@@ -1167,7 +1167,7 @@ export default function UnitDetailModal({
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-slate-700">임대료 인상 합의</span>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                  <label className="min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-slate-600 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(editForm.next_rent_agreed)}
@@ -1175,7 +1175,7 @@ export default function UnitDetailModal({
                         setEditForm({ ...editForm, next_rent_agreed: e.target.checked })
                       }
                       disabled={!canEditData}
-                      className="w-4 h-4 accent-blue-600"
+                      className="w-5 h-5 shrink-0 accent-blue-600"
                     />
                     <span>{editForm.next_rent_agreed ? '인상 합의됨' : '합의 없음'}</span>
                   </label>
@@ -1186,7 +1186,7 @@ export default function UnitDetailModal({
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1">
                         <label className="block text-slate-500">인상 후 월 임대료 (원)</label>
-                        <span className="text-[11px] font-bold text-blue-700 tabular-nums">
+                        <span className="text-[13px] font-bold text-blue-700 tabular-nums">
                           {formatKoreanAmountPreview(editForm.next_rent_amount)}
                         </span>
                       </div>
@@ -1200,7 +1200,7 @@ export default function UnitDetailModal({
                           })
                         }
                         disabled={!canEditData}
-                        className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                        className="min-h-[44px] w-full px-3 py-2 text-base bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
                       />
                     </div>
                     <div>
@@ -1212,13 +1212,13 @@ export default function UnitDetailModal({
                           setEditForm({ ...editForm, next_rent_effective_date: e.target.value })
                         }
                         disabled={!canEditData}
-                        className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
+                        className="min-h-[44px] w-full px-3 py-2 text-base bg-slate-50 border border-slate-300 rounded-lg disabled:bg-slate-100"
                       />
                     </div>
                   </div>
                 )}
 
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[13px] text-slate-500">
                   VAT 계산 기준은 위 월 임대료와 동일하게 적용됩니다. 기준일이 월 중간이면 다음 달
                   청구부터 인상 금액이 반영됩니다.
                 </p>
@@ -1237,7 +1237,7 @@ export default function UnitDetailModal({
                 onChange={(e) => setEditForm({ ...editForm, tax_email: e.target.value })}
                 disabled={!canEditData}
                 placeholder="미등록 시 여기에 입력 후 저장"
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
               />
             </div>
 
@@ -1249,7 +1249,7 @@ export default function UnitDetailModal({
                 onChange={(e) => setEditForm({ ...editForm, contact_note: e.target.value })}
                 disabled={!canEditData}
                 placeholder="예: 매월 10일 청구 발행 후 월말 입금"
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
               />
             </div>
 
@@ -1260,7 +1260,7 @@ export default function UnitDetailModal({
                 value={editForm.special_terms}
                 onChange={(e) => setEditForm({ ...editForm, special_terms: e.target.value })}
                 disabled={!canEditData}
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
               />
             </div>
 
@@ -1272,19 +1272,19 @@ export default function UnitDetailModal({
                 onChange={(e) => setEditForm({ ...editForm, unit_memo: e.target.value })}
                 disabled={!canEditData}
                 placeholder="예: 시스템에어컨 리모컨 2개, 출입카드 3장 지급"
-                className="w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
+                className="min-h-[44px] text-base w-full px-3 py-2 border border-slate-300 rounded-xl disabled:bg-slate-100"
               />
             </div>
 
             {/* 저장 버튼은 하단 고정 푸터로 이동. 퇴실 처리는 실수 클릭 방지를 위해 푸터와 분리 */}
             {canEditData && detailUnit.activeLease && (
               <div className="mt-2 pt-3 border-t border-dashed border-rose-200 space-y-1.5">
-                <p className="text-[11px] text-rose-600 font-semibold">계약 종료 처리</p>
+                <p className="text-[13px] text-rose-600 font-semibold">계약 종료 처리</p>
                 <button
                   type="button"
                   onClick={onEndLeaseToVacant}
                   disabled={endingLease}
-                  className="w-full min-h-[40px] py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
+                  className="w-full min-h-[44px] py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
                 >
                   <DoorOpen className="w-4 h-4" />
                   <span>
@@ -1299,7 +1299,7 @@ export default function UnitDetailModal({
         )}
 
         {detailTab === 'photos' && (
-          <div className="space-y-4 text-xs">
+          <div className="space-y-4 text-[15px]">
             {photoFeedback && (
               <div
                 role="status"
@@ -1334,7 +1334,7 @@ export default function UnitDetailModal({
                       type="button"
                       key={st.value}
                       onClick={() => setPhotoStage(st.value)}
-                      className={`py-1.5 rounded-lg font-semibold border cursor-pointer ${
+                      className={`min-h-[44px] py-1.5 rounded-lg font-semibold border cursor-pointer ${
                         photoStage === st.value
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white text-slate-600 border-slate-200'
@@ -1354,14 +1354,14 @@ export default function UnitDetailModal({
                   }
                   value={photoTitle}
                   onChange={(e) => setPhotoTitle(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                  className="min-h-[44px] text-base placeholder:text-sm w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
                 />
                 <input
                   type="text"
                   placeholder="상세 메모 (선택)"
                   value={photoMemo}
                   onChange={(e) => setPhotoMemo(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                  className="min-h-[44px] text-base w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
                 />
                 <input
                   type="file"
@@ -1386,18 +1386,18 @@ export default function UnitDetailModal({
                     setPhotoFiles(picked);
                   }}
                   required
-                  className="w-full text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold"
+                  className="w-full text-slate-600 file:mr-3 file:min-h-[44px] file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-semibold"
                 />
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[13px] text-slate-500">
                   {PHOTO_LIMIT_GUIDE} · 현재 {(inspections || []).length}/{PHOTO_MAX_PER_UNIT}장
                 </div>
                 {canUploadPdfForStage(photoStage) && (
-                  <div data-testid="pdf-limit-guide" className="text-[11px] text-blue-700 font-medium">
+                  <div data-testid="pdf-limit-guide" className="text-[13px] text-blue-700 font-medium">
                     {PDF_LIMIT_GUIDE}
                   </div>
                 )}
                 {photoFiles.length > 0 && (
-                  <div className="text-[11px] text-blue-600 font-medium break-all">
+                  <div className="text-[13px] text-blue-600 font-medium break-all">
                     선택된 파일 {photoFiles.length}장 (
                     {photoFiles.map((f) => f.name).join(', ')})
                   </div>
@@ -1405,7 +1405,7 @@ export default function UnitDetailModal({
                 <button
                   type="submit"
                   disabled={uploadingPhoto || photoFiles.length === 0}
-                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl cursor-pointer"
+                  className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl cursor-pointer"
                 >
                   {uploadingPhoto
                     ? `${photoFiles.length}장 업로드 중...`
@@ -1428,7 +1428,7 @@ export default function UnitDetailModal({
                     key={tab.value}
                     type="button"
                     onClick={() => setPhotoFilterStage(tab.value)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition cursor-pointer ${
+                    className={`min-h-[44px] px-2.5 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap border transition cursor-pointer ${
                       photoFilterStage === tab.value
                         ? 'bg-slate-900 text-white border-slate-900'
                         : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -1488,7 +1488,7 @@ export default function UnitDetailModal({
                                     : undefined
                                 }
                                 onClick={() => setEditInspForm({ ...editInspForm, stage: st.value })}
-                                className={`py-1 rounded-md text-[11px] font-semibold border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                                className={`min-h-[44px] py-1 rounded-md text-[13px] font-semibold border cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                                   editInspForm.stage === st.value
                                     ? 'bg-slate-900 text-white border-slate-900'
                                     : 'bg-white text-slate-600 border-slate-200'
@@ -1506,7 +1506,7 @@ export default function UnitDetailModal({
                               setEditInspForm({ ...editInspForm, title: e.target.value })
                             }
                             placeholder="위치/제목"
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                            className="min-h-[44px] text-base w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                           />
                           <input
                             type="text"
@@ -1515,7 +1515,7 @@ export default function UnitDetailModal({
                               setEditInspForm({ ...editInspForm, memo: e.target.value })
                             }
                             placeholder="상세 메모 (선택)"
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                            className="min-h-[44px] text-base w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                           />
                           <div
                             data-testid="inspection-replace"
@@ -1548,14 +1548,14 @@ export default function UnitDetailModal({
                               type="button"
                               disabled={savingInspectionEdit}
                               onClick={() => replaceInputRef.current?.click()}
-                              className="w-full min-h-[44px] px-3 py-2 flex items-center justify-center gap-1.5 bg-white hover:bg-blue-50 border-2 border-blue-600 text-blue-700 text-xs font-bold rounded-xl transition cursor-pointer disabled:opacity-50"
+                              className="w-full min-h-[44px] px-3 py-2 flex items-center justify-center gap-1.5 bg-white hover:bg-blue-50 border-2 border-blue-600 text-blue-700 text-sm font-bold rounded-xl transition cursor-pointer disabled:opacity-50"
                             >
                               <RefreshCw className="w-4 h-4 shrink-0" aria-hidden="true" />
                               <span>{editInspForm.newFile ? '다른 파일 선택' : replaceLabel}</span>
                             </button>
                             <div role="status">
                               {editInspForm.newFile ? (
-                                <div className="flex items-start gap-1.5 p-2 rounded-lg bg-blue-50 border border-blue-200 text-[11px] text-blue-900">
+                                <div className="flex items-start gap-1.5 p-2 rounded-lg bg-blue-50 border border-blue-200 text-[13px] text-blue-900">
                                   <CheckCircle2
                                     className="w-3.5 h-3.5 mt-0.5 shrink-0 text-blue-600"
                                     aria-hidden="true"
@@ -1572,7 +1572,7 @@ export default function UnitDetailModal({
                                   </div>
                                 </div>
                               ) : (
-                                <div className="text-[11px] text-slate-500">
+                                <div className="text-[13px] text-slate-500">
                                   파일을 고르지 않으면 {insp.is_pdf ? '지금 PDF가' : '지금 사진이'} 그대로 유지됩니다.
                                   {canUploadPdfForStage(editInspForm.stage)
                                     ? ' 계약서·특약은 PDF로도 바꿀 수 있습니다.'
@@ -1585,7 +1585,7 @@ export default function UnitDetailModal({
                                 type="button"
                                 disabled={savingInspectionEdit}
                                 onClick={() => setEditInspForm({ ...editInspForm, newFile: null })}
-                                className="min-h-[32px] px-2 text-[11px] text-slate-600 font-semibold underline cursor-pointer disabled:opacity-50"
+                                className="min-h-[44px] px-2 text-[13px] text-slate-600 font-semibold underline cursor-pointer disabled:opacity-50"
                               >
                                 파일 선택 취소 (지금 파일 유지)
                               </button>
@@ -1596,7 +1596,7 @@ export default function UnitDetailModal({
                             <button
                               type="submit"
                               disabled={savingInspectionEdit}
-                              className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg cursor-pointer"
+                              className="min-h-[44px] flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg cursor-pointer"
                             >
                               {savingInspectionEdit ? '저장 중...' : '수정 저장'}
                             </button>
@@ -1604,7 +1604,7 @@ export default function UnitDetailModal({
                               type="button"
                               disabled={savingInspectionEdit}
                               onClick={() => setEditingInspection(null)}
-                              className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 disabled:opacity-50 text-slate-700 font-semibold rounded-lg cursor-pointer"
+                              className="min-h-[44px] px-3 py-1.5 bg-slate-200 hover:bg-slate-300 disabled:opacity-50 text-slate-700 font-semibold rounded-lg cursor-pointer"
                             >
                               취소
                             </button>
@@ -1629,15 +1629,15 @@ export default function UnitDetailModal({
                                     url={insp.photo_url}
                                     title={insp.title}
                                   />
-                                  <span className="absolute left-1.5 top-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold">
+                                  <span className="absolute left-1.5 top-1.5 px-1.5 py-0.5 rounded bg-red-600 text-white text-[13px] font-bold">
                                     PDF
                                   </span>
-                                  <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-medium">
+                                  <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[13px] font-medium">
                                     <ZoomIn className="w-3 h-3" aria-hidden="true" />
                                     <span>보기</span>
                                   </span>
                                 </button>
-                                <div className="flex items-center justify-between gap-1 text-[10px] text-slate-500">
+                                <div className="flex flex-wrap items-center justify-between gap-1 text-[13px] text-slate-500">
                                   <span>{formatFileSize(insp.file_size) || '용량 정보 없음'}</span>
                                   {insp.photo_url ? (
                                     <a
@@ -1645,7 +1645,7 @@ export default function UnitDetailModal({
                                       download={`${insp.title || '계약서'}.pdf`}
                                       rel="noopener noreferrer"
                                       aria-label={`${insp.title} PDF 내려받기`}
-                                      className="inline-flex items-center gap-0.5 px-1.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700 font-semibold whitespace-nowrap hover:bg-slate-100"
+                                      className="min-h-[44px] inline-flex items-center gap-0.5 px-2 py-1 rounded-md border border-slate-200 bg-white text-slate-700 font-semibold whitespace-nowrap hover:bg-slate-100"
                                     >
                                       <Download className="w-3 h-3" aria-hidden="true" />
                                       내려받기
@@ -1668,16 +1668,16 @@ export default function UnitDetailModal({
                                   alt={insp.title}
                                   className="w-full h-32 object-cover transition duration-200 group-hover:scale-105"
                                 />
-                                <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-medium">
+                                <span className="absolute right-1.5 bottom-1.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-black/60 text-white text-[13px] font-medium">
                                   <ZoomIn className="w-3 h-3" />
                                   <span>확대</span>
                                 </span>
                               </button>
                             )}
 
-                            <div className="flex items-center justify-between gap-1">
+                            <div className="flex flex-wrap items-center justify-between gap-1">
                               <span
-                                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                                className={`px-1.5 py-0.5 rounded text-[13px] font-semibold shrink-0 ${
                                   insp.stage === 'contract'
                                     ? 'bg-blue-50 text-blue-700'
                                     : 'bg-slate-100 text-slate-700'
@@ -1694,35 +1694,35 @@ export default function UnitDetailModal({
                                       setPhotoFeedback('');
                                       onStartEditInspection(insp);
                                     }}
-                                    className="text-slate-500 hover:text-blue-600 p-1 rounded-md transition cursor-pointer"
+                                    className="w-11 h-11 inline-flex items-center justify-center text-slate-500 hover:text-blue-600 p-1 rounded-md transition cursor-pointer"
                                     title="수정"
                                   >
-                                    <Pencil className="w-3 h-3" />
+                                    <Pencil className="w-4 h-4" />
                                   </button>
                                   <button
                                     type="button"
                                     disabled={deletingInspId === insp.id}
                                     onClick={() => handleConfirmAndDeleteInspection(insp)}
-                                    className="text-slate-500 hover:text-red-500 disabled:opacity-40 p-1 rounded-md transition cursor-pointer"
+                                    className="w-11 h-11 inline-flex items-center justify-center text-slate-500 hover:text-red-500 disabled:opacity-40 p-1 rounded-md transition cursor-pointer"
                                     title="삭제"
                                   >
-                                    <Trash2 className="w-3 h-3" />
+                                    <Trash2 className="w-4 h-4" />
                                   </button>
                                 </div>
                               )}
                             </div>
 
-                            <div className="font-bold text-slate-900 text-[11px] truncate">
+                            <div className="font-bold text-slate-900 text-sm leading-snug line-clamp-2 break-words">
                               {insp.title}
                             </div>
                             {insp.memo && (
-                              <p className="text-slate-500 text-[10px] line-clamp-2">
+                              <p className="text-slate-500 text-[13px] line-clamp-2">
                                 {insp.memo}
                               </p>
                             )}
                           </div>
 
-                          <div className="text-[10px] text-slate-500 pt-0.5">
+                          <div className="text-[13px] text-slate-500 pt-0.5">
                             {formatDateShort(insp.created_at)}
                           </div>
                         </>
@@ -1736,8 +1736,8 @@ export default function UnitDetailModal({
         )}
 
         {detailTab === 'brokers' && (
-          <div className="space-y-4 text-xs">
-            <p className="flex items-start gap-1.5 px-3 py-2 rounded-xl bg-blue-50/70 border border-blue-100 text-[11px] text-blue-900 leading-relaxed">
+          <div className="space-y-4 text-[15px]">
+            <p className="flex items-start gap-1.5 px-3 py-2 rounded-xl bg-blue-50/70 border border-blue-100 text-[13px] text-blue-900 leading-relaxed">
               <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-blue-600" />
               <span>여러 부동산에 내놓은 조건·연락처를 적어두는 내부 메모입니다. (외부 사이트 자동 등록 아님)</span>
             </p>
@@ -1766,7 +1766,7 @@ export default function UnitDetailModal({
                       type="button"
                       key={tp.value}
                       onClick={() => setBrokerForm({ ...brokerForm, listing_type: tp.value })}
-                      className={`py-1.5 rounded-lg font-semibold border cursor-pointer ${
+                      className={`min-h-[44px] py-1.5 rounded-lg font-semibold border cursor-pointer ${
                         brokerForm.listing_type === tp.value
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -1777,7 +1777,7 @@ export default function UnitDetailModal({
                   ))}
                 </div>
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <label className="space-y-1 min-w-0">
                     <span className="block font-semibold text-slate-600">부동산 상호명 *</span>
                     <input
@@ -1786,7 +1786,7 @@ export default function UnitDetailModal({
                       value={brokerForm.broker_name}
                       onChange={(e) => setBrokerForm({ ...brokerForm, broker_name: e.target.value })}
                       required
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                      className="min-h-[44px] text-base w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
                     />
                   </label>
                   <label className="space-y-1 min-w-0">
@@ -1799,13 +1799,13 @@ export default function UnitDetailModal({
                       onChange={(e) =>
                         setBrokerForm({ ...brokerForm, broker_contact: e.target.value })
                       }
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                      className="min-h-[44px] text-base w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
                     />
                   </label>
                 </div>
 
                 {brokerForm.listing_type === 'lease' ? (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
                     <label className="space-y-1 min-w-0">
                       <span className="block font-semibold text-slate-600">제시 보증금 (원)</span>
                       <input
@@ -1815,7 +1815,7 @@ export default function UnitDetailModal({
                         onChange={(e) =>
                           setBrokerForm({ ...brokerForm, asking_deposit: toAmountDigits(e.target.value) })
                         }
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl tabular-nums"
+                        className="min-h-[44px] text-base w-full px-3 py-2 bg-white border border-slate-300 rounded-xl tabular-nums"
                       />
                     </label>
                     <label className="space-y-1 min-w-0">
@@ -1827,7 +1827,7 @@ export default function UnitDetailModal({
                         onChange={(e) =>
                           setBrokerForm({ ...brokerForm, asking_rent: toAmountDigits(e.target.value) })
                         }
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl tabular-nums"
+                        className="min-h-[44px] text-base w-full px-3 py-2 bg-white border border-slate-300 rounded-xl tabular-nums"
                       />
                     </label>
                   </div>
@@ -1841,7 +1841,7 @@ export default function UnitDetailModal({
                       onChange={(e) =>
                         setBrokerForm({ ...brokerForm, asking_price: toAmountDigits(e.target.value) })
                       }
-                      className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl tabular-nums"
+                      className="min-h-[44px] text-base w-full px-3 py-2 bg-white border border-slate-300 rounded-xl tabular-nums"
                     />
                   </label>
                 )}
@@ -1853,14 +1853,14 @@ export default function UnitDetailModal({
                     placeholder="예: 렌트프리 1개월 요청, 카페 문의 2건"
                     value={brokerForm.memo}
                     onChange={(e) => setBrokerForm({ ...brokerForm, memo: e.target.value })}
-                    className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
+                    className="min-h-[44px] text-base w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
                   />
                 </label>
 
                 <button
                   type="submit"
                   disabled={addingBroker}
-                  className="w-full min-h-[42px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
+                  className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-bold rounded-xl flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{addingBroker ? '저장 중...' : '기록 추가'}</span>
@@ -1895,7 +1895,7 @@ export default function UnitDetailModal({
                               onClick={() =>
                                 setEditBrokerForm({ ...editBrokerForm, listing_type: tp.value })
                               }
-                              className={`py-1 rounded-md text-[11px] font-semibold border cursor-pointer ${
+                              className={`min-h-[44px] py-1 rounded-md text-[13px] font-semibold border cursor-pointer ${
                                 editBrokerForm.listing_type === tp.value
                                   ? 'bg-slate-900 text-white border-slate-900'
                                   : 'bg-white text-slate-600 border-slate-200'
@@ -1906,7 +1906,7 @@ export default function UnitDetailModal({
                           ))}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-1.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                           <input
                             type="text"
                             value={editBrokerForm.broker_name}
@@ -1918,7 +1918,7 @@ export default function UnitDetailModal({
                             }
                             placeholder="부동산 상호명 * (예: 행복공인중개사)"
                             required
-                            className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                            className="min-h-[44px] text-base px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                           />
                           <input
                             type="text"
@@ -1930,7 +1930,7 @@ export default function UnitDetailModal({
                               })
                             }
                             placeholder="연락처 (예: 02-123-4567)"
-                            className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                            className="min-h-[44px] text-base px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                           />
                         </div>
 
@@ -1946,7 +1946,7 @@ export default function UnitDetailModal({
                                 })
                               }
                               placeholder="제시 보증금 (원)"
-                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                              className="min-h-[44px] text-base px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                             />
                             <input
                               {...AMOUNT_INPUT_PROPS}
@@ -1958,7 +1958,7 @@ export default function UnitDetailModal({
                                 })
                               }
                               placeholder="제시 월세 (원)"
-                              className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                              className="min-h-[44px] text-base px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                             />
                           </div>
                         ) : (
@@ -1972,7 +1972,7 @@ export default function UnitDetailModal({
                               })
                             }
                             placeholder="제시 매매가 (원)"
-                            className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                            className="min-h-[44px] text-base w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                           />
                         )}
 
@@ -1983,14 +1983,14 @@ export default function UnitDetailModal({
                             setEditBrokerForm({ ...editBrokerForm, memo: e.target.value })
                           }
                           placeholder="조건·반응 메모 (예: 렌트프리 1개월 요청)"
-                          className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
+                          className="min-h-[44px] text-base w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg"
                         />
 
                         <div className="flex gap-1.5 pt-1">
                           <button
                             type="submit"
                             disabled={savingBrokerEdit}
-                            className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg cursor-pointer"
+                            className="min-h-[44px] flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-lg cursor-pointer"
                           >
                             {savingBrokerEdit ? '저장 중...' : '수정 저장'}
                           </button>
@@ -2000,7 +2000,7 @@ export default function UnitDetailModal({
                               setEditingListingId(null);
                               setEditBrokerForm(null);
                             }}
-                            className="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg cursor-pointer"
+                            className="min-h-[44px] px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg cursor-pointer"
                           >
                             취소
                           </button>
@@ -2008,7 +2008,7 @@ export default function UnitDetailModal({
                       </form>
                     ) : (
                       <>
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-2">
                           <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                             <span className="px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700">
                               {item.listing_type === 'lease' ? '임대' : '매매'}
@@ -2027,7 +2027,7 @@ export default function UnitDetailModal({
                               onClick={() => onToggleListingStatus(item)}
                               disabled={!canEditData}
                               title={canEditData ? '클릭하여 진행중/종료됨 전환' : '조회 전용'}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold border transition cursor-pointer disabled:cursor-default ${
+                              className={`min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold border transition cursor-pointer disabled:cursor-default ${
                                 item.status === 'active'
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
                                   : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200'
@@ -2035,7 +2035,7 @@ export default function UnitDetailModal({
                             >
                               <span>{item.status === 'active' ? '진행중' : '종료됨'}</span>
                               {canEditData && (
-                                <span className="text-[10px] opacity-75">· 전환</span>
+                                <span className="text-[13px] opacity-75">· 전환</span>
                               )}
                             </button>
 
@@ -2044,19 +2044,19 @@ export default function UnitDetailModal({
                                 <button
                                   type="button"
                                   onClick={() => startEditListing(item)}
-                                  className="text-slate-500 hover:text-blue-600 hover:bg-blue-50 p-1 rounded-md transition cursor-pointer"
+                                  className="w-11 h-11 inline-flex items-center justify-center text-slate-500 hover:text-blue-600 hover:bg-blue-50 p-1 rounded-md transition cursor-pointer"
                                   title="수정"
                                 >
-                                  <Pencil className="w-3.5 h-3.5" />
+                                  <Pencil className="w-4 h-4" />
                                 </button>
                                 <button
                                   type="button"
                                   disabled={deletingListingId === item.id}
                                   onClick={() => handleConfirmAndDeleteListing(item)}
-                                  className="text-slate-500 hover:text-red-500 disabled:opacity-40 hover:bg-red-50 p-1 rounded-md transition cursor-pointer"
+                                  className="w-11 h-11 inline-flex items-center justify-center text-slate-500 hover:text-red-500 disabled:opacity-40 hover:bg-red-50 p-1 rounded-md transition cursor-pointer"
                                   title="삭제"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-4 h-4" />
                                 </button>
                               </>
                             )}
@@ -2084,7 +2084,7 @@ export default function UnitDetailModal({
         <button
           type="button"
           onClick={onClose}
-          className="flex-1 min-h-[44px] py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition cursor-pointer"
+          className="flex-1 min-h-[44px] py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[15px] font-bold rounded-xl transition cursor-pointer"
         >
           닫기
         </button>
@@ -2095,7 +2095,7 @@ export default function UnitDetailModal({
             disabled={savingDetail || !isEditFormDirty}
             data-testid="unit-detail-save"
             title={!isEditFormDirty && !savingDetail ? '바뀐 내용이 없습니다. 값을 고치면 저장할 수 있습니다.' : undefined}
-            className="flex-[2] min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
+            className="flex-[2] min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-600 disabled:cursor-not-allowed text-white text-[15px] font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Save className="w-4 h-4" />
             <span>{savingDetail ? '저장 중...' : isEditFormDirty ? '변경 내용 저장하기' : '변경 사항 없음'}</span>
@@ -2127,12 +2127,12 @@ export default function UnitDetailModal({
           >
             <div className="flex items-center justify-between gap-2 text-white">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="px-2 py-0.5 rounded-md text-xs font-semibold bg-white/15 shrink-0">
+                <span className="px-2 py-0.5 rounded-md text-sm font-semibold bg-white/15 shrink-0">
                   {getInspectionStageLabel(previewInspection.stage)}
                 </span>
-                <span className="font-bold text-sm truncate">{previewInspection.title}</span>
+                <span className="font-bold text-[15px] truncate">{previewInspection.title}</span>
                 {previewableInspections.length > 1 && (
-                  <span className="text-xs text-slate-300 shrink-0">
+                  <span className="text-sm text-slate-300 shrink-0">
                     ({previewIndex + 1} / {previewableInspections.length})
                   </span>
                 )}
@@ -2143,7 +2143,7 @@ export default function UnitDetailModal({
                   href={previewInspection.photo_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition"
+                  className="min-h-[44px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-sm font-semibold text-white transition"
                   title="새 탭에서 원본 열기"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -2152,7 +2152,7 @@ export default function UnitDetailModal({
                 <button
                   type="button"
                   onClick={() => setPreviewInspectionId(null)}
-                  className="p-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
+                  className="w-11 h-11 inline-flex items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
                   title="닫기 (ESC)"
                 >
                   <X className="w-5 h-5" />
@@ -2166,7 +2166,7 @@ export default function UnitDetailModal({
                   key={level}
                   type="button"
                   onClick={() => handleSelectZoom(level)}
-                  className={`px-3 py-1 rounded-lg text-xs font-bold border transition cursor-pointer ${
+                  className={`min-h-[44px] min-w-[44px] px-3 py-1 rounded-lg text-sm font-bold border transition cursor-pointer ${
                     zoomLevel === level
                       ? 'bg-blue-600 text-white border-blue-600'
                       : 'bg-white/10 text-slate-200 border-white/15 hover:bg-white/20'
@@ -2179,12 +2179,12 @@ export default function UnitDetailModal({
                 <button
                   type="button"
                   onClick={() => handleSelectZoom(1)}
-                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
+                  className="min-h-[44px] px-2.5 py-1 rounded-lg text-[13px] font-semibold bg-white/15 hover:bg-white/25 text-white transition cursor-pointer"
                 >
                   초기화
                 </button>
               )}
-              <span className="text-[11px] text-slate-400 ml-1 hidden sm:inline">
+              <span className="text-[13px] text-slate-400 ml-1 hidden sm:inline">
                 휠 위/아래: 확대·축소 · 드래그: 이동
               </span>
             </div>
@@ -2205,7 +2205,7 @@ export default function UnitDetailModal({
                       previewableInspections.length;
                     setPreviewInspectionId(previewableInspections[prevIdx].id);
                   }}
-                  className="absolute left-2.5 z-10 p-2 rounded-full bg-black/60 hover:bg-black/80 text-white transition cursor-pointer"
+                  className="w-11 h-11 inline-flex items-center justify-center absolute left-2.5 z-10 rounded-full bg-black/60 hover:bg-black/80 text-white transition cursor-pointer"
                   title="이전 사진"
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -2238,7 +2238,7 @@ export default function UnitDetailModal({
                     const nextIdx = (previewIndex + 1) % previewableInspections.length;
                     setPreviewInspectionId(previewableInspections[nextIdx].id);
                   }}
-                  className="absolute right-2.5 z-10 p-2 rounded-full bg-black/60 hover:bg-black/80 text-white transition cursor-pointer"
+                  className="w-11 h-11 inline-flex items-center justify-center absolute right-2.5 z-10 rounded-full bg-black/60 hover:bg-black/80 text-white transition cursor-pointer"
                   title="다음 사진"
                 >
                   <ChevronRight className="w-5 h-5" />
@@ -2246,7 +2246,7 @@ export default function UnitDetailModal({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 text-xs text-slate-300 px-1">
+            <div className="flex items-center justify-between gap-2 text-sm text-slate-300 px-1">
               <p className="truncate">{previewInspection.memo || ''}</p>
               <span className="shrink-0">
                 {formatDateLong(previewInspection.created_at)}

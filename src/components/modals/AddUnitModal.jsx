@@ -199,7 +199,7 @@ export default function AddUnitModal({
       <p
         id={`add-unit-error-${field}`}
         role="alert"
-        className="mt-1.5 text-sm font-semibold text-red-600"
+        className="mt-1.5 text-[15px] font-semibold text-red-600"
       >
         {UNIT_FIELD_ERRORS[field]}
       </p>
@@ -325,7 +325,7 @@ export default function AddUnitModal({
         {/* 헤더 */}
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
+            <span className="text-sm font-semibold text-blue-600">{APP_NAME}</span>
             <h2 id="add-unit-modal-title" className="text-lg font-bold text-slate-900">
               {isOnboardingFlow
                 ? '첫 호실 등록하기'
@@ -333,7 +333,7 @@ export default function AddUnitModal({
                 ? '신규 호실 · 계약 추가'
                 : '신규 호실 (공실) 등록'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-sm text-slate-500 mt-0.5">
               {isLeased
                 ? '단계별로 입력한 뒤 마지막 최종 검토 화면에서 한눈에 확인하고 저장합니다.'
                 : '호실 번호만 먼저 등록해 두고 나중에 계약을 연결할 수 있습니다.'}
@@ -343,14 +343,14 @@ export default function AddUnitModal({
             type="button"
             onClick={requestClose}
             aria-label="닫기"
-            className="p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
+            className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 text-slate-500 hover:text-slate-600 rounded-full cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {isOnboardingFlow && (
-          <div className="bg-blue-50 border border-blue-100 text-blue-900 rounded-2xl px-3.5 py-2.5 text-xs flex items-center gap-2">
+          <div className="bg-blue-50 border border-blue-100 text-blue-900 rounded-2xl px-3.5 py-2.5 text-sm flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-blue-600 shrink-0" />
             <span>
               <strong>{selectedBuilding?.name || '새 건물'}</strong> 등록 완료! 첫 호실을 추가하면 대시보드가 바로 구성됩니다.
@@ -369,7 +369,7 @@ export default function AddUnitModal({
                   key={s.num}
                   type="button"
                   onClick={() => handleStepTabClick(s.num)}
-                  className={`py-2 px-1.5 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition cursor-pointer ${
+                  className={`min-h-[44px] py-2 px-0.5 sm:px-1.5 rounded-xl text-[13px] font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition cursor-pointer ${
                     isCurrent
                       ? 'bg-white text-blue-700 shadow-xs ring-1 ring-blue-200'
                       : isDone
@@ -378,24 +378,24 @@ export default function AddUnitModal({
                   }`}
                 >
                   {isDone ? (
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
                   ) : (
                     <span
-                      className={`w-4 h-4 rounded-full text-[10px] inline-flex items-center justify-center shrink-0 ${
+                      className={`w-5 h-5 rounded-full text-[13px] inline-flex items-center justify-center shrink-0 ${
                         isCurrent ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-700'
                       }`}
                     >
                       {s.num}
                     </span>
                   )}
-                  <span className="truncate">{s.label}</span>
+                  <span className="max-w-full text-center leading-tight break-keep">{s.label}</span>
                 </button>
               );
             })}
           </div>
         )}
 
-        <div className="space-y-3 text-xs">
+        <div className="space-y-3 text-[15px]">
           {/* 1단계: 건물 · 호실 · 상태 선택 */}
           {step === 1 && (
             <>
@@ -407,7 +407,7 @@ export default function AddUnitModal({
                     {...errorProps('building_id')}
                     value={newUnitForm.building_id}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, building_id: e.target.value })}
-                    className={`w-full px-3 py-2.5 text-sm border ${borderClass('building_id')} rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    className={`min-h-[44px] w-full px-3 py-2.5 text-base border ${borderClass('building_id')} rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   >
                     {buildings.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -428,7 +428,7 @@ export default function AddUnitModal({
                     {...errorProps('unit_no')}
                     value={newUnitForm.unit_no}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_no: e.target.value })}
-                    className={`w-full px-3 py-2.5 text-sm border ${borderClass('unit_no')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    className={`min-h-[44px] w-full px-3 py-2.5 text-base border ${borderClass('unit_no')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   />
                   {renderError('unit_no')}
                 </div>
@@ -455,15 +455,15 @@ export default function AddUnitModal({
                         type="button"
                         key={opt.value}
                         onClick={() => handleSelectStatus(opt.value)}
-                        className={`p-3 rounded-2xl text-left border transition cursor-pointer ${
+                        className={`min-h-[44px] p-3 rounded-2xl text-left border transition cursor-pointer ${
                           active
                             ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
                             : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                         }`}
                       >
-                        <div className="text-xs font-extrabold">{opt.title}</div>
+                        <div className="text-sm font-extrabold">{opt.title}</div>
                         <div
-                          className={`text-[11px] mt-0.5 leading-snug ${
+                          className={`text-[13px] mt-0.5 leading-snug ${
                             active ? 'text-slate-300' : 'text-slate-500'
                           }`}
                         >
@@ -482,7 +482,7 @@ export default function AddUnitModal({
                   placeholder="예: 출입카드 2장 지급, 보증금 300만"
                   value={newUnitForm.unit_memo}
                   onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_memo: e.target.value })}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
+                  className="min-h-[44px] w-full px-3 py-2 text-base border border-slate-300 rounded-xl"
                 />
               </div>
             </>
@@ -506,7 +506,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, company_name: e.target.value })
                     }
-                    className={`w-full px-3 py-2 text-sm border ${borderClass('company_name')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    className={`min-h-[44px] w-full px-3 py-2 text-base border ${borderClass('company_name')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   />
                   {renderError('company_name')}
                 </div>
@@ -523,7 +523,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, tenant_name: e.target.value })
                     }
-                    className={`w-full px-3 py-2 text-sm border ${borderClass('tenant_name')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    className={`min-h-[44px] w-full px-3 py-2 text-base border ${borderClass('tenant_name')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   />
                   {renderError('tenant_name')}
                 </div>
@@ -546,7 +546,7 @@ export default function AddUnitModal({
                         tenant_phone: formatPhoneInput(e.target.value),
                       })
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="min-h-[44px] w-full px-3 py-2 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
                 <div>
@@ -560,7 +560,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, payment_day: e.target.value })
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="min-h-[44px] w-full px-3 py-2 text-base border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                   >
                     <option value="">미지정</option>
                     {DAY_OPTIONS.map((d) => (
@@ -570,7 +570,7 @@ export default function AddUnitModal({
                     ))}
                   </select>
                   {!newUnitForm.payment_day && (
-                    <p className="mt-1.5 text-sm text-amber-800 leading-snug break-keep">
+                    <p className="mt-1.5 text-[15px] text-amber-800 leading-snug break-keep">
                       {NO_PAYMENT_DAY_NOTICE}
                     </p>
                   )}
@@ -581,14 +581,14 @@ export default function AddUnitModal({
               <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-slate-800">보증금 · 임대료 · 관리비</span>
-                  <span className="text-[11px] text-slate-500">단위 버튼 또는 직접 입력</span>
+                  <span className="text-[13px] text-slate-500">단위 버튼 또는 직접 입력</span>
                 </div>
 
                 {/* 보증금 */}
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label className="font-semibold text-slate-700">보증금 (원)</label>
-                    <span className="text-xs font-bold text-blue-700 tabular-nums">
+                    <span className="text-sm font-bold text-blue-700 tabular-nums">
                       {formatKoreanAmountPreview(newUnitForm.deposit)}
                     </span>
                   </div>
@@ -601,24 +601,24 @@ export default function AddUnitModal({
                       onChange={(e) =>
                         setNewUnitForm({ ...newUnitForm, deposit: toAmountDigits(e.target.value) })
                       }
-                      className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="min-h-[44px] w-full px-3 py-2 text-base bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                     <button
                       type="button"
                       onClick={() => resetAmount('deposit')}
-                      className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-2 text-[13px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>0원</span>
                     </button>
                   </div>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="grid grid-cols-3 gap-1.5">
                     {DEPOSIT_STEPS.map((stepItem) => (
                       <button
                         key={stepItem.label}
                         type="button"
                         onClick={() => adjustAmount('deposit', stepItem.delta)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                        className={`min-h-[44px] px-2.5 py-1 rounded-md text-sm font-semibold border transition cursor-pointer ${
                           stepItem.delta > 0
                             ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
                             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -634,7 +634,7 @@ export default function AddUnitModal({
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label className="font-semibold text-slate-700">월 임대료 (원) *</label>
-                    <span className="text-xs font-bold text-blue-700 tabular-nums">
+                    <span className="text-sm font-bold text-blue-700 tabular-nums">
                       {formatKoreanAmountPreview(newUnitForm.monthly_rent)}
                     </span>
                   </div>
@@ -649,25 +649,25 @@ export default function AddUnitModal({
                       onChange={(e) =>
                         setNewUnitForm({ ...newUnitForm, monthly_rent: toAmountDigits(e.target.value) })
                       }
-                      className={`w-full px-3 py-2 text-sm bg-slate-50 border ${borderClass('monthly_rent')} rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                      className={`min-h-[44px] w-full px-3 py-2 text-base bg-slate-50 border ${borderClass('monthly_rent')} rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
                     />
                     <button
                       type="button"
                       onClick={() => resetAmount('monthly_rent')}
-                      className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="min-h-[44px] px-2.5 py-2 text-[13px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       <RotateCcw className="w-3 h-3" />
                       <span>0원</span>
                     </button>
                   </div>
                   {renderError('monthly_rent')}
-                  <div className="flex flex-wrap gap-1">
+                  <div className="grid grid-cols-3 gap-1.5">
                     {RENT_STEPS.map((stepItem) => (
                       <button
                         key={stepItem.label}
                         type="button"
                         onClick={() => adjustAmount('monthly_rent', stepItem.delta)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                        className={`min-h-[44px] px-2.5 py-1 rounded-md text-sm font-semibold border transition cursor-pointer ${
                           stepItem.delta > 0
                             ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
                             : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -683,7 +683,7 @@ export default function AddUnitModal({
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label className="font-semibold text-slate-700">월 관리비 (원)</label>
-                    <span className="text-xs font-bold text-slate-700 tabular-nums">
+                    <span className="text-sm font-bold text-slate-700 tabular-nums">
                       {isDirectMaint
                         ? '임차인 직접 납부 (0원)'
                         : formatKoreanAmountPreview(newUnitForm.maintenance_fee)}
@@ -704,24 +704,24 @@ export default function AddUnitModal({
                               maintenance_fee: toAmountDigits(e.target.value),
                             })
                           }
-                          className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          className="min-h-[44px] w-full px-3 py-2 text-base bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
                         />
                         <button
                           type="button"
                           onClick={() => resetAmount('maintenance_fee')}
-                          className="px-2 py-2 text-[11px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                          className="min-h-[44px] px-2.5 py-2 text-[13px] font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1 shrink-0 cursor-pointer"
                         >
                           <RotateCcw className="w-3 h-3" />
                           <span>0원</span>
                         </button>
                       </div>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="grid grid-cols-3 gap-1.5">
                         {MAINT_STEPS.map((stepItem) => (
                           <button
                             key={stepItem.label}
                             type="button"
                             onClick={() => adjustAmount('maintenance_fee', stepItem.delta)}
-                            className={`px-2 py-1 rounded-md text-[11px] font-semibold border transition cursor-pointer ${
+                            className={`min-h-[44px] px-2.5 py-1 rounded-md text-sm font-semibold border transition cursor-pointer ${
                               stepItem.delta > 0
                                 ? 'bg-blue-50/70 text-blue-700 border-blue-200 hover:bg-blue-100'
                                 : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
@@ -734,14 +734,14 @@ export default function AddUnitModal({
                     </>
                   )}
 
-                  <label className="flex items-center gap-2 pt-0.5 cursor-pointer">
+                  <label className="min-h-[44px] flex items-center gap-2 pt-0.5 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={isDirectMaint}
                       onChange={handleToggleDirectMaintenance}
-                      className="rounded text-blue-600"
+                      className="w-5 h-5 shrink-0 rounded text-blue-600"
                     />
-                    <span className="text-[11px] font-medium text-slate-600">
+                    <span className="text-sm font-medium text-slate-600">
                       임차인 직접 납부 (0원) — 관리비 별도 청구·수납 없음
                     </span>
                   </label>
@@ -758,7 +758,7 @@ export default function AddUnitModal({
                   <FileSpreadsheet className="w-4 h-4 text-blue-600 shrink-0" />
                   <span>세금계산서 · 계약 조건 입력</span>
                 </div>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
+                <p className="text-[13px] text-slate-500 leading-relaxed">
                   사업자번호나 세금계산서 이메일이 아직 없어도 다음 단계로 넘어갈 수 있으며, 추후 호실 상세에서 언제든 추가할 수 있습니다.
                 </p>
               </div>
@@ -774,7 +774,7 @@ export default function AddUnitModal({
                       type="button"
                       key={vm.value}
                       onClick={() => setNewUnitForm({ ...newUnitForm, vat_mode: vm.value })}
-                      className={`min-h-[38px] py-2 rounded-xl font-semibold border transition cursor-pointer ${
+                      className={`min-h-[44px] px-1 py-2 leading-tight break-keep rounded-xl font-semibold border transition cursor-pointer ${
                         newUnitForm.vat_mode === vm.value
                           ? 'bg-blue-600 text-white border-blue-600'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
@@ -789,7 +789,7 @@ export default function AddUnitModal({
               <div className="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-indigo-950">세금계산서 발행 시점</span>
-                  <span className="text-[11px] text-indigo-700">
+                  <span className="text-[13px] text-indigo-700">
                     {isPreBilling ? '먼저 청구 발행 후 월말 입금' : '입금 확인 후 발행'}
                   </span>
                 </div>
@@ -811,7 +811,7 @@ export default function AddUnitModal({
                               : newUnitForm.invoice_issue_day,
                         })
                       }
-                      className={`min-h-[38px] py-2 rounded-xl font-semibold border transition cursor-pointer ${
+                      className={`min-h-[44px] px-1 py-2 leading-tight break-keep rounded-xl font-semibold border transition cursor-pointer ${
                         (newUnitForm.invoice_timing || 'after_payment') === opt.value
                           ? 'bg-indigo-600 text-white border-indigo-600'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
@@ -832,7 +832,7 @@ export default function AddUnitModal({
                       onChange={(e) =>
                         setNewUnitForm({ ...newUnitForm, invoice_issue_day: e.target.value })
                       }
-                      className="w-full px-3 py-2 text-sm border border-indigo-200 rounded-xl bg-white"
+                      className="min-h-[44px] w-full px-3 py-2 text-base border border-indigo-200 rounded-xl bg-white"
                     >
                       {DAY_OPTIONS.map((d) => (
                         <option key={d} value={d}>
@@ -859,7 +859,7 @@ export default function AddUnitModal({
                         business_reg_no: formatBusinessRegNoInput(e.target.value),
                       })
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
+                    className="min-h-[44px] w-full px-3 py-2 text-base border border-slate-300 rounded-xl"
                   />
                 </div>
                 <div>
@@ -873,7 +873,7 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, tax_email: e.target.value })
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
+                    className="min-h-[44px] w-full px-3 py-2 text-base border border-slate-300 rounded-xl"
                   />
                 </div>
               </div>
@@ -895,7 +895,7 @@ export default function AddUnitModal({
                               : prev.end_date,
                         }))
                       }
-                      className={`min-h-[40px] py-2 text-sm font-semibold rounded-xl border transition cursor-pointer ${
+                      className={`min-h-[44px] py-2 text-[15px] font-semibold rounded-xl border transition cursor-pointer ${
                         newUnitForm.contract_term === opt.key
                           ? 'bg-teal-600 text-white border-teal-600'
                           : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
@@ -929,7 +929,7 @@ export default function AddUnitModal({
                         };
                       });
                     }}
-                    className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl"
+                    className="min-h-[44px] w-full px-2.5 py-2 text-base border border-slate-300 rounded-xl"
                   />
                 </div>
                 <div>
@@ -947,7 +947,7 @@ export default function AddUnitModal({
                         end_date: e.target.value,
                       })
                     }
-                    className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl"
+                    className="min-h-[44px] w-full px-2.5 py-2 text-base border border-slate-300 rounded-xl"
                   />
                 </div>
                 <div>
@@ -958,12 +958,12 @@ export default function AddUnitModal({
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, move_in_date: e.target.value })
                     }
-                    className="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-xl"
+                    className="min-h-[44px] w-full px-2.5 py-2 text-base border border-slate-300 rounded-xl"
                   />
                 </div>
               </div>
 
-              <div className="text-[11px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
+              <div className="text-[13px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
                 {newTermLabel
                   ? `${
                       isPresetTermMonths(newTermMonths)
@@ -984,7 +984,7 @@ export default function AddUnitModal({
                 <ClipboardCheck className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-blue-950">입력하신 내용을 마지막으로 확인해 주세요</div>
-                  <p className="text-[11px] text-blue-800 mt-0.5">
+                  <p className="text-[13px] text-blue-800 mt-0.5">
                     수정이 필요한 항목은 각 섹션 우측의 <strong>수정</strong> 버튼을 눌러 바로 고칠 수 있습니다.
                   </p>
                 </div>
@@ -997,21 +997,21 @@ export default function AddUnitModal({
                   <button
                     type="button"
                     onClick={() => setStep(1)}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] justify-end inline-flex items-center gap-1 text-sm font-bold text-blue-600 hover:underline cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>수정</span>
                   </button>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>건물 · 호실</span>
-                  <span className="font-semibold text-slate-900">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">건물 · 호실</span>
+                  <span className="font-semibold text-slate-900 text-right min-w-0 break-words">
                     {selectedBuilding?.name || '-'} · {newUnitForm.unit_no || '-'}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>등록 상태</span>
-                  <span className="font-semibold text-emerald-700">임대 중 (계약 동시 등록)</span>
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">등록 상태</span>
+                  <span className="font-semibold text-emerald-700 text-right min-w-0 break-words">임대 중 (계약 동시 등록)</span>
                 </div>
                 {newUnitForm.unit_memo.trim() && (
                   <div className="flex justify-between gap-3 text-slate-600">
@@ -1030,34 +1030,34 @@ export default function AddUnitModal({
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] justify-end inline-flex items-center gap-1 text-sm font-bold text-blue-600 hover:underline cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>수정</span>
                   </button>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>상호 · 담당자</span>
-                  <span className="font-semibold text-slate-900">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">상호 · 담당자</span>
+                  <span className="font-semibold text-slate-900 text-right min-w-0 break-words">
                     {newUnitForm.company_name || '-'} · {newUnitForm.tenant_name || '-'}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>연락처 · 납부일</span>
-                  <span className="font-semibold text-slate-900">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">연락처 · 납부일</span>
+                  <span className="font-semibold text-slate-900 text-right min-w-0 break-words">
                     {newUnitForm.tenant_phone || '미입력'} ·{' '}
                     {newUnitForm.payment_day ? `매월 ${newUnitForm.payment_day}일` : '미지정'}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>보증금</span>
-                  <span className="font-semibold text-slate-900 tabular-nums">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">보증금</span>
+                  <span className="font-semibold text-slate-900 text-right min-w-0 break-words tabular-nums">
                     {displayDeposit.toLocaleString()}원 ({formatKoreanAmountPreview(displayDeposit)})
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>월 임대료 · 관리비</span>
-                  <span className="font-semibold text-slate-900 tabular-nums">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">월 임대료 · 관리비</span>
+                  <span className="font-semibold text-slate-900 text-right min-w-0 break-words tabular-nums">
                     {displayRent.toLocaleString()}원 /{' '}
                     {isDirectMaint ? '직접납부 (0원)' : `${displayMaint.toLocaleString()}원`}
                   </span>
@@ -1066,7 +1066,7 @@ export default function AddUnitModal({
                   <span className="font-bold text-slate-700">
                     매월 청구 합계 ({newUnitForm.vat_mode === 'inclusive' ? 'VAT 포함' : 'VAT 별도'})
                   </span>
-                  <span className="text-sm font-extrabold text-blue-700 tabular-nums">
+                  <span className="text-[15px] font-extrabold text-blue-700 tabular-nums">
                     {billingPreview.totalAmount.toLocaleString()}원
                   </span>
                 </div>
@@ -1079,44 +1079,44 @@ export default function AddUnitModal({
                   <button
                     type="button"
                     onClick={() => setStep(3)}
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:underline cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] justify-end inline-flex items-center gap-1 text-sm font-bold text-blue-600 hover:underline cursor-pointer"
                   >
                     <Pencil className="w-3 h-3" />
                     <span>수정</span>
                   </button>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>세금계산서 발행</span>
-                  <span className="font-semibold text-indigo-700">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">세금계산서 발행</span>
+                  <span className="font-semibold text-indigo-700 text-right min-w-0 break-words">
                     {isPreBilling
                       ? `선청구 발행 (매월 ${newUnitForm.invoice_issue_day || 10}일)`
                       : '입금 확인 후 발행'}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>사업자번호</span>
-                  <span className="font-semibold text-slate-900">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">사업자번호</span>
+                  <span className="font-semibold text-slate-900 text-right min-w-0 break-words">
                     {newUnitForm.business_reg_no || '미입력 (추후 등록 가능)'}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>계산서 이메일</span>
-                  <span className="font-semibold text-slate-900">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">계산서 이메일</span>
+                  <span className="font-semibold text-slate-900 text-right min-w-0 break-words">
                     {newUnitForm.tax_email || '미입력 (추후 등록 가능)'}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>계약 기간</span>
-                  <span className="font-semibold text-slate-900 tabular-nums">
+                <div className="flex justify-between gap-3 text-slate-600">
+                  <span className="shrink-0">계약 기간</span>
+                  <span className="font-semibold text-slate-900 text-right min-w-0 break-words tabular-nums">
                     {formatDateLong(newUnitForm.contract_date, undefined, '-')} ~{' '}
                     {formatDateLong(newUnitForm.end_date, undefined, '-')}
                     {newTermLabel ? ` (${newTermLabel})` : ''}
                   </span>
                 </div>
                 {newUnitForm.move_in_date && (
-                  <div className="flex justify-between text-slate-600">
-                    <span>입주일</span>
-                    <span className="font-semibold text-slate-900 tabular-nums">
+                  <div className="flex justify-between gap-3 text-slate-600">
+                    <span className="shrink-0">입주일</span>
+                    <span className="font-semibold text-slate-900 text-right min-w-0 break-words tabular-nums">
                       {formatDateLong(newUnitForm.move_in_date)}
                     </span>
                   </div>
@@ -1130,7 +1130,7 @@ export default function AddUnitModal({
         {isLeased && step === 4 && !newUnitForm.payment_day && (
           <div
             data-testid="no-payment-day-notice"
-            className="flex items-start gap-2 bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3.5 text-sm leading-relaxed break-keep"
+            className="flex items-start gap-2 bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3.5 text-[15px] leading-relaxed break-keep"
           >
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="min-w-0 flex-1">
@@ -1144,7 +1144,7 @@ export default function AddUnitModal({
                   setStep(2);
                   setFocusRequest({ field: 'payment_day' });
                 }}
-                className="mt-2 min-h-[44px] px-4 bg-white border border-amber-400 text-amber-900 text-sm font-bold rounded-xl cursor-pointer"
+                className="mt-2 min-h-[44px] px-4 bg-white border border-amber-400 text-amber-900 text-[15px] font-bold rounded-xl cursor-pointer"
               >
                 납부일 정하기
               </button>
@@ -1158,7 +1158,7 @@ export default function AddUnitModal({
             <button
               type="button"
               onClick={handlePrevStepClick}
-              className="min-h-[44px] px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition cursor-pointer shrink-0"
+              className="min-h-[44px] px-4 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[15px] font-bold rounded-xl transition cursor-pointer shrink-0"
             >
               이전
             </button>
@@ -1168,7 +1168,7 @@ export default function AddUnitModal({
             <button
               type="button"
               onClick={handleNextStepClick}
-              className="flex-1 min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl transition cursor-pointer"
+              className="flex-1 min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white text-[15px] font-bold rounded-xl transition cursor-pointer"
             >
               {step === 3 ? '입력 내용 검토하기 (3/4)' : `다음 단계 (${step}/${totalSteps})`}
             </button>
@@ -1176,7 +1176,7 @@ export default function AddUnitModal({
             <button
               type="submit"
               disabled={savingNewUnit}
-              className="flex-1 min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-bold rounded-xl transition cursor-pointer"
+              className="flex-1 min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[15px] font-bold rounded-xl transition cursor-pointer"
             >
               {savingNewUnit
                 ? '저장 중...'

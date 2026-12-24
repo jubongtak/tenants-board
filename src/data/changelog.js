@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-24-unit-forms-bigger-text',
+    date: '2026-12-24',
+    tag: '개선',
+    title: '호실 등록·상세 창 글자와 버튼을 크게',
+    items: [
+      '호실을 등록하거나 고칠 때 입력 칸의 글자를 키우고, 금액 버튼과 체크 칸을 손가락으로 누르기 쉬운 크기로 바꿨어요.',
+    ],
+  },
+  {
     id: '2026-12-24-dashboard-bigger-text',
     date: '2026-12-24',
     tag: '개선',

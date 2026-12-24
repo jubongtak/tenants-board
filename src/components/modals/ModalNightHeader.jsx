@@ -38,11 +38,11 @@ export default function ModalNightHeader({
           )}
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-semibold text-[#8E9DC0]">{eyebrow}</span>
+              <span className="text-sm font-semibold text-[#8E9DC0]">{eyebrow}</span>
               {light && (
                 <span
                   data-testid="modal-status-pill"
-                  className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#16244A] ring-1 ring-[#24345C]"
+                  className="px-1.5 py-0.5 rounded-md text-[13px] font-bold bg-[#16244A] ring-1 ring-[#24345C]"
                   style={{ color: light.fill || '#A9B7D6' }}
                 >
                   {light.label}
@@ -61,7 +61,7 @@ export default function ModalNightHeader({
           onClick={onClose}
           disabled={closeDisabled}
           aria-label="닫기"
-          className="p-2 -mr-1 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-full cursor-pointer shrink-0 disabled:opacity-40"
+          className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-2 -mr-1 text-[#A9B7D6] hover:text-white hover:bg-[#16244A] rounded-full cursor-pointer shrink-0 disabled:opacity-40"
         >
           <X className="w-5 h-5" />
         </button>
