@@ -81,6 +81,7 @@ const DEPOSIT_STEPS = [
   { label: '+1천만', delta: 10000000 },
   { label: '+100만', delta: 1000000 },
   { label: '+10만', delta: 100000 },
+  { label: '-1천만', delta: -10000000 },
   { label: '-100만', delta: -1000000 },
   { label: '-10만', delta: -100000 },
 ];
@@ -89,6 +90,7 @@ const RENT_STEPS = [
   { label: '+100만', delta: 1000000 },
   { label: '+10만', delta: 100000 },
   { label: '+1만', delta: 10000 },
+  { label: '-100만', delta: -1000000 },
   { label: '-10만', delta: -100000 },
   { label: '-1만', delta: -10000 },
 ];

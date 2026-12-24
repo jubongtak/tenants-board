@@ -159,7 +159,7 @@ function MembersDialog({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onRemoveMember(m.id)}
+                  onClick={() => onRemoveMember(m)}
                   className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-slate-500 hover:text-red-600 rounded-lg"
                   title="권한 해제"
                   aria-label="권한 해제"

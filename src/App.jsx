@@ -1113,8 +1113,30 @@ export default function App() {
     showToast('대리인 계정이 연결되었습니다.');
   }
 
-  async function handleRemoveMember(memberId) {
-    await db.from('building_members').delete().eq('id', memberId);
+  async function handleRemoveMember(member) {
+    // 휴지통을 바로 누르면 권한이 즉시 사라지던 것을 앱 확인 창으로 한 번 더 묻도록 함
+    if (!member?.id) return;
+    const buildingName = ownedBuildings.find((b) => b.id === memberBuildingId)?.name || '선택한 건물';
+    const memberLabel = member?.member_email || member?.member_user_id || '이 대리인';
+    const roleLabel =
+      member?.role === 'staff' ? '업무 대행 (수납·사진·메모 작성 가능)' : '조회 전용';
+    let removed = false;
+    await showConfirm({
+      title: '대리인 권한 삭제',
+      message: `건물: ${buildingName}\n대리인: ${memberLabel}\n현재 권한: ${roleLabel}\n\n권한을 삭제하면 이 대리인은 더 이상 이 건물을 볼 수 없습니다.`,
+      confirmLabel: '권한 삭제',
+      tone: 'danger',
+      action: async () => {
+        const { error } = await db.from('building_members').delete().eq('id', member.id);
+        if (error) {
+          showNotice('대리인 권한을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          return false;
+        }
+        removed = true;
+        return true;
+      },
+    });
+    if (!removed) return;
     await fetchDashboardData();
     showToast('대리인 연결이 해제되었습니다.');
   }

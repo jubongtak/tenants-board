@@ -404,6 +404,15 @@ export const CHANGELOG = [
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
   {
+    id: 'highlight-2026-12-24-safer-delete-amount-buttons',
+    date: '2026-12-24',
+    tag: '개선',
+    title: '대리인 삭제 전 한 번 더 확인하고, 금액 버튼을 맞췄어요',
+    items: [
+      '대리인 휴지통을 누르면 건물·대리인·권한을 보여 주고 한 번 더 물어봐요. 보증금·월 임대료에는 큰 단위 빼기 버튼을 더해 늘리기·줄이기 버튼이 3개씩 짝을 이뤄요.',
+    ],
+  },
+  {
     id: 'highlight-2026-12-24-easier-input',
     date: '2026-12-24',
     tag: '개선',
