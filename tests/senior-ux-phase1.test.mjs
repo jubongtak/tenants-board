@@ -42,11 +42,11 @@ test('호실 등록 필수 칸: 화면 순서대로 빈 칸을 모두 반환, �
   const { getMissingUnitFields } = await import('../src/utils/unitFormCheck.js');
   const empty = { building_id: 'b1', unit_no: ' ', company_name: '', tenant_name: '', monthly_rent: '' };
   assert.deepEqual(getMissingUnitFields(empty, 1), ['unit_no']);
-  assert.deepEqual(getMissingUnitFields(empty, 2), ['company_name', 'tenant_name', 'monthly_rent']);
-  assert.deepEqual(
-    getMissingUnitFields({ ...empty, company_name: '가', tenant_name: '나', monthly_rent: '0' }, 2),
-    []
-  );
+  assert.deepEqual(getMissingUnitFields(empty, 2), ['company_name', 'tenant_name']);
+  assert.deepEqual(getMissingUnitFields(empty, 3), ['monthly_rent']);
+  assert.deepEqual(getMissingUnitFields({ ...empty, monthly_rent: '-1' }, 3), ['monthly_rent']);
+  assert.deepEqual(getMissingUnitFields({ ...empty, company_name: '가', tenant_name: '나' }, 2), []);
+  assert.deepEqual(getMissingUnitFields({ ...empty, monthly_rent: '0' }, 3), []);
 });
 
 // 브라우저 기록(history)을 흉내 낸 최소 환경

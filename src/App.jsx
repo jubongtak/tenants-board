@@ -225,7 +225,7 @@ export default function App() {
     if (!message) return;
     setToastMessage(message);
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setToastMessage(''), 2400);
+    toastTimerRef.current = setTimeout(() => setToastMessage(''), 4500);
   }, []);
 
   useEffect(() => () => {
@@ -2491,7 +2491,7 @@ export default function App() {
       {toastMessage && (
         <div
           role="status"
-          className="fixed bottom-4 right-4 z-[70] max-w-sm bg-slate-900 text-white text-xs font-semibold rounded-2xl px-4 py-3 shadow-xl border border-slate-700/80 flex items-center gap-2.5"
+          className="pointer-events-none fixed bottom-4 right-4 z-[70] max-w-[min(24rem,calc(100vw-2rem))] bg-slate-900 text-white text-[15px] break-keep font-semibold rounded-2xl px-4 py-3 shadow-xl border border-slate-700/80 flex items-center gap-2.5"
         >
           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>{toastMessage}</span>

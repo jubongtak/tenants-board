@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Check, Megaphone, Sparkles, CheckCheck, ArrowUpDown, Search, X, ChevronRight } from 'lucide-react';
+import { FILTER_HINTS } from '../data/termHints';
 
 export default function FilterBar({
   buildingScopedUnits,
@@ -222,6 +223,11 @@ export default function FilterBar({
           {viewToggle}
         </div>
       </div>
+      {FILTER_HINTS[filter] && (
+        <p data-testid="filter-hint" className="text-sm text-slate-600 px-1">
+          {FILTER_HINTS[filter]}
+        </p>
+      )}
     </div>
   );
 }

@@ -11,10 +11,9 @@ const isBlank = (value) => !String(value ?? '').trim();
 
 export function getMissingUnitFields(form, step) {
   if (step === 1) return ['building_id', 'unit_no'].filter((key) => isBlank(form[key]));
-  if (step === 2) {
-    return ['company_name', 'tenant_name', 'monthly_rent'].filter(
-      (key) => isBlank(form[key]) || (key === 'monthly_rent' && Number(form[key]) < 0)
-    );
+  if (step === 2) return ['company_name', 'tenant_name'].filter((key) => isBlank(form[key]));
+  if (step === 3) {
+    return isBlank(form.monthly_rent) || Number(form.monthly_rent) < 0 ? ['monthly_rent'] : [];
   }
   return [];
 }

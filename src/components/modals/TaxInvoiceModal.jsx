@@ -3,6 +3,7 @@ import ModalNightHeader from './ModalNightHeader';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { Copy, Check, AlertCircle } from 'lucide-react';
 import { formatDateLong } from '../../utils/dateFormat';
+import { TERM_HINTS } from '../../data/termHints';
 
 export default function TaxInvoiceModal(props) {
   if (!props.selectedInvoiceItem) return null;
@@ -133,6 +134,7 @@ function TaxInvoiceDialog({
                 {Number(selectedInvoiceItem.currentPayment?.supply_amount || 0).toLocaleString()}원
               </span>
             </div>
+            <p className="text-[13px] text-slate-500">{TERM_HINTS.supply_amount}</p>
             <div className="flex justify-between">
               <span className="text-slate-500">부가세 (10%)</span>
               <span className="font-semibold">

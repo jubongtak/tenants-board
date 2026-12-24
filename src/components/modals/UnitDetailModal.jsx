@@ -58,6 +58,7 @@ import {
 } from '../../utils/amountInput';
 import { formatDateLong, formatDateShort } from '../../utils/dateFormat';
 import { showNotice, showConfirm } from '../../utils/appDialog';
+import { TERM_HINTS } from '../../data/termHints';
 
 const PHOTO_STAGE_TABS = [
   { value: 'all', label: '전체' },
@@ -764,12 +765,7 @@ export default function UnitDetailModal({
             </div>
 
             <div className="bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-indigo-950">세금계산서 발행 시점</span>
-                <span className="text-[13px] text-indigo-700">
-                  {isPreBilling ? '먼저 청구 발행 후 월말 입금' : '입금 확인 후 발행'}
-                </span>
-              </div>
+              <div className="font-bold text-indigo-950">세금계산서 발행 시점</div>
               <div className="grid grid-cols-2 gap-1.5">
                 {[
                   { value: 'after_payment', label: '입금 후 발행 (일반)' },
@@ -799,6 +795,9 @@ export default function UnitDetailModal({
                   </button>
                 ))}
               </div>
+              <p className="text-sm text-indigo-700">
+                {isPreBilling ? TERM_HINTS.pre_billing : TERM_HINTS.after_payment}
+              </p>
 
               {isPreBilling && (
                 <div>
@@ -921,6 +920,7 @@ export default function UnitDetailModal({
                     isEditTermDefault ? ' (기존 계약 기본값)' : ''
                   } · ${RENEWAL_REFERENCE_NOTE}`
                 : '만기일은 계약 시작일 이후로 입력해 주세요.'}
+              <p className="mt-1 text-sm">묵시적 갱신: {TERM_HINTS.renewal}</p>
             </div>
 
             <div>
@@ -1161,6 +1161,9 @@ export default function UnitDetailModal({
                   </button>
                 ))}
               </div>
+              <p className="mt-1.5 text-sm text-slate-600">
+                {editForm.vat_mode === 'inclusive' ? TERM_HINTS.vat_inclusive : TERM_HINTS.vat_separate}
+              </p>
             </div>
 
             {detailUnit.activeLease && (
@@ -1180,6 +1183,7 @@ export default function UnitDetailModal({
                     <span>{editForm.next_rent_agreed ? '인상 합의됨' : '합의 없음'}</span>
                   </label>
                 </div>
+                <p className="text-sm text-slate-600">{TERM_HINTS.rent_increase}</p>
 
                 {editForm.next_rent_agreed && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1255,6 +1259,7 @@ export default function UnitDetailModal({
 
             <div>
               <label className="block text-slate-500 mb-1">계약 특약·갱신 협의 메모</label>
+              <p className="mb-1.5 text-sm text-slate-600">{TERM_HINTS.special_terms}</p>
               <textarea
                 rows={2}
                 value={editForm.special_terms}
