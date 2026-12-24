@@ -1052,7 +1052,7 @@ export default function HeaderBar({
                     return (
                       <div
                         key={item.key}
-                        className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-slate-200 bg-slate-50/70"
+                        className="relative flex items-center justify-between gap-3 p-3 rounded-2xl border border-slate-200 bg-slate-50/70"
                       >
                         <div className="min-w-0">
                           <div className="text-sm font-bold text-slate-900">{item.title}</div>
@@ -1067,7 +1067,7 @@ export default function HeaderBar({
                           aria-checked={enabled}
                           aria-label={item.title}
                           onClick={() => onToggleNotificationSetting?.(item.key)}
-                          className={`relative before:absolute before:-inset-y-2.5 before:inset-x-0 w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
+                          className={`before:absolute before:inset-0 before:rounded-2xl w-11 h-6 rounded-full transition-colors p-0.5 shrink-0 cursor-pointer ${
                             enabled ? 'bg-blue-600' : 'bg-slate-300'
                           }`}
                         >

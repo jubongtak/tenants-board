@@ -22,23 +22,23 @@ export default function LoginLoadingScreen({
               <div className="text-base font-extrabold text-slate-900 truncate">
                 {APP_NAME}
               </div>
-              <div className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-600 truncate">
+              <div className="inline-flex items-center gap-1 text-[13px] font-medium text-blue-600 truncate">
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
                 <span>{APP_TAGLINE}</span>
               </div>
             </div>
           </div>
 
-          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold shrink-0">
+          <span className="px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 text-[13px] font-bold shrink-0">
             동기화 중
           </span>
         </div>
 
         <div className="space-y-1">
-          <p className="text-xs sm:text-sm font-semibold text-slate-800">
+          <p className="text-sm sm:text-[15px] font-semibold text-slate-800">
             업무 보드를 준비하고 있어요
           </p>
-          <p className="text-xs text-slate-500 leading-relaxed">
+          <p className="text-sm text-slate-500 leading-relaxed">
             {statusText}
           </p>
         </div>

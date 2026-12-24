@@ -465,7 +465,8 @@ export default function useBillingAndDashboard({
             statusLabel: `${
               st.overdueDays > 0 ? `납부일 경과 ${st.overdueDays}일` : '납부일 경과'
             }${partialText}`,
-            amount,
+            // 일부 입금은 상태 글자에 잔액이 이미 들어 있어 금액을 따로 표시하지 않음
+            amount: partial ? null : amount,
           });
         }
         const due = st.scheduleInfo?.dueDateStr;

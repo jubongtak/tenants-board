@@ -122,7 +122,7 @@ function SectionHeading({ id, title, desc }) {
       <h2 id={id} className="text-[1.375rem] sm:text-[1.75rem] leading-snug font-extrabold tracking-[-0.02em] text-slate-900 break-keep">
         {title}
       </h2>
-      {desc && <p className="text-sm text-slate-500">{desc}</p>}
+      {desc && <p className="text-[15px] text-slate-500">{desc}</p>}
     </div>
   );
 }
@@ -130,11 +130,11 @@ function SectionHeading({ id, title, desc }) {
 function FeaturePreview({ type }) {
   if (type === 'payment') {
     return (
-      <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[11px]">
+      <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[13px]">
         <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-slate-200/70">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="font-extrabold text-slate-800 shrink-0">901호</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[11px] inline-flex items-center gap-0.5 shrink-0">
+            <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[13px] inline-flex items-center gap-0.5 shrink-0">
               <Check className="w-2.5 h-2.5" />
               완납
             </span>
@@ -144,7 +144,7 @@ function FeaturePreview({ type }) {
         <div className="flex items-center justify-between gap-2 bg-white rounded-lg px-2.5 py-2 border border-amber-200/80">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="font-extrabold text-slate-800 shrink-0">526호</span>
-            <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-[11px] shrink-0">
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-bold text-[13px] shrink-0">
               입금대기
             </span>
           </div>
@@ -156,22 +156,22 @@ function FeaturePreview({ type }) {
 
   if (type === 'tax') {
     return (
-      <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[11px]">
+      <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[13px]">
         <div className="flex items-center justify-between text-slate-500">
           <span className="font-medium">공급가액 (VAT 별도)</span>
           <span className="font-extrabold text-slate-900 tabular-nums">350,000원</span>
         </div>
         <div className="flex items-center gap-1.5 pt-0.5">
-          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[11px] group-hover:border-blue-300 group-hover:text-blue-700 transition">
+          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-[13px] group-hover:border-blue-300 group-hover:text-blue-700 transition">
             <Copy className="w-3 h-3" />
             정보 복사
           </span>
-          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px]">
+          <span className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[13px]">
             <CheckCircle2 className="w-3 h-3" />
             발행완료
           </span>
         </div>
-        <p data-testid="landing-hometax-flow" className="text-[11px] text-slate-500 leading-snug">
+        <p data-testid="landing-hometax-flow" className="text-[13px] text-slate-500 leading-snug">
           정보 복사 → 홈택스에서 발급 → 임대체크에 발급일 기록
         </p>
       </div>
@@ -179,15 +179,15 @@ function FeaturePreview({ type }) {
   }
 
   return (
-    <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[11px]">
+    <div className="mt-3 rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-2 text-[13px]">
       <div className="flex items-center gap-1.5">
-        <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white font-bold text-[11px]">
+        <span className="px-2 py-0.5 rounded-md bg-blue-600 text-white font-bold text-[13px]">
           입실 시
         </span>
-        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[11px]">
+        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[13px]">
           퇴실 점검
         </span>
-        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[11px]">
+        <span className="px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 font-semibold text-[13px]">
           부동산 기록
         </span>
       </div>
@@ -210,7 +210,7 @@ function FeaturePreview({ type }) {
         >
           <Wrench className="w-4 h-4" />
         </div>
-        <div className="h-9 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center text-[11px] font-bold text-slate-400">
+        <div className="h-9 rounded-lg bg-white border border-dashed border-slate-300 flex items-center justify-center text-[13px] font-bold text-slate-400">
           +3
         </div>
       </div>
@@ -443,16 +443,16 @@ export default function LandingAuthView({
           <a
             href="#top"
             onClick={handleBrandHome}
-            className="inline-flex items-center gap-2 text-base font-extrabold tracking-tight text-slate-900 hover:opacity-80 transition shrink-0"
+            className="min-h-[44px] min-w-[44px] inline-flex items-center gap-2 text-base font-extrabold tracking-tight text-slate-900 hover:opacity-80 transition shrink-0"
           >
             <BrandMark size={22} />
-            <span>{APP_NAME}</span>
+            <span className="max-[379px]:sr-only">{APP_NAME}</span>
           </a>
 
-          <nav className="flex items-center gap-1.5 sm:gap-3 text-xs sm:text-sm font-semibold">
+          <nav className="flex items-center whitespace-nowrap gap-1 min-[380px]:gap-1.5 sm:gap-3 text-sm sm:text-[15px] font-semibold">
             <a
               href="#features"
-              className="text-slate-600 hover:text-slate-900 px-2.5 py-2 rounded-xl transition"
+              className="min-h-[44px] inline-flex items-center text-slate-600 hover:text-slate-900 px-2 min-[380px]:px-2.5 py-2 rounded-xl transition"
             >
               주요 기능
             </a>
@@ -460,14 +460,14 @@ export default function LandingAuthView({
               type="button"
               ref={headerLoginButtonRef}
               onClick={() => openAuthModal('login')}
-              className="text-slate-700 hover:text-slate-900 hover:bg-slate-100 px-3 py-2 rounded-xl transition cursor-pointer"
+              className="min-h-[44px] text-slate-700 hover:text-slate-900 hover:bg-slate-100 px-2 min-[380px]:px-3 py-2 rounded-xl transition cursor-pointer"
             >
               로그인
             </button>
             <button
               type="button"
               onClick={() => openAuthModal('signup')}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl transition cursor-pointer"
+              className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl transition cursor-pointer"
             >
               무료 시작
             </button>
@@ -493,11 +493,11 @@ export default function LandingAuthView({
               호실 몇 개부터 건물 하나까지, 월세 수납·세금계산서·입퇴실 기록을 한 화면에서 챙기세요.
             </p>
 
-            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
+            <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => openAuthModal('signup')}
-                className="min-h-[48px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-3 bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer"
+                className="min-h-[48px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-3 bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 text-white text-[15px] font-bold rounded-xl shadow-xs transition cursor-pointer"
               >
                 <span>무료로 시작하기</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
@@ -507,7 +507,7 @@ export default function LandingAuthView({
                   type="button"
                   onClick={onStartDemo}
                   aria-label="샘플 데이터로 둘러보기"
-                  className="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-5 py-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-sm font-bold rounded-xl transition cursor-pointer"
+                  className="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-5 py-3 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 text-[15px] font-bold rounded-xl transition cursor-pointer"
                 >
                   <PlayCircle className="w-4 h-4 shrink-0 text-blue-600" />
                   <span className="sm:hidden">샘플로 둘러보기</span>
@@ -515,7 +515,7 @@ export default function LandingAuthView({
                 </button>
               )}
             </div>
-            <p data-testid="landing-signup-note" className="text-xs text-slate-500">
+            <p data-testid="landing-signup-note" className="text-sm text-slate-500">
               카드 등록 없이 무료로 시작 · 베타 기간 모든 기능 무료
             </p>
           </div>
@@ -540,7 +540,7 @@ export default function LandingAuthView({
             />
             {STEPS.map(({ key, icon: Icon, title, desc }, idx) => (
               <li key={key} className="relative flex md:flex-col gap-3.5 md:gap-4">
-                <span className="relative z-10 w-8 h-8 shrink-0 rounded-full bg-blue-600 text-white text-sm font-extrabold flex items-center justify-center tabular-nums ring-4 ring-slate-50">
+                <span className="relative z-10 w-8 h-8 shrink-0 rounded-full bg-blue-600 text-white text-[15px] font-extrabold flex items-center justify-center tabular-nums ring-4 ring-slate-50">
                   {idx + 1}
                 </span>
                 <div className="min-w-0 space-y-1 pt-1 md:pt-0">
@@ -548,7 +548,7 @@ export default function LandingAuthView({
                     <Icon aria-hidden="true" className="w-4 h-4 text-blue-600" />
                     {title}
                   </h3>
-                  <p className="text-sm text-slate-600 leading-relaxed break-keep max-w-[22rem]">{desc}</p>
+                  <p className="text-[15px] text-slate-600 leading-relaxed break-keep max-w-[22rem]">{desc}</p>
                 </div>
               </li>
             ))}
@@ -576,8 +576,8 @@ export default function LandingAuthView({
                   <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
                     <Icon className="w-5 h-5" />
                   </div>
-                  <h3 className="text-sm sm:text-base font-bold text-slate-900">{title}</h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{desc}</p>
+                  <h3 className="text-base font-bold text-slate-900">{title}</h3>
+                  <p className="text-sm sm:text-[15px] text-slate-600 leading-relaxed">{desc}</p>
                 </div>
 
                 <FeaturePreview type={key} />
@@ -596,11 +596,11 @@ export default function LandingAuthView({
                 data-testid="landing-faq-item"
                 className="group bg-white rounded-2xl border border-slate-200 open:border-blue-200"
               >
-                <summary className="flex items-start justify-between gap-3 px-4 py-3.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-bold text-slate-900">
+                <summary className="flex items-start justify-between gap-3 px-4 py-3.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden text-[15px] font-bold text-slate-900">
                   <span>Q. {item.q}</span>
                   <ChevronDown aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
                 </summary>
-                <ul className="px-4 pb-4 -mt-1 space-y-1 text-xs sm:text-sm text-slate-600 leading-relaxed list-disc pl-8">
+                <ul className="px-4 pb-4 -mt-1 space-y-1 text-sm sm:text-[15px] text-slate-600 leading-relaxed list-disc pl-8">
                   {item.a.map((line) => (
                     <li key={line}>{line}</li>
                   ))}
@@ -620,7 +620,7 @@ export default function LandingAuthView({
             <h2 id="landing-final-cta-title" className="text-xl sm:text-2xl font-extrabold tracking-tight">
               베타 기간에는 모든 기능이 무료예요
             </h2>
-            <p className="text-sm text-blue-100">
+            <p className="text-[15px] text-blue-100">
               카드 등록 없이 가입하고, 먼저 샘플 데이터로 둘러볼 수도 있어요.
             </p>
           </div>
@@ -628,7 +628,7 @@ export default function LandingAuthView({
             <button
               type="button"
               onClick={() => openAuthModal('signup')}
-              className="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-4 sm:px-6 py-3 bg-white hover:bg-blue-50 text-blue-700 text-sm font-bold rounded-xl transition cursor-pointer"
+              className="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-4 sm:px-6 py-3 bg-white hover:bg-blue-50 text-blue-700 text-[15px] font-bold rounded-xl transition cursor-pointer"
             >
               <span>무료로 시작하기</span>
               <ArrowRight className="w-4 h-4 shrink-0" />
@@ -637,7 +637,7 @@ export default function LandingAuthView({
               <button
                 type="button"
                 onClick={onStartDemo}
-                className="min-h-[48px] inline-flex items-center justify-center px-4 sm:px-5 py-3 bg-blue-700 hover:bg-blue-800 text-white border border-blue-400/60 text-sm font-bold rounded-xl transition cursor-pointer"
+                className="min-h-[48px] inline-flex items-center justify-center px-4 sm:px-5 py-3 bg-blue-700 hover:bg-blue-800 text-white border border-blue-400/60 text-[15px] font-bold rounded-xl transition cursor-pointer"
               >
                 샘플로 둘러보기
               </button>
@@ -647,7 +647,7 @@ export default function LandingAuthView({
       </main>
 
       <footer className="border-t border-slate-200 bg-white px-4 sm:px-6 py-4">
-        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
           <span>{APP_NAME}</span>
           <div className="flex items-center gap-3">
             <button
@@ -656,7 +656,7 @@ export default function LandingAuthView({
                 reopenAuthAfterPolicyRef.current = null;
                 setPolicyTab('terms');
               }}
-              className="hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
+              className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
             >
               이용약관
             </button>
@@ -666,7 +666,7 @@ export default function LandingAuthView({
                 reopenAuthAfterPolicyRef.current = null;
                 setPolicyTab('privacy');
               }}
-              className="hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
+              className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
             >
               개인정보 처리방침
             </button>
@@ -677,13 +677,13 @@ export default function LandingAuthView({
           <address
             data-testid="landing-business-info"
             aria-label={`${APP_NAME} 사업자 정보`}
-            className="max-w-5xl mx-auto mt-3 pt-3 border-t border-slate-100 not-italic text-[11px] leading-relaxed text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5"
+            className="max-w-5xl mx-auto mt-3 pt-3 border-t border-slate-100 not-italic text-[13px] leading-relaxed text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5"
           >
             {businessInfoRows.map((f) => (
               <span key={f.key} className="break-keep">
                 <span className="text-slate-400">{f.label}</span>{' '}
                 {f.isEmail ? (
-                  <a href={`mailto:${f.value}`} className="hover:text-slate-800 underline underline-offset-2">
+                  <a href={`mailto:${f.value}`} className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2">
                     {f.value}
                   </a>
                 ) : (
@@ -741,7 +741,7 @@ export default function LandingAuthView({
               className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-1.5 text-sm font-extrabold text-blue-600">
+                <div className="inline-flex items-center gap-1.5 text-[15px] font-extrabold text-blue-600">
                   <KeyRound className="w-4 h-4" />
                   <span id="auth-reset-title">비밀번호 재설정</span>
                 </div>
@@ -749,19 +749,19 @@ export default function LandingAuthView({
                   type="button"
                   onClick={closeAuthModal}
                   aria-label="닫기"
-                  className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
+                  className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-sm text-slate-500 leading-relaxed">
                 가입한 이메일 주소를 입력하시면 재설정 링크를 보내드립니다.
               </p>
 
               {resetMessage.text && (
                 <div
-                  className={`text-xs p-2.5 rounded-xl border ${
+                  className={`text-sm p-2.5 rounded-xl border ${
                     resetMessage.type === 'success'
                       ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
                       : 'text-red-600 bg-red-50 border-red-100'
@@ -780,25 +780,25 @@ export default function LandingAuthView({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="min-h-[44px] w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
 
               <button
                 type="submit"
                 disabled={sendingReset}
-                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
+                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white text-[15px] font-semibold rounded-xl transition cursor-pointer"
               >
                 {sendingReset ? '발송 중...' : '재설정 링크 보내기'}
               </button>
 
-              <div className="pt-1 text-xs text-slate-500">
+              <div className="pt-1 text-sm text-slate-500">
                 <button
                   type="button"
                   onClick={() => {
                     setIsResetMode(false);
                     setResetMessage({ type: '', text: '' });
                   }}
-                  className="hover:text-slate-800 font-semibold transition cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center hover:text-slate-800 font-semibold transition cursor-pointer"
                 >
                   ← 로그인으로 돌아가기
                 </button>
@@ -818,7 +818,7 @@ export default function LandingAuthView({
               className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-2 text-sm font-extrabold tracking-tight text-slate-900">
+                <div className="inline-flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-slate-900">
                   <BrandMark size={20} />
                   <span>{APP_NAME}</span>
                 </div>
@@ -826,7 +826,7 @@ export default function LandingAuthView({
                   type="button"
                   onClick={closeAuthModal}
                   aria-label="닫기"
-                  className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
+                  className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -836,7 +836,7 @@ export default function LandingAuthView({
                 role="tablist"
                 aria-label="로그인 또는 회원가입"
                 onKeyDown={handleAuthTabKeyDown}
-                className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold"
+                className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-sm font-semibold"
               >
                 <button
                   ref={loginTabRef}
@@ -845,7 +845,7 @@ export default function LandingAuthView({
                   aria-selected={authMode === 'login'}
                   tabIndex={authMode === 'login' ? 0 : -1}
                   onClick={() => selectAuthTab('login')}
-                  className={`py-2.5 rounded-lg transition cursor-pointer ${
+                  className={`min-h-[44px] py-2.5 rounded-lg transition cursor-pointer ${
                     authMode === 'login'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-800'
@@ -860,7 +860,7 @@ export default function LandingAuthView({
                   aria-selected={authMode === 'signup'}
                   tabIndex={authMode === 'signup' ? 0 : -1}
                   onClick={() => selectAuthTab('signup')}
-                  className={`py-2.5 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
+                  className={`min-h-[44px] py-2.5 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
                     authMode === 'signup'
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-800'
@@ -871,25 +871,25 @@ export default function LandingAuthView({
                 </button>
               </div>
 
-              <p className="text-xs text-slate-500">
+              <p className="text-sm text-slate-500">
                 {authMode === 'login'
                   ? '소셜 계정 또는 이메일·비밀번호로 로그인하세요.'
                   : '계정 생성 후 건물·호실 관리를 시작하세요.'}
               </p>
 
               {authMode === 'signup' && (
-                <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                <p className="text-[13px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
                   이메일 인증이 필요한 경우 받은편지함 또는 스팸함을 확인해 주세요.
                 </p>
               )}
 
               {authError && (
-                <div className="text-xs text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
+                <div className="text-sm text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
                   {authError}
                 </div>
               )}
               {authNotice && (
-                <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl">
+                <div className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl">
                   {authNotice}
                 </div>
               )}
@@ -897,7 +897,7 @@ export default function LandingAuthView({
               {/* 소셜 로그인: 이메일 로그인과 별도 버튼(type=button)이라 이메일 입력·제출에는 영향 없음 */}
               <div className="space-y-2">
                 {inAppBrowser && (
-                  <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-1.5">
+                  <div className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-1.5">
                     <p>
                       앱 안의 브라우저에서는 Google 로그인이 차단될 수 있습니다. Chrome·Safari 등
                       기본 브라우저에서 열어 주세요.
@@ -905,7 +905,7 @@ export default function LandingAuthView({
                     {inAppBrowser === 'kakaotalk' && (
                       <a
                         href={getKakaoTalkExternalOpenUrl(window.location.href)}
-                        className="inline-block font-bold underline underline-offset-2"
+                        className="min-h-[44px] inline-flex items-center font-bold underline underline-offset-2"
                       >
                         기본 브라우저로 열기
                       </a>
@@ -917,7 +917,7 @@ export default function LandingAuthView({
                     type="button"
                     onClick={() => handleOAuthLogin('google')}
                     disabled={Boolean(oauthStarting) || authSubmitting}
-                    className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-sm font-semibold border border-slate-300 rounded-xl transition cursor-pointer"
+                    className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-[15px] font-semibold border border-slate-300 rounded-xl transition cursor-pointer"
                   >
                     <GoogleLogo />
                     <span>{oauthStarting === 'google' ? '연결 중...' : 'Google로 계속하기'}</span>
@@ -926,18 +926,18 @@ export default function LandingAuthView({
                     type="button"
                     onClick={() => handleOAuthLogin('kakao')}
                     disabled={Boolean(oauthStarting) || authSubmitting}
-                    className="theme-keep min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#FEE500] hover:brightness-95 disabled:opacity-60 text-black/85 text-sm font-semibold rounded-xl transition cursor-pointer"
+                    className="theme-keep min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#FEE500] hover:brightness-95 disabled:opacity-60 text-black/85 text-[15px] font-semibold rounded-xl transition cursor-pointer"
                   >
                     <KakaoLogo />
                     <span>{oauthStarting === 'kakao' ? '연결 중...' : '카카오로 계속하기'}</span>
                   </button>
                 </div>
                 {authMode === 'login' && (
-                  <p className="text-[10px] text-slate-500 leading-snug">
+                  <p className="text-[13px] text-slate-500 leading-snug">
                     소셜 계정으로 처음 이용하시면 이용약관 및 개인정보 처리방침에 동의한 것으로 봅니다.
                   </p>
                 )}
-                <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                <div className="flex items-center gap-2 text-[13px] text-slate-500">
                   <span className="h-px flex-1 bg-slate-200" />
                   <span>또는 이메일로 {authMode === 'login' ? '로그인' : '가입'}</span>
                   <span className="h-px flex-1 bg-slate-200" />
@@ -954,7 +954,7 @@ export default function LandingAuthView({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="min-h-[44px] w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 <PasswordInput
                   key={authMode}
@@ -964,7 +964,7 @@ export default function LandingAuthView({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 {authMode === 'signup' && (
                   <PasswordInput
@@ -974,27 +974,27 @@ export default function LandingAuthView({
                     value={passwordConfirm}
                     onChange={(e) => setPasswordConfirm(e.target.value)}
                     required
-                    className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 )}
               </div>
 
               {authMode === 'signup' && (
-                <label className="flex items-start gap-2 text-[11px] text-slate-600 leading-snug cursor-pointer">
+                <label className="min-h-[44px] flex items-center gap-2.5 text-sm text-slate-600 leading-snug cursor-pointer">
                   <input
                     type="checkbox"
                     checked={agreedPolicy}
                     aria-label="이용약관 및 개인정보 처리방침에 동의합니다"
                     onChange={(e) => setAgreedPolicy(e.target.checked)}
                     required
-                    className="mt-0.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                    className="w-5 h-5 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                   />
                   <span>
                     <button
                       ref={termsButtonRef}
                       type="button"
                       onClick={() => openPolicyFromSignup('terms')}
-                      className="underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
                     >
                       이용약관
                     </button>
@@ -1003,7 +1003,7 @@ export default function LandingAuthView({
                       ref={privacyButtonRef}
                       type="button"
                       onClick={() => openPolicyFromSignup('privacy')}
-                      className="underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
                     >
                       개인정보 처리방침
                     </button>
@@ -1015,7 +1015,7 @@ export default function LandingAuthView({
               <button
                 type="submit"
                 disabled={authSubmitting}
-                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
+                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white text-[15px] font-semibold rounded-xl transition cursor-pointer"
               >
                 {authSubmitting
                   ? '처리 중...'
@@ -1026,14 +1026,14 @@ export default function LandingAuthView({
 
               {authMode === 'login' && (
                 <div className="pt-1 space-y-2 border-t border-slate-100">
-                  <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <div className="flex items-center justify-between text-[13px] text-slate-500">
                     <button
                       type="button"
                       onClick={() => {
                         setShowEmailHelp((prev) => !prev);
                         setResetMessage({ type: '', text: '' });
                       }}
-                      className="hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
                     >
                       가입 이메일 찾기
                     </button>
@@ -1045,14 +1045,14 @@ export default function LandingAuthView({
                         setAuthError?.('');
                         window.setTimeout(() => emailInputRef.current?.focus(), 60);
                       }}
-                      className="text-blue-600 hover:text-blue-700 font-semibold transition cursor-pointer"
+                      className="min-h-[44px] inline-flex items-center text-blue-600 hover:text-blue-700 font-semibold transition cursor-pointer"
                     >
                       비밀번호 찾기
                     </button>
                   </div>
 
                   {showEmailHelp && (
-                    <div className="text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5 leading-relaxed space-y-1">
+                    <div className="text-[13px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5 leading-relaxed space-y-1">
                       <div className="font-bold text-slate-800">가입 이메일 확인 팁</div>
                       <p>1. 자주 쓰는 개인·업무 이메일로 시도해 보세요.</p>
                       <p>2. 대리인 초대라면 소유자에게 전달한 이메일을 확인하세요.</p>

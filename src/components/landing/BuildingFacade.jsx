@@ -95,10 +95,10 @@ export default function BuildingFacade() {
       <div className="rounded-[28px] bg-[#0E1A33] text-white p-4 sm:p-5 pb-0 sm:pb-0 overflow-hidden border border-[#24345C] shadow-[0_24px_60px_-28px_rgba(14,26,51,0.65)]">
         <div className="flex items-start justify-between gap-3 px-1">
           <div className="min-w-0">
-            <p className="text-sm font-extrabold tracking-tight">하늘타워 (예시)</p>
-            <p className="text-[11px] text-[#8E9DC0] mt-0.5">창을 누르면 그 호실 상황이 아래에 보여요</p>
+            <p className="text-[15px] font-extrabold tracking-tight">하늘타워 (예시)</p>
+            <p className="text-[13px] text-[#8E9DC0] mt-0.5">창을 누르면 그 호실 상황이 아래에 보여요</p>
           </div>
-          <p className="text-xs text-[#A9B7D6] tabular-nums shrink-0">2026년 12월</p>
+          <p className="text-sm text-[#A9B7D6] tabular-nums shrink-0">2026년 12월</p>
         </div>
 
         {/* 옥상 난간 */}
@@ -108,7 +108,7 @@ export default function BuildingFacade() {
           <ul className="space-y-2.5" aria-label="층별 호실">
             {FLOORS.map((f) => (
               <li key={f.floor} className="flex items-center gap-2.5">
-                <span className="w-7 shrink-0 text-[11px] font-semibold text-[#7F8FB3] tabular-nums">{f.floor}</span>
+                <span className="w-7 shrink-0 text-[13px] font-semibold text-[#7F8FB3] tabular-nums">{f.floor}</span>
                 <div className={`flex-1 grid gap-2 ${f.wide ? 'grid-cols-2' : 'grid-cols-3'}`}>
                   {f.units.map((u) => {
                     const s = STATUS[u.status];
@@ -121,13 +121,13 @@ export default function BuildingFacade() {
                         aria-pressed={isSelected}
                         aria-label={`${u.no} ${s.label}`}
                         data-testid="facade-window"
-                        className={`facade-window relative h-9 sm:h-10 rounded-md cursor-pointer outline-none transition-transform focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#16244A] ${s.window} ${
+                        className={`facade-window relative h-11 rounded-md cursor-pointer outline-none transition-transform focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#16244A] ${s.window} ${
                           isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#16244A] scale-[1.04]' : 'hover:scale-[1.03]'
                         }`}
                         style={{ animationDelay: `${120 + litOrder.get(u.no) * 70}ms` }}
                       >
                         <span
-                          className={`absolute left-1.5 top-1 text-[10px] font-bold tabular-nums ${
+                          className={`absolute left-1.5 top-1 text-[13px] font-bold tabular-nums ${
                             u.status === 'vacant' ? 'text-[#7F8FB3]' : 'text-[#0E1A33]/85'
                           }`}
                         >
@@ -147,7 +147,7 @@ export default function BuildingFacade() {
         </div>
         <div aria-hidden="true" className="h-2 -mx-5 bg-[#24345C]" />
 
-        <ul className="flex flex-wrap gap-x-3.5 gap-y-1.5 px-1 py-3 text-[11px] text-[#C9D4EC]" aria-label="창 색 안내">
+        <ul className="flex flex-wrap gap-x-3.5 gap-y-1.5 px-1 pt-3 pb-5 text-[13px] text-[#C9D4EC]" aria-label="창 색 안내">
           {['paid', 'awaiting', 'overdue', 'vacant'].map((key) => (
             <li key={key} className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-sm ${STATUS[key].swatch}`} />
@@ -166,15 +166,15 @@ export default function BuildingFacade() {
         className="relative -mt-3 mx-3 sm:mx-5 rounded-2xl bg-white text-[#0F172A] border border-[#E2E8F0] shadow-[0_12px_30px_-18px_rgba(15,23,42,0.45)] px-4 py-3.5"
       >
         <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-extrabold tracking-tight min-w-0 truncate">
+          <p className="text-[15px] font-extrabold tracking-tight min-w-0 break-keep">
             {selected.no}
             <span className="font-semibold text-[#475569]"> {selected.tenant || '비어 있음'}</span>
           </p>
-          <span className={`shrink-0 px-2 py-0.5 rounded-full text-[11px] font-bold ${st.pill}`}>{st.label}</span>
+          <span className={`shrink-0 px-2 py-0.5 rounded-full text-[13px] font-bold ${st.pill}`}>{st.label}</span>
         </div>
-        <p className="mt-1 text-xs text-[#475569] leading-relaxed">{selected.note}</p>
+        <p className="mt-1 text-sm text-[#475569] leading-relaxed">{selected.note}</p>
         {selected.amount > 0 && (
-          <p className="mt-1.5 text-xs text-[#64748B]">
+          <p className="mt-1.5 text-sm text-[#64748B]">
             이번 달 청구{' '}
             <span className="font-extrabold text-[#0F172A] tabular-nums">{selected.amount.toLocaleString()}원</span>
           </p>
