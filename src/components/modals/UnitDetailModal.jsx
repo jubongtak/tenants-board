@@ -290,8 +290,10 @@ export default function UnitDetailModal({
 
   if (!detailUnit) return null;
 
-  const isDirectMaint =
-    Boolean(editForm.direct_maintenance_fee) || Number(editForm.maintenance_fee || 0) === 0;
+  // 직접 납부 여부는 체크박스로만 정함 (호실 추가 창과 같은 기준)
+  // - 금액을 지우거나 0원 버튼으로 잠깐 0이 돼도 입력칸이 사라지지 않게 함
+  // - 저장된 관리비가 0원인 계약은 창을 열 때 체크된 상태로 시작(useUnitDetailModal)
+  const isDirectMaint = Boolean(editForm.direct_maintenance_fee);
   const isPreBilling = editForm.invoice_timing === 'pre_billing';
   // 공실(진행 중 계약 없음): 관리비는 임대인 부담. 금액은 계약(leases)에만 저장되므로 입력란 없이 안내만 표시
   const isVacantUnit = !detailUnit.activeLease;
@@ -369,9 +371,7 @@ export default function UnitDetailModal({
   function handleToggleDirectMaint() {
     if (!canEditData) return;
     setEditForm((prev) => {
-      const currentlyDirect =
-        Boolean(prev.direct_maintenance_fee) || Number(prev.maintenance_fee || 0) === 0;
-      const nextDirect = !currentlyDirect;
+      const nextDirect = !prev.direct_maintenance_fee;
       return {
         ...prev,
         direct_maintenance_fee: nextDirect,
@@ -944,6 +944,7 @@ export default function UnitDetailModal({
                 <div className="flex items-center gap-1.5">
                   <input
                     {...AMOUNT_INPUT_PROPS}
+                    aria-label="보증금 (원)"
                     value={formatAmountInput(editForm.deposit)}
                     onChange={(e) =>
                       setEditForm({ ...editForm, deposit: parseAmountInput(e.target.value) })
@@ -992,6 +993,7 @@ export default function UnitDetailModal({
                 <div className="flex items-center gap-1.5">
                   <input
                     {...AMOUNT_INPUT_PROPS}
+                    aria-label="월 임대료 (원)"
                     value={formatAmountInput(editForm.monthly_rent)}
                     onChange={(e) =>
                       setEditForm({ ...editForm, monthly_rent: parseAmountInput(e.target.value) })
@@ -1059,6 +1061,7 @@ export default function UnitDetailModal({
                     <div className="flex items-center gap-1.5">
                       <input
                         {...AMOUNT_INPUT_PROPS}
+                        aria-label="월 관리비 (원)"
                         value={formatAmountInput(editForm.maintenance_fee)}
                         onChange={(e) =>
                           setEditForm({
