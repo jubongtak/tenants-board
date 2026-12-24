@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-24-dashboard-bigger-text',
+    date: '2026-12-24',
+    tag: '개선',
+    title: '대시보드 글자와 버튼을 크게',
+    items: [
+      '첫 화면의 글자와 금액을 키우고, 달 이동·문자·입금 기록·상세 같은 버튼을 손가락으로 누르기 쉬운 크기로 바꿨어요.',
+    ],
+  },
+  {
     id: '2026-12-24-maint-fee-zero-input',
     date: '2026-12-24',
     tag: '개선',

@@ -34,7 +34,7 @@ function FacadeWindow({ it, order, onSelect, isSelected }) {
       data-testid="dash-facade-window"
       data-unit-window={it.id}
       data-status={it.statusKey}
-      className={`facade-window relative h-8 sm:h-9 w-[52px] sm:w-14 rounded-md cursor-pointer outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#16244A] ${
+      className={`facade-window relative h-11 w-14 rounded-md cursor-pointer outline-none transition-transform hover:scale-[1.04] focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#16244A] ${
         isVacant ? 'border border-dashed border-[#5B6B8C]' : ''
       } ${isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#16244A] scale-[1.05]' : ''}`}
       style={{
@@ -44,7 +44,7 @@ function FacadeWindow({ it, order, onSelect, isSelected }) {
       }}
     >
       <span
-        className="absolute left-1.5 top-0.5 max-w-[calc(100%-8px)] truncate text-[10px] font-bold tabular-nums"
+        className="absolute left-1.5 top-1 max-w-[calc(100%-8px)] truncate text-[13px] font-bold tabular-nums"
         style={{ color: isVacant ? '#7F8FB3' : light.text, opacity: light.glow ? 0.75 : 1 }}
       >
         {String(it.unitNo || '').replace(/호$/, '')}
@@ -144,8 +144,8 @@ export default function DashboardFacade({
     >
       <div className="px-4 pt-3.5 sm:px-5 sm:pt-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-sm sm:text-base font-extrabold tracking-tight">{shortMonthLabel} 수납 현황</h2>
-          <p className="text-[11px] text-[#8E9DC0] mt-0.5">창을 누르면 그 호실 카드가 떠요</p>
+          <h2 className="text-base font-extrabold tracking-tight">{shortMonthLabel} 수납 현황</h2>
+          <p className="text-[13px] text-[#8E9DC0] mt-0.5">창을 누르면 그 호실 카드가 떠요</p>
         </div>
         <div className="text-right shrink-0">
           <span
@@ -159,7 +159,7 @@ export default function DashboardFacade({
             <span className="sr-only">수납률 </span>
             {collectionRate == null ? '—' : `${collectionRate}%`}
           </span>
-          <span className="block text-[11px] text-[#A9B7D6] mt-1">
+          <span className="block text-[13px] text-[#A9B7D6] mt-1">
             수납률
             {missingCount > 0 && (
               <span
@@ -178,12 +178,12 @@ export default function DashboardFacade({
       <div className="mt-3 mx-3 sm:mx-4 space-y-3">
         {groups.map((g) => (
           <div key={g.key}>
-            {g.name && <p className="mb-1.5 px-1 text-[11px] font-bold text-[#C9D4EC] truncate">{g.name}</p>}
+            {g.name && <p className="mb-1.5 px-1 text-[13px] font-bold text-[#C9D4EC] truncate">{g.name}</p>}
             <div className="bg-[#16244A] rounded-t-xl px-2.5 sm:px-3 pt-2.5 pb-2.5">
               <ul className="space-y-2" aria-label={g.name ? `${g.name} 층별 호실` : '층별 호실'}>
                 {g.floors.map((f) => (
                   <li key={f.key} className="flex items-start gap-2">
-                    <span className="w-9 shrink-0 pt-2 text-[11px] font-semibold text-[#7F8FB3] tabular-nums">{f.label}</span>
+                    <span className="w-10 shrink-0 pt-3 text-[13px] font-semibold text-[#7F8FB3] tabular-nums">{f.label}</span>
                     <div className="flex-1 flex flex-wrap gap-1.5 sm:gap-2">
                       {f.units.map((u) => (
                         <FacadeWindow
@@ -221,7 +221,7 @@ export default function DashboardFacade({
         )}
       </div>
 
-      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 px-4 sm:px-5 pt-3 text-[11px] text-[#C9D4EC]" aria-label="창 색 안내와 건수">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 px-4 sm:px-5 pt-3 text-[13px] text-[#C9D4EC]" aria-label="창 색 안내와 건수">
         {legend.map((l) => (
           <li key={l.key} className="inline-flex items-center gap-1.5 tabular-nums">
             <span aria-hidden="true" className="inline-flex gap-0.5">
@@ -249,7 +249,7 @@ export default function DashboardFacade({
       </ul>
 
       {excludedNote && (
-        <p data-testid="excluded-note" className="px-4 sm:px-5 pt-2 text-[11px] text-[#A9B7D6] leading-snug">
+        <p data-testid="excluded-note" className="px-4 sm:px-5 pt-2 text-[13px] text-[#A9B7D6] leading-snug">
           {excludedNote}은(는) 건수·수납률에서 제외했습니다.
         </p>
       )}
@@ -259,13 +259,13 @@ export default function DashboardFacade({
           type="button"
           onClick={() => setShowMeta((v) => !v)}
           aria-expanded={showMeta}
-          className="sm:hidden inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#A9B7D6] hover:text-white"
+          className="sm:hidden min-h-[44px] inline-flex items-center gap-0.5 text-[13px] font-semibold text-[#A9B7D6] hover:text-white"
         >
           월세·보증금 합계
           <ChevronDown className={`w-3 h-3 transition-transform ${showMeta ? 'rotate-180' : ''}`} />
         </button>
         <div
-          className={`text-[11px] text-[#8E9DC0] flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums mt-1 sm:mt-0 ${
+          className={`text-[13px] text-[#8E9DC0] flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums mt-1 sm:mt-0 ${
             showMeta ? 'flex' : 'hidden sm:flex'
           }`}
         >

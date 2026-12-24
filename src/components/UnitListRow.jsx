@@ -23,16 +23,16 @@ import { getStatusLampStyle, getStatusLight } from '../utils/statusLight';
 // 리스트(컴팩트) 보기 헤더: PC 폭에서만 표시, 각 열 너비는 UnitListRow 와 동일
 export function UnitListHeader({ shortMonthLabel }) {
   return (
-    <div className="hidden sm:flex items-center gap-3 pl-4 pr-3 py-2 text-[11px] font-semibold text-slate-500 bg-slate-50 border-b border-slate-200">
+    <div className="hidden lg:flex items-center gap-3 pl-4 pr-3 py-2 text-[13px] font-semibold text-slate-500 bg-slate-50 border-b border-slate-200">
       <div className="flex-1 min-w-0">호실 · 상호 / 주요 상태</div>
       <div className="w-28 text-right">{shortMonthLabel} 합계</div>
-      <div className="w-28 text-center">납부 · 계산서</div>
-      <div className="w-[248px] text-right">관리</div>
+      <div className="w-44 text-center">납부 · 계산서</div>
+      <div className="w-[300px] text-right">관리</div>
     </div>
   );
 }
 
-const BADGE_BASE = 'px-1.5 py-0.5 text-[10px] font-bold rounded-md shrink-0 whitespace-nowrap';
+const BADGE_BASE = 'px-1.5 py-0.5 text-[13px] font-bold rounded-md shrink-0 whitespace-nowrap';
 
 export default function UnitListRow({
   item,
@@ -113,7 +113,7 @@ export default function UnitListRow({
           aria-label="안내 문자 모달 열기"
           aria-disabled={isSmsBlocked || undefined}
           title={isSmsBlocked ? '이 달은 보낼 청구 내용이 없어 문자를 보낼 수 없습니다' : '안내 문자 보내기'}
-          className={`${compact ? 'w-8 h-8' : 'w-9 h-9'} inline-flex items-center justify-center rounded-lg border transition cursor-pointer shrink-0 ${
+          className={`w-11 h-11 inline-flex items-center justify-center rounded-lg border transition cursor-pointer shrink-0 ${
             isSmsBlocked
               ? 'bg-slate-50 text-slate-300 border-dashed border-slate-300'
               : isOverdue
@@ -133,7 +133,7 @@ export default function UnitListRow({
           }}
           aria-label={taxButtonLabel}
           title={`${taxButtonLabel} 창 열기`}
-          className={`${compact ? 'min-h-[32px] px-2' : 'min-h-[36px] px-2.5'} inline-flex items-center gap-1 rounded-lg text-[11px] font-bold border whitespace-nowrap transition cursor-pointer shrink-0 ${
+          className={`min-h-[44px] ${compact ? 'px-2' : 'px-2.5'} inline-flex items-center gap-1 rounded-lg text-[13px] font-bold border whitespace-nowrap transition cursor-pointer shrink-0 ${
             taxDisplay === 'issued'
               ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
               : preBilling?.isDueOrToday
@@ -168,7 +168,7 @@ export default function UnitListRow({
       aria-label={`${item.unit_no} ${tenant?.company_name || '공실'} 상세 열기`}
       data-unit-id={item.id}
       data-status={lampKey}
-      className={`relative flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 pl-4 pr-3 py-2.5 hover:bg-slate-50 focus:outline-none focus-visible:bg-blue-50/60 cursor-pointer transition-[background-color,box-shadow] duration-500 scroll-mt-24 ${
+      className={`relative flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3 pl-4 pr-3 py-2.5 hover:bg-slate-50 focus:outline-none focus-visible:bg-blue-50/60 cursor-pointer transition-[background-color,box-shadow] duration-500 scroll-mt-24 ${
         highlighted ? 'bg-blue-50 ring-2 ring-inset ring-blue-400' : ''
       }`}
     >
@@ -183,21 +183,21 @@ export default function UnitListRow({
       {/* 호실·상호 / 주요 배지 */}
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline gap-1.5 min-w-0">
-          <span className="text-sm font-extrabold text-slate-900 shrink-0 whitespace-nowrap">
+          <span className="text-[15px] font-extrabold text-slate-900 shrink-0 whitespace-nowrap">
             {item.unit_no}
           </span>
-          <span className="text-sm font-semibold text-slate-700 truncate">
+          <span className="text-[15px] font-semibold text-slate-700 truncate">
             {tenant?.company_name || '공실'}
           </span>
           {showBuildingName && (
-            <span className="hidden sm:inline-flex items-center gap-0.5 text-[11px] text-slate-500 truncate">
+            <span className="hidden lg:inline-flex items-center gap-0.5 text-[13px] text-slate-500 truncate">
               <Building2 className="w-3 h-3 shrink-0" />
               {item.buildings.name}
             </span>
           )}
           {/* 좁은 화면: 문자·계산서 버튼을 호실 줄 오른쪽에 (줄 수 늘리지 않음) */}
           {(showSms || showTax) && (
-            <span className="sm:hidden ml-auto inline-flex items-center gap-1 self-center shrink-0">
+            <span className="lg:hidden ml-auto inline-flex items-center gap-1 self-center shrink-0">
               {renderSecondaryActions(true)}
             </span>
           )}
@@ -259,20 +259,24 @@ export default function UnitListRow({
             </span>
           )}
         </div>
+        {/* 좁은 화면: 계산서 상태는 금액·버튼 줄과 겹치지 않게 한 줄로 따로 표시 */}
+        {lease && (
+          <div className="lg:hidden mt-1 text-[13px] font-semibold text-slate-500 leading-snug">{taxLabel}</div>
+        )}
       </div>
 
       {/* 금액 · 상태 · 버튼: 모바일은 한 줄(좌 금액·상태 / 우 버튼), PC는 열 정렬 */}
-      <div className="flex items-center justify-between gap-2 sm:gap-3 sm:shrink-0">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <div className="sm:w-28 text-left sm:text-right text-sm font-extrabold text-slate-900 tabular-nums whitespace-nowrap">
+      <div className="flex items-center justify-between gap-2 lg:gap-3 lg:shrink-0">
+        <div className="flex items-center gap-2 lg:gap-3 min-w-0">
+          <div className="lg:w-28 text-left lg:text-right text-base font-extrabold text-slate-900 tabular-nums whitespace-nowrap">
             {lease ? `${Number(totalAmount || 0).toLocaleString()}원` : '-'}
           </div>
-          <div className="sm:w-28 flex flex-col items-start sm:items-center gap-0.5 min-w-0">
+          <div className="lg:w-44 flex flex-col items-start lg:items-center gap-0.5 min-w-0">
             {lease ? (
               <>
                 {status && (
                   <span
-                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap ${
+                    className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[13px] font-bold whitespace-nowrap ${
                       PAYMENT_STATUS_TONE[status.key]
                     }`}
                   >
@@ -284,7 +288,7 @@ export default function UnitListRow({
                     {status.label}
                   </span>
                 )}
-                <span className="text-[10px] font-semibold text-slate-500 whitespace-nowrap">
+                <span className="hidden lg:block text-[13px] font-semibold text-slate-500 text-center leading-snug break-keep">
                   {taxLabel}
                 </span>
               </>
@@ -292,9 +296,9 @@ export default function UnitListRow({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-1.5 shrink-0 sm:w-[248px]">
+        <div className="flex items-center justify-end gap-1.5 shrink-0 lg:w-[300px]">
           {(showSms || showTax) && (
-            <span className="hidden sm:inline-flex items-center gap-1.5">
+            <span className="hidden lg:inline-flex items-center gap-1.5">
               {renderSecondaryActions(false)}
             </span>
           )}
@@ -308,7 +312,7 @@ export default function UnitListRow({
               }}
               aria-disabled={isPaymentBlocked || undefined}
               title={paymentBlockTitle}
-              className={`min-h-[36px] px-2.5 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition cursor-pointer ${
+              className={`min-h-[44px] px-2.5 py-1.5 rounded-lg text-[13px] font-bold whitespace-nowrap transition cursor-pointer ${
                 isPaid
                   ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
                   : isPaymentBlocked
@@ -327,7 +331,7 @@ export default function UnitListRow({
             }}
             aria-label="호실 상세 및 설정 모달 열기"
             title="호실 상세·사진·부동산 기록 관리"
-            className="w-9 h-9 inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
+            className="w-11 h-11 inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
           >
             <Settings className="w-4 h-4" />
           </button>

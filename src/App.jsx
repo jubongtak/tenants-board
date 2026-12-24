@@ -1899,7 +1899,7 @@ export default function App() {
 
       <main className="max-w-6xl mx-auto px-3 sm:px-6 pt-3 sm:pt-6 space-y-3 sm:space-y-5">
         {isViewerOnly && (
-          <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-2.5 text-xs flex items-center gap-2">
+          <div className="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl px-4 py-2.5 text-sm flex items-center gap-2">
             <Eye className="w-4 h-4 text-amber-700 shrink-0" />
             <span>
               현재 <strong>조회 전용</strong> 대리인 권한으로 접속 중입니다. 데이터 수정·수납·사진 등록은 건물 소유자 또는 실무 작성 권한 계정에서 가능합니다.
@@ -1940,7 +1940,7 @@ export default function App() {
 
         {preBillingDueItems.length > 0 && (
           <div className="bg-indigo-50 border border-indigo-200 text-indigo-950 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 text-xs">
+            <div className="flex items-center gap-2.5 text-sm">
               <FileClock className="w-4 h-4 text-indigo-700 shrink-0" />
               <div>
                 <span className="font-bold">
@@ -1970,7 +1970,7 @@ export default function App() {
                 onClick={() =>
                   setFilter((prev) => (prev === 'pre_billing_due' ? 'all' : 'pre_billing_due'))
                 }
-                className="px-3 py-1.5 rounded-xl text-xs font-bold bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
+                className="min-h-[44px] px-3 py-1.5 rounded-xl text-sm font-bold bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-100 transition cursor-pointer"
               >
                 {filter === 'pre_billing_due' ? '전체 보기' : '대상만 보기'}
               </button>
@@ -1978,7 +1978,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openTaxModal(preBillingDueItems[0])}
-                  className="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer"
+                  className="min-h-[44px] px-3 py-1.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer"
                 >
                   바로 청구 발행
                 </button>
@@ -2093,7 +2093,7 @@ export default function App() {
                     type="button"
                     onClick={() => changeUnitViewMode(value)}
                     aria-pressed={unitViewMode === value}
-                    className={`min-h-[32px] inline-flex items-center gap-1 px-2 sm:px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
+                    className={`min-h-[44px] min-w-[44px] inline-flex items-center justify-center gap-1 px-2 sm:px-3 py-1 rounded-lg text-sm font-bold transition cursor-pointer ${
                       unitViewMode === value
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-500 hover:text-slate-800'
@@ -2110,16 +2110,16 @@ export default function App() {
 
             {filteredAndSortedUnits.length === 0 ? (
               <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3">
-                <div className="text-sm font-semibold text-slate-700">
+                <div className="text-[15px] font-semibold text-slate-700">
                   선택한 조건에 맞는 호실이 없습니다
                 </div>
-                <p className="text-xs text-slate-500">
+                <p className="text-sm text-slate-500">
                   다른 필터를 선택하거나 전체 보기로 전환해 보세요.
                 </p>
                 <button
                   type="button"
                   onClick={() => setFilter('all')}
-                  className="min-h-[40px] inline-flex items-center gap-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center gap-1 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold rounded-xl transition cursor-pointer"
                 >
                   <span>전체 호실 보기</span>
                 </button>
