@@ -113,15 +113,16 @@ export default function UnitListRow({
           aria-label="안내 문자 모달 열기"
           aria-disabled={isSmsBlocked || undefined}
           title={isSmsBlocked ? '이 달은 보낼 청구 내용이 없어 문자를 보낼 수 없습니다' : '안내 문자 보내기'}
-          className={`w-11 h-11 inline-flex items-center justify-center rounded-lg border transition cursor-pointer shrink-0 ${
+          className={`w-11 h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg border transition cursor-pointer shrink-0 ${
             isSmsBlocked
               ? 'bg-slate-50 text-slate-300 border-dashed border-slate-300'
               : isOverdue
-              ? 'bg-rose-50 hover:bg-rose-100 text-rose-600 border-rose-200'
-              : 'bg-blue-50 hover:bg-blue-100 text-blue-600 border-blue-200/80'
+              ? 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+              : 'bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200/80'
           }`}
         >
-          <MessageSquare className="w-4 h-4" />
+          <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
+          <span className="text-[13px] font-bold leading-none">문자</span>
         </button>
       )}
       {showTax && (
@@ -331,9 +332,10 @@ export default function UnitListRow({
             }}
             aria-label="호실 상세 및 설정 모달 열기"
             title="호실 상세·사진·부동산 기록 관리"
-            className="w-11 h-11 inline-flex items-center justify-center rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
+            className="w-11 h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="text-[13px] font-bold leading-none">상세</span>
           </button>
         </div>
       </div>
