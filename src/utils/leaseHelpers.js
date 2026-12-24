@@ -816,8 +816,24 @@ export function detectPasswordResetFromUrl() {
   return searchParams.get('reset') === '1' || hashParams.get('type') === 'recovery';
 }
 
-export function getFriendlyAuthError(rawMessage = '', mode = 'login') {
-  const msg = String(rawMessage || '').toLowerCase();
+export const AUTH_NETWORK_ERROR_MESSAGE =
+  '서버에 연결하지 못했습니다. 인터넷 연결(와이파이·데이터)을 확인한 뒤 다시 시도해 주세요.';
+
+// 아이디·비밀번호와 무관한 연결·서버 장애인지 (Supabase 는 연결 실패·일부 서버 오류를 AuthRetryableFetchError 로 알려 줌)
+export function isAuthNetworkError(error) {
+  if (!error) return false;
+  const status = Number(error.status || 0);
+  if (error.name === 'AuthRetryableFetchError' || status >= 500) return true;
+  const msg = String(error.message || error).toLowerCase();
+  return ['failed to fetch', 'networkerror', 'network request failed', 'load failed'].some((s) =>
+    msg.includes(s)
+  );
+}
+
+// error: Supabase 오류 객체 또는 오류 문구
+export function getFriendlyAuthError(error = '', mode = 'login') {
+  if (isAuthNetworkError(error)) return AUTH_NETWORK_ERROR_MESSAGE;
+  const msg = String(error?.message || error || '').toLowerCase();
 
   if (msg.includes('rate limit')) {
     return '짧은 시간에 요청이 많아 인증 메일 발송이 일시 제한되었습니다. 잠시 후 다시 시도하거나, 이미 가입된 계정이라면 로그인 탭을 이용해 주세요.';
@@ -828,8 +844,11 @@ export function getFriendlyAuthError(rawMessage = '', mode = 'login') {
   if (msg.includes('email not confirmed')) {
     return '이메일 인증이 아직 완료되지 않았습니다. 받은편지함(또는 스팸함)의 인증 링크를 먼저 눌러 주세요.';
   }
-  if (msg.includes('invalid login credentials') || mode === 'login') {
+  if (msg.includes('invalid login credentials')) {
     return '이메일 또는 비밀번호가 일치하지 않습니다. 입력 내용을 다시 확인해 주세요.';
+  }
+  if (mode === 'login') {
+    return '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
   }
   return '처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.';
 }

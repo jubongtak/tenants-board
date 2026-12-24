@@ -348,6 +348,16 @@ export const CHANGELOG = [
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
   {
+    id: 'highlight-2026-12-24-easier-input',
+    date: '2026-12-24',
+    tag: '개선',
+    title: '입력하다 막히지 않게 바꿨어요',
+    items: [
+      '휴대폰 뒤로가기를 누르면 열린 창만 닫히고, 입력 중이면 먼저 물어봐요. 호실 등록에서 빠뜨린 칸은 바로 아래에 알려 드려요.',
+      '비밀번호를 [보기]로 확인할 수 있고, 납부일을 정하지 않으면 저장 전에 알려 드려요.',
+    ],
+  },
+  {
     id: 'highlight-2026-12-23-building-unit-edit',
     date: '2026-12-23',
     tag: '새 기능',

@@ -22,8 +22,10 @@ import { supabase, APP_NAME } from '../lib/supabase';
 import BrandMark from './BrandMark';
 import PolicyModal from './modals/PolicyModal';
 import DialogKeyboard from './modals/DialogKeyboard';
+import PasswordInput from './PasswordInput';
 import { GUIDE_ITEMS, LANDING_EXTRA_FAQ, LANDING_TAIL_FAQ } from '../data/guide';
 import BuildingFacade from './landing/BuildingFacade';
+import { AUTH_NETWORK_ERROR_MESSAGE, isAuthNetworkError } from '../utils/leaseHelpers';
 import { BUSINESS_INFO, BUSINESS_INFO_FIELDS } from '../data/businessInfo';
 import {
   OAUTH_PROVIDER_LABELS,
@@ -406,6 +408,10 @@ export default function LandingAuthView({
     setSendingReset(false);
 
     if (error) {
+      if (isAuthNetworkError(error)) {
+        setResetMessage({ type: 'error', text: AUTH_NETWORK_ERROR_MESSAGE });
+        return;
+      }
       const msg = error.message?.toLowerCase() || '';
       if (msg.includes('rate limit')) {
         setResetMessage({
@@ -950,8 +956,8 @@ export default function LandingAuthView({
                   required
                   className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
-                <input
-                  type="password"
+                <PasswordInput
+                  key={authMode}
                   autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
                   aria-label={authMode === 'signup' ? '비밀번호 (6자 이상)' : '비밀번호'}
                   placeholder={authMode === 'signup' ? '비밀번호 (6자 이상)' : '비밀번호'}
@@ -961,8 +967,7 @@ export default function LandingAuthView({
                   className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 {authMode === 'signup' && (
-                  <input
-                    type="password"
+                  <PasswordInput
                     autoComplete="new-password"
                     aria-label="비밀번호 확인"
                     placeholder="비밀번호 확인"

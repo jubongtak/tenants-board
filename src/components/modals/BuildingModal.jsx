@@ -3,6 +3,7 @@ import { Building2, CheckCircle2, Search, X } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { showConfirm } from '../../utils/appDialog';
 import DialogKeyboard from './DialogKeyboard';
+import useBackLayer from '../../hooks/useBackLayer';
 import {
   loadDaumPostcode,
   pickPostcodeResult,
@@ -48,15 +49,8 @@ export default function BuildingModal({
     setPostcodeOpen(false);
   }, []);
 
-  // 모바일 뒤로가기: 모달·페이지 대신 주소 검색 레이어만 닫히도록 처리
-  useEffect(() => {
-    if (!postcodeOpen) return undefined;
-    const onPopState = () => {
-      closePostcode();
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [postcodeOpen, closePostcode]);
+  // 모바일 뒤로가기: 모달·페이지 대신 주소 검색 레이어만 닫히도록 처리 (창 위에 겹친 층으로 등록)
+  useBackLayer(postcodeOpen, closePostcode);
 
   // 레이어(embed) 방식: 팝업 차단·인앱 웹뷰 문제를 피하기 위해 새 창 대신 모달 안에 표시
   useEffect(() => {
@@ -88,7 +82,7 @@ export default function BuildingModal({
               if (canReplace) {
                 setNewBuildingName(buildingName);
               } else if (!isEdit && current !== buildingName) {
-                // 주소 검색 레이어를 먼저 닫은 뒤(뒤로가기 기록 정리) 화면 안 확인창으로 물어봄
+                // 주소 검색 레이어를 먼저 닫은 뒤 화면 안 확인창으로 물어봄
                 closePostcode();
                 showConfirm({
                   title: '건물 명칭 바꾸기',
@@ -109,7 +103,6 @@ export default function BuildingModal({
         if (cancelled) return;
         setPostcodeLoading(false);
         setPostcodeError('주소 검색을 불러오지 못했습니다. 주소를 직접 입력해 주세요.');
-        // 레이어를 열며 넣은 history 항목 정리 (뒤로가기가 헛돌지 않도록)
         closePostcode();
       });
     return () => {
@@ -122,7 +115,6 @@ export default function BuildingModal({
   function openPostcode() {
     setPostcodeError('');
     setPostcodeLoading(true);
-    window.history.pushState({ imdaecheckPostcode: true }, '');
     setPostcodeOpen(true);
   }
 
@@ -162,6 +154,7 @@ export default function BuildingModal({
           dialogRef={dialogRef}
           onEscape={() => (postcodeOpen ? closePostcode() : handleClose())}
           busy={savingBuilding}
+          inputValue={[newBuildingName, newBuildingAddress]}
           initialFocusRef={searchButtonRef}
         />
         <div className="flex items-start justify-between gap-2">

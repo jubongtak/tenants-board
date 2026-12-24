@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { X, User, Phone, Lock } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import DialogKeyboard from './DialogKeyboard';
+import PasswordInput from '../PasswordInput';
 
 export default function MyPageModal({
   showMyPageModal,
@@ -44,6 +45,8 @@ export default function MyPageModal({
           dialogRef={dialogRef}
           onEscape={onClose}
           busy={savingProfile || savingPassword || deletingAccount}
+          inputValue={[profileForm, newPassword, newPasswordConfirm]}
+          savedSignal={profileMessage.type === 'success' ? profileMessage : null}
         />
         <div className="flex items-center justify-between">
           <div>
@@ -138,8 +141,9 @@ export default function MyPageModal({
 
           <div>
             <label className="block font-semibold text-slate-700 mb-1">새 비밀번호 *</label>
-            <input
-              type="password"
+            <PasswordInput
+              aria-label="새 비밀번호"
+              autoComplete="new-password"
               placeholder="6자 이상 입력"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -150,8 +154,9 @@ export default function MyPageModal({
 
           <div>
             <label className="block font-semibold text-slate-700 mb-1">새 비밀번호 확인 *</label>
-            <input
-              type="password"
+            <PasswordInput
+              aria-label="새 비밀번호 확인"
+              autoComplete="new-password"
               placeholder="새 비밀번호 한 번 더 입력"
               value={newPasswordConfirm}
               onChange={(e) => setNewPasswordConfirm(e.target.value)}

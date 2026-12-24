@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { X, FileText, Shield } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
+import useBackLayer from '../../hooks/useBackLayer';
 
 const EFFECTIVE_DATE = '2026년 12월 17일';
 
@@ -25,6 +26,8 @@ export default function PolicyModal({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
+  useBackLayer(isOpen, onClose);
 
   if (!isOpen) return null;
 

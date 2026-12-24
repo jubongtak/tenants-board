@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import ModalNightHeader from './ModalNightHeader';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { Copy, Check, Send } from 'lucide-react';
@@ -21,7 +21,9 @@ export default function SmsModal({
 }) {
   const dialogRef = useRef(null);
   // Esc 닫기·Tab 순환·포커스 복귀 (위에 확인창이 뜨면 확인창만 반응)
-  useDialogKeyboard(dialogRef, { onEscape: onClose });
+  // 직접 고친 문구가 있을 때만 뒤로가기에서 확인 (템플릿을 고르기만 한 경우는 묻지 않음)
+  const [editedBody, setEditedBody] = useState(null);
+  useDialogKeyboard(dialogRef, { onEscape: onClose, dirty: editedBody !== null && editedBody === smsBody });
 
   if (!smsModalItem) return null;
 
@@ -131,7 +133,10 @@ export default function SmsModal({
           <textarea
             rows={6}
             value={smsBody}
-            onChange={(e) => setSmsBody(e.target.value)}
+            onChange={(e) => {
+              setSmsBody(e.target.value);
+              setEditedBody(e.target.value);
+            }}
             className="w-full px-3.5 py-2.5 text-xs leading-relaxed border border-slate-300 rounded-2xl focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           {(() => {

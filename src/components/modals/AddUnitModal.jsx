@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   ClipboardCheck,
   Pencil,
+  AlertTriangle,
 } from 'lucide-react';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
@@ -27,6 +28,11 @@ import { formatAmountInput, toAmountDigits, AMOUNT_INPUT_PROPS } from '../../uti
 import { formatDateLong } from '../../utils/dateFormat';
 import { showConfirm } from '../../utils/appDialog';
 import DialogKeyboard from './DialogKeyboard';
+import {
+  UNIT_FIELD_ERRORS,
+  NO_PAYMENT_DAY_NOTICE,
+  getMissingUnitFields,
+} from '../../utils/unitFormCheck';
 
 const DEPOSIT_STEPS = [
   { label: '+1천만', delta: 10000000 },
@@ -64,7 +70,8 @@ export default function AddUnitModal({
   onSubmit,
 }) {
   const [step, setStep] = useState(1);
-  const [stepError, setStepError] = useState('');
+  const [errorStep, setErrorStep] = useState(0); // 필수 칸 오류를 보여 줄 단계 (0 = 없음)
+  const [focusRequest, setFocusRequest] = useState(null); // { field }: 이 칸으로 이동
   const dialogRef = useRef(null);
   const unitNoInputRef = useRef(null); // 열릴 때 첫 포커스(호실 번호)
   // 열린 순간의 입력값 → 닫을 때 바뀐 게 있으면 한 번 더 물어봄 (Esc·✕ 실수로 입력이 사라지지 않게)
@@ -78,9 +85,17 @@ export default function AddUnitModal({
   useEffect(() => {
     if (showAddUnitModal) {
       setStep(1);
-      setStepError('');
+      setErrorStep(0);
     }
   }, [showAddUnitModal, newUnitForm.building_id]);
+
+  // 빈 필수 칸으로 포커스·스크롤 (단계가 바뀌면 그 단계가 그려진 뒤 실행됨)
+  useEffect(() => {
+    if (!focusRequest) return;
+    const el = dialogRef.current?.querySelector(`[data-field="${focusRequest.field}"]`);
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({ block: 'center' });
+  }, [focusRequest]);
 
   if (!showAddUnitModal) return null;
 
@@ -152,7 +167,7 @@ export default function AddUnitModal({
   }
 
   function handleSelectStatus(nextStatus) {
-    setStepError('');
+    setErrorStep(0);
     setNewUnitForm((prev) => ({
       ...prev,
       unit_status: nextStatus,
@@ -162,40 +177,36 @@ export default function AddUnitModal({
     }
   }
 
+  // 빈 필수 칸이 있으면 칸마다 바로 아래에 안내하고 첫 칸으로 이동
   function validateStep(targetStep) {
-    if (targetStep === 1) {
-      if (!newUnitForm.building_id) {
-        setStepError('건물을 선택해 주세요.');
-        return false;
-      }
-      if (!newUnitForm.unit_no.trim()) {
-        setStepError('호실 번호를 입력해 주세요. (예: 901호)');
-        return false;
-      }
-      return true;
-    }
-
-    if (targetStep === 2) {
-      if (!newUnitForm.company_name.trim()) {
-        setStepError('임차인 상호명을 입력해 주세요.');
-        return false;
-      }
-      if (!newUnitForm.tenant_name.trim()) {
-        setStepError('대표자/담당자 성명을 입력해 주세요.');
-        return false;
-      }
-      if (newUnitForm.monthly_rent === '' || Number(newUnitForm.monthly_rent) < 0) {
-        setStepError('월 임대료를 입력해 주세요.');
-        return false;
-      }
-      return true;
-    }
-
-    return true;
+    const missing = getMissingUnitFields(newUnitForm, targetStep);
+    if (missing.length === 0) return true;
+    setErrorStep(targetStep);
+    setFocusRequest({ field: missing[0] });
+    return false;
   }
 
+  // 칸을 채우면 안내가 바로 사라짐
+  const shownErrors = errorStep === step ? getMissingUnitFields(newUnitForm, step) : [];
+  const errorProps = (field) =>
+    shownErrors.includes(field)
+      ? { 'aria-invalid': true, 'aria-describedby': `add-unit-error-${field}` }
+      : {};
+  const borderClass = (field) =>
+    shownErrors.includes(field) ? 'border-red-500 ring-2 ring-red-200' : 'border-slate-300';
+  const renderError = (field) =>
+    shownErrors.includes(field) ? (
+      <p
+        id={`add-unit-error-${field}`}
+        role="alert"
+        className="mt-1.5 text-sm font-semibold text-red-600"
+      >
+        {UNIT_FIELD_ERRORS[field]}
+      </p>
+    ) : null;
+
   function handleStepTabClick(targetStep) {
-    setStepError('');
+    setErrorStep(0);
     if (targetStep > 1 && !validateStep(1)) {
       setStep(1);
       return;
@@ -210,7 +221,7 @@ export default function AddUnitModal({
   function handleNextStepClick(e) {
     e.preventDefault();
     e.stopPropagation();
-    setStepError('');
+    setErrorStep(0);
 
     if (step === 1) {
       if (!validateStep(1)) return;
@@ -246,7 +257,7 @@ export default function AddUnitModal({
   function handlePrevStepClick(e) {
     e.preventDefault();
     e.stopPropagation();
-    setStepError('');
+    setErrorStep(0);
     setStep((prev) => Math.max(1, prev - 1));
   }
 
@@ -384,12 +395,6 @@ export default function AddUnitModal({
           </div>
         )}
 
-        {stepError && (
-          <div className="text-xs font-medium text-red-600 bg-red-50 border border-red-200 px-3 py-2 rounded-xl">
-            {stepError}
-          </div>
-        )}
-
         <div className="space-y-3 text-xs">
           {/* 1단계: 건물 · 호실 · 상태 선택 */}
           {step === 1 && (
@@ -398,9 +403,11 @@ export default function AddUnitModal({
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">건물 선택 *</label>
                   <select
+                    data-field="building_id"
+                    {...errorProps('building_id')}
                     value={newUnitForm.building_id}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, building_id: e.target.value })}
-                    className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={`w-full px-3 py-2.5 text-sm border ${borderClass('building_id')} rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   >
                     {buildings.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -408,6 +415,7 @@ export default function AddUnitModal({
                       </option>
                     ))}
                   </select>
+                  {renderError('building_id')}
                 </div>
 
                 <div>
@@ -416,10 +424,13 @@ export default function AddUnitModal({
                     ref={unitNoInputRef}
                     type="text"
                     placeholder="예: 901호"
+                    data-field="unit_no"
+                    {...errorProps('unit_no')}
                     value={newUnitForm.unit_no}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_no: e.target.value })}
-                    className="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={`w-full px-3 py-2.5 text-sm border ${borderClass('unit_no')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   />
+                  {renderError('unit_no')}
                 </div>
               </div>
 
@@ -489,12 +500,15 @@ export default function AddUnitModal({
                     type="text"
                     autoFocus
                     placeholder="예: (주)샘플오피스"
+                    data-field="company_name"
+                    {...errorProps('company_name')}
                     value={newUnitForm.company_name}
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, company_name: e.target.value })
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={`w-full px-3 py-2 text-sm border ${borderClass('company_name')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   />
+                  {renderError('company_name')}
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
@@ -503,12 +517,15 @@ export default function AddUnitModal({
                   <input
                     type="text"
                     placeholder="예: 홍길동"
+                    data-field="tenant_name"
+                    {...errorProps('tenant_name')}
                     value={newUnitForm.tenant_name}
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, tenant_name: e.target.value })
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className={`w-full px-3 py-2 text-sm border ${borderClass('tenant_name')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   />
+                  {renderError('tenant_name')}
                 </div>
               </div>
 
@@ -537,6 +554,8 @@ export default function AddUnitModal({
                     매월 약정 납부일
                   </label>
                   <select
+                    data-field="payment_day"
+                    aria-label="매월 약정 납부일"
                     value={newUnitForm.payment_day}
                     onChange={(e) =>
                       setNewUnitForm({ ...newUnitForm, payment_day: e.target.value })
@@ -550,6 +569,11 @@ export default function AddUnitModal({
                       </option>
                     ))}
                   </select>
+                  {!newUnitForm.payment_day && (
+                    <p className="mt-1.5 text-sm text-amber-800 leading-snug break-keep">
+                      {NO_PAYMENT_DAY_NOTICE}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -619,11 +643,13 @@ export default function AddUnitModal({
                       {...AMOUNT_INPUT_PROPS}
                       aria-label="월 임대료 (원)"
                       placeholder="예: 350,000"
+                      data-field="monthly_rent"
+                      {...errorProps('monthly_rent')}
                       value={formatAmountInput(newUnitForm.monthly_rent)}
                       onChange={(e) =>
                         setNewUnitForm({ ...newUnitForm, monthly_rent: toAmountDigits(e.target.value) })
                       }
-                      className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className={`w-full px-3 py-2 text-sm bg-slate-50 border ${borderClass('monthly_rent')} rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
                     />
                     <button
                       type="button"
@@ -634,6 +660,7 @@ export default function AddUnitModal({
                       <span>0원</span>
                     </button>
                   </div>
+                  {renderError('monthly_rent')}
                   <div className="flex flex-wrap gap-1">
                     {RENT_STEPS.map((stepItem) => (
                       <button
@@ -1098,6 +1125,32 @@ export default function AddUnitModal({
             </div>
           )}
         </div>
+
+        {/* 저장 직전 안내: 납부일 없이도 등록은 가능 */}
+        {isLeased && step === 4 && !newUnitForm.payment_day && (
+          <div
+            data-testid="no-payment-day-notice"
+            className="flex items-start gap-2 bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-3.5 text-sm leading-relaxed break-keep"
+          >
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">매월 납부일이 정해지지 않았어요</p>
+              <p className="mt-0.5">
+                {NO_PAYMENT_DAY_NOTICE} 이대로 등록하고 나중에 호실 상세에서 정해도 됩니다.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep(2);
+                  setFocusRequest({ field: 'payment_day' });
+                }}
+                className="mt-2 min-h-[44px] px-4 bg-white border border-amber-400 text-amber-900 text-sm font-bold rounded-xl cursor-pointer"
+              >
+                납부일 정하기
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* 하단 버튼 영역 */}
         <div className="flex items-center gap-2 pt-1">

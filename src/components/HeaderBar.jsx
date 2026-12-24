@@ -33,6 +33,7 @@ import {
 import CsvExportPanel from './CsvExportPanel';
 import { THEME_OPTIONS, setThemePreference, useThemePreference } from '../utils/theme';
 import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
+import useBackLayer from '../hooks/useBackLayer';
 import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
 import BrandMark from './BrandMark';
@@ -214,6 +215,14 @@ export default function HeaderBar({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isNavDrawerOpen]);
+
+  // 휴대폰 뒤로가기: 달력·알림·메뉴 서랍만 닫음 (서랍의 설정·알림 화면에서는 첫 메뉴로)
+  useBackLayer(isMonthPickerOpen, () => setIsMonthPickerOpen(false));
+  useBackLayer(isBellOpen, () => setIsBellOpen(false));
+  useBackLayer(isNavDrawerOpen, () => {
+    if (drawerView !== 'main') setDrawerView('main');
+    else closeDrawer();
+  });
 
   function handleToggleMonthPicker() {
     if (!isMonthPickerOpen) {

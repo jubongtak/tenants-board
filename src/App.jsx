@@ -42,6 +42,8 @@ import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUserSettings, { formatBankAccountText } from './hooks/useUserSettings';
 import useUnitDetailModal from './hooks/useUnitDetailModal';
 import LandingAuthView from './components/LandingAuthView';
+import PasswordInput from './components/PasswordInput';
+import useBackLayer from './hooks/useBackLayer';
 import LoginLoadingScreen from './components/LoginLoadingScreen';
 import HeaderBar from './components/HeaderBar';
 import BuildingToolbar from './components/BuildingToolbar';
@@ -115,6 +117,7 @@ export default function App() {
   const [isPasswordResetDone, setIsPasswordResetDone] = useState(false);
 
   const [isRecoveryModalOpen, setIsRecoveryModalOpen] = useState(false);
+  useBackLayer(isRecoveryModalOpen, () => setIsRecoveryModalOpen(false));
   const [recoveryPassword, setRecoveryPassword] = useState('');
   const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
   const [savingRecoveryPassword, setSavingRecoveryPassword] = useState(false);
@@ -887,7 +890,7 @@ export default function App() {
       });
       setAuthSubmitting(false);
       if (error) {
-        setAuthError(getFriendlyAuthError(error.message, 'signup'));
+        setAuthError(getFriendlyAuthError(error, 'signup'));
         return;
       }
       if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
@@ -911,7 +914,7 @@ export default function App() {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     setAuthSubmitting(false);
     if (error) {
-      setAuthError(getFriendlyAuthError(error.message, 'login'));
+      setAuthError(getFriendlyAuthError(error, 'login'));
       return;
     }
     resetAccountScopedState();
@@ -1752,8 +1755,7 @@ export default function App() {
                   {recoveryMessage.text}
                 </div>
               )}
-              <input
-                type="password"
+              <PasswordInput
                 autoComplete="new-password"
                 placeholder="새 비밀번호 (6자 이상)"
                 value={recoveryPassword}
@@ -1761,8 +1763,7 @@ export default function App() {
                 required
                 className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
-              <input
-                type="password"
+              <PasswordInput
                 autoComplete="new-password"
                 placeholder="새 비밀번호 확인"
                 value={recoveryPasswordConfirm}
@@ -2204,8 +2205,7 @@ export default function App() {
                 {recoveryMessage.text}
               </div>
             )}
-            <input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               placeholder="새 비밀번호 (6자 이상)"
               value={recoveryPassword}
@@ -2213,8 +2213,7 @@ export default function App() {
               required
               className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
-            <input
-              type="password"
+            <PasswordInput
               autoComplete="new-password"
               placeholder="새 비밀번호 확인"
               value={recoveryPasswordConfirm}
@@ -2325,7 +2324,7 @@ export default function App() {
         newPassword={newPassword}
         setNewPassword={setNewPassword}
         newPasswordConfirm={newPasswordConfirm}
-        setNewPasswordConfirm={newPasswordConfirm}
+        setNewPasswordConfirm={setNewPasswordConfirm}
         savingPassword={savingPassword}
         passwordMessage={passwordMessage}
         deletingAccount={deletingAccount}

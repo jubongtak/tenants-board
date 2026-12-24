@@ -8,6 +8,7 @@ import {
   Plus,
   Users,
 } from 'lucide-react';
+import useBackLayer from '../hooks/useBackLayer';
 
 export default function BuildingToolbar({
   buildings,
@@ -39,6 +40,8 @@ export default function BuildingToolbar({
     }
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [isBuildingMenuOpen, setIsBuildingMenuOpen]);
+
+  useBackLayer(isBuildingMenuOpen, () => setIsBuildingMenuOpen(false));
 
   if (buildings.length === 0) {
     return (

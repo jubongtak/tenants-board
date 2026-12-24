@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { registerBackLayer } from '../utils/backLayers';
+import { showConfirm } from '../utils/appDialog';
 
 // 열린 창 순서(나중에 열린 창이 위). 키 처리는 맨 위 창 하나만 받음
 // → 호실 상세 창 위에 확인창이 뜨면 Esc는 확인창만 닫음
@@ -19,6 +21,11 @@ const FOCUSABLE =
  * - returnFocusFallback(): 원래 요소가 사라졌을 때(예: 메뉴 서랍 안 항목) 대신 포커스할 요소
  * - 여러 창이 겹치면 맨 위 창만 처리. disabled 이면 키를 건드리지 않음
  *   (예: 호실 상세 창 안의 사진 크게 보기가 열려 있을 때 그 화면의 Esc·화살표 처리를 그대로 둠)
+ * - 휴대폰 뒤로가기: Esc와 같은 동작으로 맨 위 창만 닫음 (busy 이면 무시)
+ *   입력한 내용이 있으면 닫기 전에 한 번 물어봄. 아래 둘 중 하나로 알려 줌
+ *   · dirty: 창이 직접 판단한 '입력 중' 여부
+ *   · inputValue: 입력값 묶음. 열릴 때 값과 다르면 '입력 중'. savedSignal 이 바뀌면(저장 완료) 기준을 새로 잡음
+ *   (onEscape 가 이미 직접 물어보는 창은 넘기지 않음 → 두 번 묻지 않게)
  */
 export const DIALOG_OPEN_EVENT = 'imdaecheck:dialog-open';
 
@@ -31,6 +38,9 @@ export default function useDialogKeyboard(
     disabled = false,
     restoreFocusRef = null,
     returnFocusFallback = null,
+    dirty = false,
+    inputValue = null,
+    savedSignal = null,
   } = {}
 ) {
   const onEscapeRef = useRef(onEscape);
@@ -38,12 +48,37 @@ export default function useDialogKeyboard(
   const disabledRef = useRef(disabled);
   const previousFocusRef = useRef(null);
   const fallbackRef = useRef(returnFocusFallback);
+  const inputJson = JSON.stringify(inputValue);
+  const [baseline, setBaseline] = useState({ json: inputJson, savedSignal });
+  if (baseline.savedSignal !== savedSignal) setBaseline({ json: inputJson, savedSignal });
+  const isDirty = dirty || inputJson !== baseline.json;
+  const dirtyRef = useRef(isDirty);
   useEffect(() => {
     onEscapeRef.current = onEscape;
     busyRef.current = busy;
     disabledRef.current = disabled;
     fallbackRef.current = returnFocusFallback;
+    dirtyRef.current = isDirty;
   });
+
+  // 휴대폰 뒤로가기
+  useEffect(
+    () =>
+      registerBackLayer(async () => {
+        if (busyRef.current || disabledRef.current) return;
+        if (dirtyRef.current) {
+          const ok = await showConfirm({
+            title: '입력 중인 내용이 있어요',
+            message: '창을 닫으면 저장하지 않은 내용이 사라집니다. 닫을까요?',
+            confirmLabel: '닫기',
+            cancelLabel: '계속 입력',
+          });
+          if (!ok) return;
+        }
+        onEscapeRef.current?.();
+      }),
+    []
+  );
 
   // 열릴 때 포커스 이동, 닫힐 때(언마운트) 원래 요소로 복귀
   useEffect(() => {

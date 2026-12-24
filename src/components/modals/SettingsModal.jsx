@@ -47,7 +47,7 @@ export default function SettingsModal({ userSettings, isDemoMode, onClose, onSav
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef(null);
   // Esc 닫기(저장 중 제외)·Tab 순환·닫힐 때 포커스 복귀 (사이드바에서 열면 ☰ 버튼으로)
-  useDialogKeyboard(dialogRef, { onEscape: onClose, busy: saving });
+  useDialogKeyboard(dialogRef, { onEscape: onClose, busy: saving, inputValue: form });
 
   async function handleSubmit(e) {
     e.preventDefault();

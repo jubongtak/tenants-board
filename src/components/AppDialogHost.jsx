@@ -87,15 +87,8 @@ function ConfirmDialog({ request, onDone }) {
     }
   }, [action, onDone, textMatches]);
 
-  // Esc(포커스 위치 무관, 처리 중 제외)·Tab 순환·첫 포커스(입력칸 또는 취소)·닫힐 때 포커스 복귀
+  // Esc·휴대폰 뒤로가기(포커스 위치 무관, 처리 중 제외)·Tab 순환·첫 포커스(입력칸 또는 취소)·닫힐 때 포커스 복귀
   useDialogKeyboard(dialogRef, { onEscape: cancel, busy, initialFocusRef: firstFieldRef });
-
-  // 모바일 뒤로가기: 기록(history)을 새로 쌓지 않고, 열려 있는 동안 발생한 뒤로가기는 '취소'로 처리
-  useEffect(() => {
-    const onPopState = () => cancel();
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, [cancel]);
 
   function handleKeyDown(e) {
     // 문구 입력칸에서 Enter: 일치할 때만 확인

@@ -53,7 +53,11 @@ export default function PaymentModal({
   }, []);
   const dialogRef = useRef(null);
   // Esc 닫기·Tab 순환·포커스 복귀. 저장 중에는 닫지 않음. 위에 확인창이 뜨면 확인창만 반응
-  useDialogKeyboard(dialogRef, { onEscape: onClose, busy: savingPayment });
+  useDialogKeyboard(dialogRef, {
+    onEscape: onClose,
+    busy: savingPayment,
+    inputValue: [paidDateInput, String(paidAmountInput)],
+  });
 
   if (!paymentModalItem) return null;
 

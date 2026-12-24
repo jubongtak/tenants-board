@@ -3,6 +3,8 @@ import ModalNightHeader from './ModalNightHeader';
 import PdfViewerModal from './PdfViewerModal';
 import PdfThumbnail from '../PdfThumbnail';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
+import useBackLayer from '../../hooks/useBackLayer';
+import { NO_PAYMENT_DAY_NOTICE } from '../../utils/unitFormCheck';
 import {
   X,
   Camera,
@@ -286,7 +288,21 @@ export default function UnitDetailModal({
     onEscape: visibleEditingId ? () => setEditingInspection(null) : onClose,
     busy: Boolean(savingDetail || endingLease || (visibleEditingId && savingInspectionEdit)),
     disabled: Boolean(previewInspection),
+    // 휴대폰 뒤로가기에서 확인할 '입력 중' 내용: 사진 카드 수정 중이면 그 수정분, 아니면 창 전체
+    dirty: visibleEditingId
+      ? Boolean(editInspForm.newFile) ||
+        editInspForm.title !== (editingInspection.title || '') ||
+        editInspForm.memo !== (editingInspection.memo || '') ||
+        editInspForm.stage !== (editingInspection.stage || 'move_in')
+      : Boolean(
+          (canEditData && isEditFormDirty) ||
+            photoFiles?.length ||
+            photoTitle?.trim() ||
+            photoMemo?.trim() ||
+            brokerForm?.broker_name?.trim()
+        ),
   });
+  useBackLayer(Boolean(previewInspection), () => setPreviewInspectionId(null));
 
   if (!detailUnit) return null;
 
@@ -741,6 +757,9 @@ export default function UnitDetailModal({
                     </option>
                   ))}
                 </select>
+                {canEditData && !editForm.payment_day && (
+                  <p className="mt-1.5 text-sm text-amber-800 leading-snug break-keep">{NO_PAYMENT_DAY_NOTICE}</p>
+                )}
               </div>
             </div>
 

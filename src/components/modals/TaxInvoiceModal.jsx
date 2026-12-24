@@ -27,7 +27,11 @@ function TaxInvoiceDialog({
 }) {
   const dialogRef = useRef(null);
   // Esc 닫기(기록 중 제외)·Tab 순환·닫힐 때 포커스 복귀 (다른 창과 같은 방식)
-  useDialogKeyboard(dialogRef, { onEscape: onClose, busy: submitting });
+  useDialogKeyboard(dialogRef, {
+    onEscape: onClose,
+    busy: submitting,
+    inputValue: [editableTaxEmail, issuedDateInput],
+  });
 
   return (
     <div

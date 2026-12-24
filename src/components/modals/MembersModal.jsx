@@ -29,6 +29,7 @@ function MembersDialog({
   useDialogKeyboard(dialogRef, {
     onEscape: onClose,
     busy: savingMember,
+    dirty: Boolean(memberEmailInput.trim()),
     returnFocusFallback: () => document.querySelector('button[data-nav-menu-button]'),
   });
 
