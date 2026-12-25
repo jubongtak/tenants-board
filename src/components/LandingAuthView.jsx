@@ -26,7 +26,7 @@ import PasswordInput from './PasswordInput';
 import { GUIDE_ITEMS, LANDING_EXTRA_FAQ, LANDING_TAIL_FAQ } from '../data/guide';
 import BuildingFacade from './landing/BuildingFacade';
 import { AUTH_NETWORK_ERROR_MESSAGE, isAuthNetworkError } from '../utils/leaseHelpers';
-import { BUSINESS_INFO, BUSINESS_INFO_FIELDS } from '../data/businessInfo';
+import { getBusinessInfoRows } from '../data/businessInfo';
 import {
   OAUTH_PROVIDER_LABELS,
   markOAuthPending,
@@ -80,10 +80,7 @@ const FEATURES = [
   },
 ];
 
-const businessInfoRows = BUSINESS_INFO_FIELDS.map((f) => ({
-  ...f,
-  value: String(BUSINESS_INFO[f.key] || '').trim(),
-})).filter((f) => f.value);
+const businessInfoRows = getBusinessInfoRows();
 
 // 처음 쓰는 흐름 3단계 (실제 앱 흐름: 호실·계약 등록 → 오늘 할 일 → 입금·계산서 기록)
 // 랜딩 FAQ 표시 순서: 무료/유료 → 자동화 범위 → 보안 → 휴대폰·PC → 이용 가이드 4개(월별 vs 오늘 할 일 · 선청구 vs 입금 후 · 공실 관리비 · 부동산 기록)
