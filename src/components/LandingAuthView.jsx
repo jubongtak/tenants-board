@@ -649,26 +649,12 @@ export default function LandingAuthView({
           <div className="flex items-center gap-3">
             <a
               href="/terms"
-              onClick={(e) => {
-                // 일반 클릭은 지금처럼 창으로, 새 탭·주소 복사는 /terms 페이지로
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                e.preventDefault();
-                reopenAuthAfterPolicyRef.current = null;
-                setPolicyTab('terms');
-              }}
               className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
             >
               이용약관
             </a>
             <a
               href="/privacy"
-              onClick={(e) => {
-                // 일반 클릭은 지금처럼 창으로, 새 탭·주소 복사는 /privacy 페이지로
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                e.preventDefault();
-                reopenAuthAfterPolicyRef.current = null;
-                setPolicyTab('privacy');
-              }}
               className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
             >
               개인정보 처리방침
@@ -680,7 +666,7 @@ export default function LandingAuthView({
           <address
             data-testid="landing-business-info"
             aria-label={`${APP_NAME} 사업자 정보`}
-            className="max-w-5xl mx-auto mt-3 pt-3 border-t border-slate-100 not-italic text-[13px] leading-relaxed text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5"
+            className="max-w-5xl mx-auto mt-3 pt-3 border-t border-slate-100 not-italic text-[13px] leading-relaxed text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-0.5"
           >
             {businessInfoRows.map((f) => (
               <span key={f.key} className="break-keep">
