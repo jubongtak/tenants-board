@@ -647,26 +647,32 @@ export default function LandingAuthView({
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
           <span>{APP_NAME}</span>
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
+            <a
+              href="/terms"
+              onClick={(e) => {
+                // 일반 클릭은 지금처럼 창으로, 새 탭·주소 복사는 /terms 페이지로
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
                 reopenAuthAfterPolicyRef.current = null;
                 setPolicyTab('terms');
               }}
               className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
             >
               이용약관
-            </button>
-            <button
-              type="button"
-              onClick={() => {
+            </a>
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                // 일반 클릭은 지금처럼 창으로, 새 탭·주소 복사는 /privacy 페이지로
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                e.preventDefault();
                 reopenAuthAfterPolicyRef.current = null;
                 setPolicyTab('privacy');
               }}
               className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
             >
               개인정보 처리방침
-            </button>
+            </a>
           </div>
         </div>
         {/* 사업자 정보 (카카오 비즈니스 채널 등 서비스명-사업자 연관 확인용). 값이 있는 항목만 표시 */}
@@ -678,7 +684,7 @@ export default function LandingAuthView({
           >
             {businessInfoRows.map((f) => (
               <span key={f.key} className="break-keep">
-                <span className="text-slate-400">{f.label}</span>{' '}
+                <span className="font-semibold text-slate-600">{f.label}</span>{' '}
                 {f.isEmail ? (
                   <a href={`mailto:${f.value}`} className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2">
                     {f.value}
