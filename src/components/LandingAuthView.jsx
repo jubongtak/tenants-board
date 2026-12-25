@@ -995,7 +995,7 @@ export default function LandingAuthView({
                     >
                       이용약관
                     </button>
-                    {' 및 '}
+                    (임차인 정보 처리 위탁·재위탁 포함){' 및 '}
                     <button
                       ref={privacyButtonRef}
                       type="button"
