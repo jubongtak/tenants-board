@@ -28,7 +28,7 @@
      - Supabase Auth 소스 확인: OIDC 방식은 ID 토큰만 읽어 이메일 없이 가입됨, OAuth2 방식은 사용자 정보의 최상위 `sub`·`email`만 읽어 네이버 프로필을 그대로 못 읽음
      - 권장안: OAuth2 방식 + 네이버 프로필을 `sub`·`email`·`name`으로 펴 주는 작은 Edge Function(서비스 키 불필요). 대안: OIDC 방식(이메일 없음, 같은 사람의 구글·네이버 계정 자동 연결 안 됨)
      - 필요한 것: 네이버 개발자센터 앱 등록(Client ID·Secret, 서비스 URL, Callback = Supabase 프로젝트 주소 `/auth/v1/callback`, 제공 정보 이메일 필수·이름 선택), Supabase 대시보드 제공자 등록(Secret은 대시보드에만), Edge Function 배포 승인, 네이버 검수(통과 전엔 등록한 테스트 계정만 로그인)
-     - 미확인: 네이버 OIDC 메타 정보(`nid.naver.com/.well-known/openid-configuration`)에 평평한 사용자 정보 주소가 있는지. 있으면 Edge Function 없이 OAuth2 방식만으로 가능 (클라우드 네트워크에서 차단되어 못 읽음)
+     - 확인(네이버 OIDC 메타 정보): 사용자 정보 주소가 같은 `openapi.naver.com/v1/nid/me`(감싼 형태)라 설정만으로는 이메일을 못 받음 → 권장안 A에 변환 Edge Function 필요. 범위 `openid`·`profile`, PKCE S256, 토큰 인증 `client_secret_post`, 사용자 ID는 앱마다 다름(pairwise)
 2. 다크 모드 대비 보정: 건물 카드·그리드 보기 호실 번호 글자 대비가 낮음 (QA 지적 2026-12-25, 법적 고지 브랜치와 별도로 진행)
 3. 회원탈퇴 시 올린 사진·PDF 파일 삭제 (아래 법적 고지 이어받기 참고)
 4. 유료 결제 시작 전: 전자상거래법 거래 기록 보존 기간을 처리방침에 추가
