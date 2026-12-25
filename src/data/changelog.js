@@ -404,6 +404,15 @@ export const CHANGELOG = [
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
   {
+    id: 'highlight-2026-12-25-legal-pages',
+    date: '2026-12-25',
+    tag: '안내',
+    title: '이용약관·개인정보 처리방침을 새로 정리했어요',
+    items: [
+      '데이터를 어디에 보관하는지(일본 도쿄 서버 등)와 문의처를 처리방침에 밝히고, 주소(/terms, /privacy)로 바로 열 수 있게 했어요. 화면 아래에 사업자 정보도 표시해요.',
+    ],
+  },
+  {
     id: 'highlight-2026-12-24-safer-delete-amount-buttons',
     date: '2026-12-24',
     tag: '개선',

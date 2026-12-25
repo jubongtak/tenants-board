@@ -4,7 +4,6 @@ import { APP_NAME } from '../../lib/appName';
 import useBackLayer from '../../hooks/useBackLayer';
 import LegalContent, { LEGAL_EFFECTIVE_DATE } from '../legal/LegalContent';
 
-
 export default function PolicyModal({
   isOpen,
   initialTab = 'terms',

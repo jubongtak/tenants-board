@@ -31,6 +31,6 @@ test('처리방침: 제30조① 필수 항목과 국외 이전(제28조의8②) 
   const p = html('privacy');
   for (const k of [
     '처리 목적', '보유', '파기', '제3자 제공', '처리위탁', '국외 이전', '일본', 'privacy@supabase.com', 'privacy@vercel.com',
-    '거부', '권리', '안전성 확보', '자동으로 수집', '개인정보 보호책임자', '최주경', 'imdaecheck@gmail.com', '주민등록번호',
+    '거부', '권리', '안전성 확보', '자동으로 수집', '개인정보 보호책임자', '최주경', 'imdaecheck@gmail.com', '주민등록번호', '읽은 업데이트 소식', '소셜 로그인 진행 상태',
   ]) assert.ok(p.includes(k), k);
 });
