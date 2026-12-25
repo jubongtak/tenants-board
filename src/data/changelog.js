@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-25-delete-account-files',
+    date: '2026-12-25',
+    tag: '개선',
+    title: '회원탈퇴 시 계약·현장 사진과 PDF도 함께 삭제',
+    items: [
+      '회원탈퇴하면 계정 정보와 함께 올려 둔 계약·현장 사진과 PDF 파일도 서버에서 지워져요.',
+    ],
+  },
+  {
     id: '2026-12-25-facade-number-contrast',
     date: '2026-12-25',
     tag: '개선',

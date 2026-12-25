@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import { db, enableDemoMode, disableDemoMode } from './lib/dataClient';
+import { deleteMyAccount } from './utils/accountDeletion';
 import { DEMO_SESSION } from './demo/demoSampleData';
 import {
   formatYearMonth,
@@ -751,7 +752,8 @@ export default function App() {
       requireTextLabel: '탈퇴를 확정하려면 "회원탈퇴"를 정확히 입력해 주세요.',
       action: async () => {
         setDeletingAccount(true);
-        const { error } = await db.rpc('delete_my_account');
+        // 서버 기능이 DB 탈퇴 후 Storage 사진·PDF까지 정리 (체험 모드는 메모리 데모 클라이언트로만)
+        const { error } = isDemoMode ? await db.rpc('delete_my_account') : await deleteMyAccount(supabase);
         if (error) {
           setDeletingAccount(false);
           setAccountMessage({
