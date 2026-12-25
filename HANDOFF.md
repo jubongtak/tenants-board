@@ -22,6 +22,13 @@
    - 배치: 로그인 화면 소셜 버튼 순서를 첫째 구글, 둘째 네이버, 셋째 카카오로
    - 먼저 할 일: Supabase가 네이버를 기본 지원하는지 확인한 뒤, 연동 방식과 필요한 키(네이버 개발자센터 등록 정보 등)를 **제안만** 하고 승인 후 진행. 키 값은 저장소·HANDOFF에 적지 않음
    - 네이버를 붙이면 처리방침 "소셜 로그인(카카오·구글)" 문구와 처리위탁 목록에 네이버 추가 필요
+   - **조사 결과(2026-12-25, 제안 단계·코드 변경 없음)**
+     - Supabase 기본 제공 목록에 네이버 없음 → '사용자 지정 OAuth/OIDC 제공자'(`custom:` 접두사, 무료 요금제 3개까지)로 붙여야 함 (Supabase 문서 Custom OAuth/OIDC Providers)
+     - 네이버는 OIDC 지원(issuer `https://nid.naver.com`, PKCE S256). 단 ID 토큰에 이메일·이름 없음, 프로필은 `openapi.naver.com/v1/nid/me`에서 `response` 안에 감싸서 줌 (네이버 개발 가이드 3.4.5·3.5.7)
+     - Supabase Auth 소스 확인: OIDC 방식은 ID 토큰만 읽어 이메일 없이 가입됨, OAuth2 방식은 사용자 정보의 최상위 `sub`·`email`만 읽어 네이버 프로필을 그대로 못 읽음
+     - 권장안: OAuth2 방식 + 네이버 프로필을 `sub`·`email`·`name`으로 펴 주는 작은 Edge Function(서비스 키 불필요). 대안: OIDC 방식(이메일 없음, 같은 사람의 구글·네이버 계정 자동 연결 안 됨)
+     - 필요한 것: 네이버 개발자센터 앱 등록(Client ID·Secret, 서비스 URL, Callback = Supabase 프로젝트 주소 `/auth/v1/callback`, 제공 정보 이메일 필수·이름 선택), Supabase 대시보드 제공자 등록(Secret은 대시보드에만), Edge Function 배포 승인, 네이버 검수(통과 전엔 등록한 테스트 계정만 로그인)
+     - 미확인: 네이버 OIDC 메타 정보(`nid.naver.com/.well-known/openid-configuration`)에 평평한 사용자 정보 주소가 있는지. 있으면 Edge Function 없이 OAuth2 방식만으로 가능 (클라우드 네트워크에서 차단되어 못 읽음)
 2. 다크 모드 대비 보정: 건물 카드·그리드 보기 호실 번호 글자 대비가 낮음 (QA 지적 2026-12-25, 법적 고지 브랜치와 별도로 진행)
 3. 회원탈퇴 시 올린 사진·PDF 파일 삭제 (아래 법적 고지 이어받기 참고)
 4. 유료 결제 시작 전: 전자상거래법 거래 기록 보존 기간을 처리방침에 추가
