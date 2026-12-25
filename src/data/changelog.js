@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-25-facade-number-contrast',
+    date: '2026-12-25',
+    tag: '개선',
+    title: '수납 현황 건물 그림의 호실 번호를 더 또렷하게',
+    items: [
+      '창 안 호실 번호와 층 표시 글자를 더 진하고 밝게 바꿔, 어두운 화면에서도 잘 읽혀요. 창 색과 배치는 그대로예요.',
+    ],
+  },
+  {
     id: '2026-12-24-unit-action-labels',
     date: '2026-12-24',
     tag: '개선',

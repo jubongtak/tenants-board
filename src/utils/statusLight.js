@@ -7,7 +7,7 @@ export const STATUS_LIGHT = {
   overdue: { label: '납부일 경과', fill: '#FB7185', glow: 'rgba(251,113,133,0.7)', text: '#0E1A33' },
   no_record: { label: '기록 없음', fill: '#3A4A70', glow: null, text: '#C9D4EC' },
   before_start: { label: '입주 전', fill: '#2A3A60', glow: null, text: '#A9B7D6' },
-  vacant: { label: '공실', fill: null, glow: null, text: '#7F8FB3' },
+  vacant: { label: '공실', fill: null, glow: null, text: '#A9B7D6' },
 };
 
 // 상태 key → 불빛 정보 (계약이 없으면 공실)

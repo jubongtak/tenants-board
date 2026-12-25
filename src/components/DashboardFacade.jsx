@@ -45,7 +45,7 @@ function FacadeWindow({ it, order, onSelect, isSelected }) {
     >
       <span
         className="absolute left-1.5 top-1 max-w-[calc(100%-8px)] truncate text-[13px] font-bold tabular-nums"
-        style={{ color: isVacant ? '#7F8FB3' : light.text, opacity: light.glow ? 0.75 : 1 }}
+        style={{ color: isVacant ? '#A9B7D6' : light.text }}
       >
         {String(it.unitNo || '').replace(/호$/, '')}
       </span>
@@ -183,7 +183,7 @@ export default function DashboardFacade({
               <ul className="space-y-2" aria-label={g.name ? `${g.name} 층별 호실` : '층별 호실'}>
                 {g.floors.map((f) => (
                   <li key={f.key} className="flex items-start gap-2">
-                    <span className="w-10 shrink-0 pt-3 text-[13px] font-semibold text-[#7F8FB3] tabular-nums">{f.label}</span>
+                    <span className="w-10 shrink-0 pt-3 text-[13px] font-semibold text-[#A9B7D6] tabular-nums">{f.label}</span>
                     <div className="flex-1 flex flex-wrap gap-1.5 sm:gap-2">
                       {f.units.map((u) => (
                         <FacadeWindow

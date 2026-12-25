@@ -108,7 +108,7 @@ export default function BuildingFacade() {
           <ul className="space-y-2.5" aria-label="층별 호실">
             {FLOORS.map((f) => (
               <li key={f.floor} className="flex items-center gap-2.5">
-                <span className="w-7 shrink-0 text-[13px] font-semibold text-[#7F8FB3] tabular-nums">{f.floor}</span>
+                <span className="w-7 shrink-0 text-[13px] font-semibold text-[#A9B7D6] tabular-nums">{f.floor}</span>
                 <div className={`flex-1 grid gap-2 ${f.wide ? 'grid-cols-2' : 'grid-cols-3'}`}>
                   {f.units.map((u) => {
                     const s = STATUS[u.status];
@@ -128,7 +128,7 @@ export default function BuildingFacade() {
                       >
                         <span
                           className={`absolute left-1.5 top-1 text-[13px] font-bold tabular-nums ${
-                            u.status === 'vacant' ? 'text-[#7F8FB3]' : 'text-[#0E1A33]/85'
+                            u.status === 'vacant' ? 'text-[#A9B7D6]' : 'text-[#0E1A33]'
                           }`}
                         >
                           {u.no.replace('호', '')}
