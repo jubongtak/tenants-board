@@ -404,6 +404,13 @@ export const CHANGELOG = [
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
   {
+    id: 'highlight-2026-12-25-naver-login',
+    date: '2026-12-25',
+    tag: '새 기능',
+    title: '네이버 계정으로도 로그인할 수 있어요',
+    items: ['로그인·가입 창에서 Google, 네이버, 카카오 중 편한 계정으로 바로 시작하세요.'],
+  },
+  {
     id: 'highlight-2026-12-25-legal-pages',
     date: '2026-12-25',
     tag: '안내',

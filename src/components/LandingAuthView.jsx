@@ -48,6 +48,15 @@ function GoogleLogo() {
   );
 }
 
+// 네이버 N 로고 (네이버 로그인 버튼 사용 가이드: 흰색 로고, 완성형 16px 이상, 글자보다 커야 함)
+function NaverLogo() {
+  return (
+    <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
+      <path fill="#FFFFFF" d="M16.273 12.845 7.376 0H0v24h7.726V11.156L16.624 24H24V0h-7.727v12.845Z" />
+    </svg>
+  );
+}
+
 function KakaoLogo() {
   return (
     <svg viewBox="0 0 24 24" className="w-[18px] h-[18px] shrink-0" aria-hidden="true">
@@ -241,7 +250,7 @@ export default function LandingAuthView({
   const [resetMessage, setResetMessage] = useState({ type: '', text: '' });
   const [policyTab, setPolicyTab] = useState(null); // 'terms' | 'privacy' | null
   const [agreedPolicy, setAgreedPolicy] = useState(false);
-  const [oauthStarting, setOauthStarting] = useState(''); // 'google' | 'kakao' | ''
+  const [oauthStarting, setOauthStarting] = useState(''); // 'google' | 'custom:naver' | 'kakao' | ''
   const [inAppBrowser] = useState(() => detectInAppBrowser());
 
   const emailInputRef = useRef(null);
@@ -910,6 +919,17 @@ export default function LandingAuthView({
                   >
                     <GoogleLogo />
                     <span>{oauthStarting === 'google' ? '연결 중...' : 'Google로 계속하기'}</span>
+                  </button>
+                  {/* 네이버 로그인 버튼 사용 가이드: 배경 #03A94D, 로고·글자 흰색, 로고-글자 간격 8px(gap-2)
+                      흰 글자/녹색 대비 3.09:1 → 글자를 19px 굵게(큰 글자 기준 3:1) 해서 대비 기준 충족 */}
+                  <button
+                    type="button"
+                    onClick={() => handleOAuthLogin('custom:naver')}
+                    disabled={Boolean(oauthStarting) || authSubmitting}
+                    className="theme-keep min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#03A94D] hover:brightness-95 disabled:opacity-60 text-white text-[19px] leading-6 font-bold rounded-xl transition cursor-pointer"
+                  >
+                    <NaverLogo />
+                    <span>{oauthStarting === 'custom:naver' ? '연결 중...' : '네이버로 계속하기'}</span>
                   </button>
                   <button
                     type="button"

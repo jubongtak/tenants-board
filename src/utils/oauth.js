@@ -1,9 +1,12 @@
-// Google · 카카오 소셜 로그인(OAuth) 보조 함수
+// Google · 네이버 · 카카오 소셜 로그인(OAuth) 보조 함수
+// - 네이버는 Supabase 기본 제공이 아니라 사용자 지정 제공자 'custom:naver'로 연결
+//   (프로필 변환: supabase/functions/naver-userinfo)
 // - Client Secret 등 비밀값은 Supabase 대시보드(Authentication → Providers)에만 저장하며 이 저장소에는 두지 않습니다.
 // - 여기서 쓰는 값은 이미 앱에 공개된 Supabase URL·anon key 뿐입니다.
 
 export const OAUTH_PROVIDER_LABELS = {
   google: 'Google',
+  'custom:naver': '네이버',
   kakao: '카카오',
 };
 
@@ -53,6 +56,7 @@ export function getKakaoTalkExternalOpenUrl(url) {
 }
 
 // Supabase 에서 해당 소셜 로그인이 켜져 있는지 확인 (확인 실패 시 null → 그대로 진행)
+// - 사용자 지정 제공자(custom:naver)는 이 설정 응답에 나오지 않아 항상 null → 그대로 진행
 export async function checkOAuthProviderEnabled(provider) {
   const baseUrl = import.meta.env.VITE_SUPABASE_URL;
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
