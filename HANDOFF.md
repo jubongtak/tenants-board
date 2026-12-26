@@ -44,6 +44,7 @@
 5. **[구현 완료, QA 대기] 관리비 항목별 명세** (2026-12-26)
    - 운영 DB 적용 완료 (승인 후): 새 테이블 2개 + `leases.notice_fee_items`. 적용 전후 기존 정책 35개 내용 동일·계약 7건·수납 기록 17건 그대로 확인
    - 코드: `src/utils/feeItems.js`(합계·검사·문자 줄), `src/utils/feeItemsDb.js`(저장·달별 복사), `src/components/FeeItemsEditor.jsx`, 호실 상세·호실 추가·문자 연결, 체험 모드 지원
+   - QA 지적 반영: 그 달 기록에 복사본이 없으면, 입금완료 달이거나 그 달 관리비가 현재 항목 합계와 다를 때 문자에 내역을 붙이지 않음
    - 남은 개선(선택): 항목 저장이 "지우고 다시 넣기"라 중간 실패 시 항목만 비는 경우 있음(합계는 유지, 다시 저장하면 복구)
    - PM 결정: Q1 계약 부가세 방식 그대로 / Q2 자동 배분 제외 / Q3 앱이 항목 합계로 maintenance_fee 맞춰 씀
    - SQL: `supabase/drafts/20261226_maintenance_fee_items.sql` (새 테이블 2개 + `leases.notice_fee_items` 컬럼 1개, 적용 안 함)

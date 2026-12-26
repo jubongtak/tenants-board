@@ -38,11 +38,18 @@ function sortItems(items) {
   return [...(items || [])].sort((a, b) => Number(a?.sort_order || 0) - Number(b?.sort_order || 0));
 }
 
-// 안내 문자에 넣을 항목: [항목별 내역 포함]을 켠 계약만. 그 달 기록이 있으면 그것, 없으면 계약의 현재 항목
+// 안내 문자에 넣을 항목: [항목별 내역 포함]을 켠 계약만. 그 달 기록에 복사된 항목이 있으면 그것을 씀
+// 복사본이 없으면 계약의 현재 항목은 그 달 청구액과 맞을 때만 씀
+// (입금완료 달이거나, 그 달 관리비가 현재 항목 합계와 다르면 예전 금액 문자에 새 항목이 섞이므로 붙이지 않음)
 export function pickNoticeFeeItems(lease, payment) {
   if (!lease?.notice_fee_items) return [];
   const monthItems = payment?.payment_fee_items;
-  return sortItems(monthItems?.length ? monthItems : lease.lease_fee_items);
+  if (monthItems?.length) return sortItems(monthItems);
+  if (payment) {
+    if (payment.is_paid) return [];
+    if (Number(payment.maintenance_fee || 0) !== sumFeeItems(lease.lease_fee_items)) return [];
+  }
+  return sortItems(lease.lease_fee_items);
 }
 
 const VAT_NOTE = { separate: '(부가세 별도)', inclusive: '(부가세 포함)' };

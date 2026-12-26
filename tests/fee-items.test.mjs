@@ -45,7 +45,7 @@ test('문자에 넣을 항목: 옵션을 켠 계약만, 그 달 기록 우선', 
   const lease = { notice_fee_items: true, lease_fee_items: [{ name: '현재', amount: 1, sort_order: 0 }] };
   const payment = { payment_fee_items: [{ name: '그달', amount: 2, sort_order: 0 }] };
   assert.deepEqual(pickNoticeFeeItems(lease, payment).map((i) => i.name), ['그달']);
-  assert.deepEqual(pickNoticeFeeItems(lease, { payment_fee_items: [] }).map((i) => i.name), ['현재']);
+  assert.deepEqual(pickNoticeFeeItems(lease, { is_paid: false, maintenance_fee: 1, payment_fee_items: [] }).map((i) => i.name), ['현재']);
   assert.deepEqual(pickNoticeFeeItems({ ...lease, notice_fee_items: false }, payment), []);
   assert.deepEqual(pickNoticeFeeItems(null, payment), []);
 });
@@ -68,4 +68,22 @@ test('안내 문자: 내역 줄을 넘긴 경우에만 금액 줄 아래에 붙�
     assert.ok(withLine.includes(line), key);
     assert.equal(withLine.split('\n').length, plain.split('\n').length + 1, key);
   }
+});
+
+test('문자 항목: 그 달 기록에 복사본이 없을 때 입금완료 달은 내역을 붙이지 않음', () => {
+  const lease = { notice_fee_items: true, lease_fee_items: [{ name: '공용관리비', amount: 50000 }, { name: '전기', amount: 32000 }] };
+  assert.deepEqual(pickNoticeFeeItems(lease, { is_paid: true, maintenance_fee: 150000, payment_fee_items: [] }), []);
+  assert.deepEqual(pickNoticeFeeItems(lease, { is_paid: true, maintenance_fee: 82000 }), []);
+});
+
+test('문자 항목: 미납 달도 기록의 관리비가 계약 항목 합계와 다르면 내역을 붙이지 않음', () => {
+  const lease = { notice_fee_items: true, lease_fee_items: [{ name: '공용관리비', amount: 50000 }, { name: '전기', amount: 32000 }] };
+  assert.deepEqual(pickNoticeFeeItems(lease, { is_paid: false, maintenance_fee: 150000, payment_fee_items: [] }), []);
+  assert.equal(pickNoticeFeeItems(lease, { is_paid: false, maintenance_fee: 82000, payment_fee_items: [] }).length, 2);
+});
+
+test('문자 항목: 그 달 복사본이 있으면 입금완료 달도 그 복사본을 씀', () => {
+  const lease = { notice_fee_items: true, lease_fee_items: [{ name: '현재', amount: 1 }] };
+  const payment = { is_paid: true, maintenance_fee: 2, payment_fee_items: [{ name: '그달', amount: 2 }] };
+  assert.deepEqual(pickNoticeFeeItems(lease, payment).map((i) => i.name), ['그달']);
 });
