@@ -30,7 +30,11 @@ import {
 } from '../utils/leaseHelpers';
 import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
 import { copyLeaseFeeItemsToPayments } from '../utils/feeItemsDb';
-import { FUTURE_PAYMENT_BLOCK_MESSAGE, getRecordlessMonthBlockMessage } from '../utils/actionGuards';
+import {
+  FUTURE_PAYMENT_BLOCK_MESSAGE,
+  getRecordlessMonthBlockMessage,
+  getAfterPaymentIssueGate,
+} from '../utils/actionGuards';
 
 export default function useBillingAndDashboard({
   session,
@@ -1071,23 +1075,20 @@ export default function useBillingAndDashboard({
         selectedMonth,
         todayStr
       );
-      // '입금 확인 후 발행' 호실: 입금 전이거나 미래 달이면 발행완료 기록 차단 (선청구 호실은 기존 흐름 유지)
-      const isAfterPayment = item.activeLease?.invoice_timing !== 'pre_billing';
-      const alreadyIssued = payment?.tax_invoice_status === 'issued';
-      let issueBlockReason = '';
-      if (isAfterPayment && !alreadyIssued) {
-        if (isFutureYearMonth(currentYearMonth, todayStr)) {
-          issueBlockReason = `아직 도래하지 않은 ${currentMonthLabel} 청구입니다. '입금 확인 후 발행' 호실은 해당 달 입금을 확인한 뒤에 발행완료로 기록할 수 있습니다.`;
-        } else if (!payment?.is_paid) {
-          issueBlockReason =
-            "'입금 확인 후 발행' 호실인데 아직 입금 전입니다. 입금완료로 처리한 뒤에 발행완료로 기록할 수 있습니다.";
-        }
-      }
+      // '입금 확인 후 발행' 호실: 입금액 0원·미래 달은 발행완료 기록 차단, 일부 입금은 경고 후 허용 (선청구 호실은 기존 흐름 유지)
+      const { blockReason: issueBlockReason, partial: partialIssueInfo } = getAfterPaymentIssueGate({
+        isPreBilling: item.activeLease?.invoice_timing === 'pre_billing',
+        alreadyIssued: payment?.tax_invoice_status === 'issued',
+        isFutureMonth: isFutureYearMonth(currentYearMonth, todayStr),
+        payment,
+        monthLabel: currentMonthLabel,
+      });
       setSelectedInvoiceItem({
         ...item,
         currentPayment: payment,
         preBillingInfo: preBilling,
         issueBlockReason,
+        partialIssueInfo,
         // 선청구 호실의 미래 달 기록은 막지 않고, 저장 직전 확인 창으로 한 번 더 확인
         isFutureMonth: isFutureYearMonth(currentYearMonth, todayStr),
         monthLabel: currentMonthLabel,
@@ -1288,6 +1289,24 @@ export default function useBillingAndDashboard({
           `• 예정 발행일: ${formatDateLong(preBillingInfo.scheduledIssueDate)}`,
           `• 입력한 발행일: ${formatDateLong(issuedDateInput || todayStr)}`,
           '실제 홈택스 발행일과 일치하는지 확인 후 기록해 주세요.',
+        ].join('\n'),
+        confirmLabel: '발행완료로 기록',
+        cancelLabel: '다시 확인',
+        tone: 'warning',
+      });
+      if (!ok) return;
+    }
+
+    // '입금 확인 후 발행' 호실의 일부 입금 달: 잔금 전 선발행인지 한 번 더 확인 후 기록 (입금 상태는 그대로)
+    const partialIssueInfo = selectedInvoiceItem.partialIssueInfo;
+    if (partialIssueInfo) {
+      const ok = await showConfirm({
+        title: '일부 입금 상태에서 발행 기록',
+        message: [
+          `${selectedInvoiceItem.monthLabel || '선택한 달'}은(는) 아직 일부 입금 상태입니다.`,
+          `• 입금 ${partialIssueInfo.paidAmount.toLocaleString()}원 / 청구 ${partialIssueInfo.totalAmount.toLocaleString()}원 (잔액 ${partialIssueInfo.balance.toLocaleString()}원)`,
+          `• 입력한 발행일: ${formatDateLong(issuedDateInput || todayStr)}`,
+          '잔금을 받기 전에 계산서를 먼저 발행한 경우에만 기록해 주세요. 입금 상태는 일부 입금으로 그대로 남습니다.',
         ].join('\n'),
         confirmLabel: '발행완료로 기록',
         cancelLabel: '다시 확인',

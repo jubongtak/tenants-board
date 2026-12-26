@@ -185,6 +185,18 @@ function TaxInvoiceDialog({
               {selectedInvoiceItem.issueBlockReason}
             </div>
           )}
+          {canEditData && selectedInvoiceItem.partialIssueInfo && (
+            <div
+              role="status"
+              data-testid="partial-issue-warning"
+              className="px-3.5 py-2.5 rounded-xl text-sm font-medium bg-amber-50 text-amber-800 border border-amber-200 break-keep"
+            >
+              일부 입금 상태입니다 (입금 {selectedInvoiceItem.partialIssueInfo.paidAmount.toLocaleString()}원 / 청구{' '}
+              {selectedInvoiceItem.partialIssueInfo.totalAmount.toLocaleString()}원, 잔액{' '}
+              {selectedInvoiceItem.partialIssueInfo.balance.toLocaleString()}원). 잔금을 받기 전에 계산서를 먼저 발행한
+              경우에만 기록하세요. 영수·청구 구분은 세무 대리인에게 확인해 주세요.
+            </div>
+          )}
           {canEditData && (
             <button
               type="button"

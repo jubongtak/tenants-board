@@ -1,0 +1,52 @@
+// '입금 후 발행' 호실 세금계산서 발행 기록 가드: 일부 입금은 경고 후 허용, 0원·미래 달은 잠금 유지 (실행: npm test)
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'vite';
+
+let server;
+let G;
+before(async () => {
+  server = await createServer({
+    configFile: false,
+    logLevel: 'error',
+    appType: 'custom',
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+    optimizeDeps: { noDiscovery: true },
+  });
+  G = await server.ssrLoadModule('/src/utils/actionGuards.js');
+});
+after(() => server?.close());
+
+const unpaid = { is_paid: false, paid_amount: null, total_amount: 1870000 };
+const partial = { is_paid: false, paid_amount: 900000, total_amount: 1870000 };
+const paid = { is_paid: true, paid_amount: 1870000, total_amount: 1870000 };
+const base = { isPreBilling: false, alreadyIssued: false, isFutureMonth: false, monthLabel: '12월' };
+
+test('입금액 0원이면 잠금 유지', () => {
+  const r = G.getAfterPaymentIssueGate({ ...base, payment: unpaid });
+  assert.match(r.blockReason, /아직 입금 전/);
+  assert.equal(r.partial, null);
+});
+
+test('일부 입금이면 잠그지 않고 잔액 정보로 경고', () => {
+  const r = G.getAfterPaymentIssueGate({ ...base, payment: partial });
+  assert.equal(r.blockReason, '');
+  assert.deepEqual(r.partial, { paidAmount: 900000, totalAmount: 1870000, balance: 970000 });
+});
+
+test('미래 달은 일부 입금이어도 잠금 유지', () => {
+  const r = G.getAfterPaymentIssueGate({ ...base, isFutureMonth: true, payment: partial });
+  assert.match(r.blockReason, /아직 도래하지 않은 12월/);
+  assert.equal(r.partial, null);
+});
+
+test('입금완료·이미 발행·선청구 호실은 잠금도 경고도 없음', () => {
+  for (const args of [
+    { ...base, payment: paid },
+    { ...base, alreadyIssued: true, payment: unpaid },
+    { ...base, isPreBilling: true, payment: unpaid },
+    { ...base, isPreBilling: true, payment: partial },
+  ]) {
+    assert.deepEqual(G.getAfterPaymentIssueGate(args), { blockReason: '', partial: null });
+  }
+});

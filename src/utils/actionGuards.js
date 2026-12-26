@@ -1,4 +1,5 @@
 // 상태 기반 안전 가드 모음 (문자 템플릿·미래 달 입금 등). DB 값과 상태 판정 함수 정의는 바꾸지 않는다.
+import { getPartialPaymentInfo } from './leaseHelpers';
 
 export const FUTURE_PAYMENT_BLOCK_MESSAGE =
   "미래 달 청구는 미리 입금 처리할 수 없습니다. 해당 달이 되면 [입금 완료로 기록]으로 기록해 주세요.";
@@ -48,4 +49,24 @@ const SMS_TEMPLATE_BLOCK_RULES = {
 export function getSmsTemplateBlockReason(templateKey, { isPaid = false, isTaxIssued = false } = {}) {
   const rule = SMS_TEMPLATE_BLOCK_RULES[templateKey];
   return rule ? rule({ isPaid, isTaxIssued }) : '';
+}
+
+// '입금 확인 후 발행' 호실의 세금계산서 발행완료 기록 가드 (선청구 호실·이미 발행한 달은 해당 없음)
+// - 미래 달, 입금액 0원: 잠금(blockReason)
+// - 일부 입금: 잠그지 않고 partial(입금·청구·잔액)을 돌려줘 경고 후 기록 (계산서 선발행 후 잔금 수령 예외)
+export function getAfterPaymentIssueGate({ isPreBilling, alreadyIssued, isFutureMonth, payment, monthLabel = '' }) {
+  if (isPreBilling || alreadyIssued) return { blockReason: '', partial: null };
+  if (isFutureMonth) {
+    return {
+      blockReason: `아직 도래하지 않은 ${monthLabel} 청구입니다. '입금 확인 후 발행' 호실은 해당 달 입금을 확인한 뒤에 발행완료로 기록할 수 있습니다.`,
+      partial: null,
+    };
+  }
+  if (payment?.is_paid) return { blockReason: '', partial: null };
+  const partial = getPartialPaymentInfo(payment);
+  if (partial) return { blockReason: '', partial };
+  return {
+    blockReason: "'입금 확인 후 발행' 호실인데 아직 입금 전입니다. 입금완료로 처리한 뒤에 발행완료로 기록할 수 있습니다.",
+    partial: null,
+  };
 }
