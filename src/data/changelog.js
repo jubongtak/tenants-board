@@ -4,6 +4,13 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-26-payment-amount-steps',
+    date: '2026-12-26',
+    tag: '개선',
+    title: '수납 처리 입금액 버튼 6개로 정리',
+    items: ['실제 입금액 버튼을 +10만·+5만·+1만 / -10만·-5만·-1만 두 줄로 맞추고, 머리글 날짜가 중간에서 끊기지 않게 했어요.'],
+  },
+  {
     id: '2026-12-26-inspection-upload-cleanup',
     date: '2026-12-26',
     tag: '개선',

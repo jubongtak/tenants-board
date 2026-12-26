@@ -11,9 +11,13 @@ import {
 } from '../../utils/amountInput';
 import { formatDateLong, formatMonthDay } from '../../utils/dateFormat';
 
+// 3×2: 1행 증가, 2행 감소 (0원 아래로는 내려가지 않음 · adjustPaidAmount)
 const PAID_AMOUNT_STEPS = [
   { label: '+10만', delta: 100000 },
+  { label: '+5만', delta: 50000 },
   { label: '+1만', delta: 10000 },
+  { label: '-10만', delta: -100000 },
+  { label: '-5만', delta: -50000 },
   { label: '-1만', delta: -10000 },
 ];
 
@@ -114,8 +118,16 @@ export default function PaymentModal({
           </p>
           {paymentModalItem.statusLabel && (
             <p className="text-[13px] text-[#A9B7D6] mt-0.5">
-              현재 상태 <strong className="text-white">{paymentModalItem.statusLabel}</strong>
-              {paymentModalItem.taxStatusText ? ` · ${paymentModalItem.taxStatusText}` : ''}
+              <span className="whitespace-nowrap">
+                현재 상태 <strong className="text-white">{paymentModalItem.statusLabel}</strong>
+              </span>
+              {/* 날짜(12월 5일 등)가 중간에서 끊기지 않게 계산서 문구는 한 덩어리로 줄바꿈 */}
+              {paymentModalItem.taxStatusText ? (
+                <>
+                  {' · '}
+                  <span className="whitespace-nowrap">{paymentModalItem.taxStatusText}</span>
+                </>
+              ) : null}
             </p>
           )}
         </ModalNightHeader>
