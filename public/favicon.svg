@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- 임대체크 로고 마크(BrandMark)와 같은 색: 남색 둥근 사각 + 2×2 창. 16px에서도 보이게 창을 키우고 여백을 줄임 -->
+  <rect x="0.5" y="0.5" width="31" height="31" rx="7" fill="#0E1A33" stroke="#24345C"/>
+  <rect x="5" y="5" width="10" height="10" rx="2" fill="#34D399"/>
+  <rect x="17" y="5" width="10" height="10" rx="2" fill="#FBBF24"/>
+  <rect x="5" y="17" width="10" height="10" rx="2" fill="#7DD3FC"/>
+  <rect x="17" y="17" width="10" height="10" rx="2" fill="#FB7185"/>
+</svg>

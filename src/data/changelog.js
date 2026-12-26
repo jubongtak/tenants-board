@@ -4,6 +4,13 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-26-app-icon-brandmark',
+    date: '2026-12-26',
+    tag: '개선',
+    title: '브라우저 탭·홈 화면 아이콘을 로고 모양으로',
+    items: ['브라우저 탭과 휴대폰 홈 화면 아이콘이 상단 로고와 같은 2×2 창 모양으로 바뀌었어요.'],
+  },
+  {
     id: '2026-12-26-payment-defaults-fix',
     date: '2026-12-26',
     tag: '개선',
