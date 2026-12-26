@@ -1,6 +1,6 @@
 -- =====================================================================
--- [제안 초안, 적용 안 함] 관리비 항목별 명세
--- 작성일: 2026-12-26
+-- [최종 제안, 적용 안 함 — 사용자 승인 후 STEP 0 → 1 → 2 → 3 순서로 실행] 관리비 항목별 명세
+-- 작성일: 2026-12-26 (PM 결정 반영: Q1·Q2·Q3 초안 기본값 채택)
 --
 -- 목적: 호실(계약)별 관리비를 항목(공용관리비·전기·수도 등)으로 나눠 저장·고지
 -- 원칙
@@ -16,14 +16,21 @@
 --   2) payment_fee_items  : 달별 "청구 항목" 스냅샷 (그 달 고지서에 찍힌 항목·금액)
 --      → 기본 항목을 나중에 바꿔도 지난달 고지 내역은 남는다
 --
--- PM 결정이 필요한 것 (결정 전에는 적용하지 않음)
---   Q1. 항목별 부가세: 지금처럼 계약의 부가세 방식(vat_mode)을 관리비 합계에 같이 적용할지,
---       항목마다 과세·면세를 따로 둘지 (이 초안은 "계약 방식 그대로" 기준, 항목별이면 컬럼 1개 추가)
---   Q2. 건물 공용 비용을 면적·호실 수로 나누는 배분 기능이 1차 범위에 들어가는지
---       (이 초안은 제외: 호실별로 금액을 직접 입력)
---   Q3. 항목 합계와 기존 합계 컬럼이 다를 때: 앱이 저장할 때 맞춰 쓰는 방식(초안)으로 충분한지,
---       DB에서 강제(트리거)할지
+-- PM 결정 (2026-12-26)
+--   Q1. 부가세: 계약의 부가세 방식(vat_mode)을 관리비 합계에 그대로 적용 (항목별 과세 구분 없음)
+--   Q2. 배분: 자동 배분 제외, 호실별 직접 입력
+--   Q3. 합계: 저장할 때 앱이 항목 합계로 maintenance_fee를 맞춰 씀 (DB 강제 없음)
+--   + 안내 문자: 계약별 [항목별 내역 포함] 옵션을 켠 호실만 세부 내역 표시 → leases 컬럼 1개 추가(STEP 1-3)
 -- =====================================================================
+
+
+-- ---------------------------------------------------------------------
+-- STEP 0. 적용 전 확인 (조회만): 같은 이름이 없어야 함 → 0, 0, 0
+-- ---------------------------------------------------------------------
+select
+  (select count(*) from information_schema.tables where table_schema = 'public' and table_name in ('lease_fee_items', 'payment_fee_items')) as tables_exist,
+  (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'leases' and column_name = 'notice_fee_items') as column_exists,
+  (select count(*) from pg_proc where proname = 'can_access_lease') as function_exists;
 
 
 -- ---------------------------------------------------------------------
@@ -52,6 +59,10 @@ create table public.payment_fee_items (
   created_at  timestamptz not null default now()
 );
 create index payment_fee_items_payment_id_idx on public.payment_fee_items (payment_id, sort_order);
+
+-- 1-3) 안내 문자에 항목별 내역을 넣을지 (기존 계약은 모두 false = 지금과 같은 문자)
+alter table public.leases
+  add column notice_fee_items boolean not null default false;
 
 
 -- ---------------------------------------------------------------------
@@ -122,6 +133,7 @@ order by tablename, cmd;
 -- ---------------------------------------------------------------------
 -- ROLLBACK (새로 만든 것만 지움, 기존 테이블·데이터 영향 없음)
 -- ---------------------------------------------------------------------
+-- alter table public.leases drop column if exists notice_fee_items;
 -- drop table if exists public.payment_fee_items;
 -- drop table if exists public.lease_fee_items;
 -- drop function if exists public.can_access_lease(uuid, boolean);
