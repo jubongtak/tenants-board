@@ -428,6 +428,8 @@ export default function useUnitDetailModal({
 
         const { error: insertError } = await db.from('unit_inspections').insert(rowsToInsert);
         if (insertError) {
+          // DB 저장 실패 시 방금 올린 파일은 정리 (사진 교체 실패 때와 같은 처리)
+          await removeInspectionFiles(rowsToInsert.map((row) => row.photo_url));
           showNotice('사진 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
           return false;
         }

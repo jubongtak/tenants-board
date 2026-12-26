@@ -4,6 +4,7 @@
 // - 화면 표시는 1시간짜리 서명 URL(createSignedUrls)을 사용하고, 서명이 불가능한 전환 기간에만 공개 URL로 대체합니다.
 import { db } from '../lib/dataClient';
 import { isPdfStoragePath } from './photoUpload';
+import { removeFilesFromBucket } from './inspectionFileCleanup';
 
 export const INSPECTION_BUCKET = 'unit-inspections';
 export const SIGNED_URL_EXPIRES_IN = 60 * 60; // 1시간
@@ -108,12 +109,7 @@ export async function attachSignedPhotoUrls(rows) {
 }
 
 // Storage 파일 삭제 (DB 행 삭제·사진 교체가 성공한 뒤 호출). 실패해도 화면 흐름은 막지 않음
+// - 오류 없이 일부만 지워진 경우도 남은 개수(missing)로 알려 줌
 export async function removeInspectionFiles(paths) {
-  const targets = [...new Set((paths || []).filter(Boolean))];
-  if (targets.length === 0) return { error: null };
-  const { error } = await db.storage.from(INSPECTION_BUCKET).remove(targets);
-  if (error && typeof console !== 'undefined') {
-    console.warn('사진 파일 정리에 실패했습니다.', error.message || error);
-  }
-  return { error: error || null };
+  return removeFilesFromBucket(db.storage.from(INSPECTION_BUCKET), paths);
 }

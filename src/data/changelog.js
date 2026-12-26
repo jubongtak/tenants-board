@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-26-inspection-upload-cleanup',
+    date: '2026-12-26',
+    tag: '개선',
+    title: '사진 저장 실패 시 올라간 파일 정리',
+    items: [
+      '계약·현장 사진을 올렸는데 기록 저장에 실패하면, 방금 올라간 파일을 서버에 남기지 않고 지워요.',
+    ],
+  },
+  {
     id: '2026-12-25-delete-account-files',
     date: '2026-12-25',
     tag: '개선',
