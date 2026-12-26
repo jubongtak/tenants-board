@@ -23,7 +23,10 @@ import {
   Info,
   Download,
   RefreshCw,
+  Lock,
 } from 'lucide-react';
+import FeeItemsEditor from '../FeeItemsEditor';
+import { sumFeeItems } from '../../utils/feeItems';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
   getInspectionStageLabel,
@@ -313,6 +316,7 @@ export default function UnitDetailModal({
   // - 금액을 지우거나 0원 버튼으로 잠깐 0이 돼도 입력칸이 사라지지 않게 함
   // - 저장된 관리비가 0원인 계약은 창을 열 때 체크된 상태로 시작(useUnitDetailModal)
   const isDirectMaint = Boolean(editForm.direct_maintenance_fee);
+  const hasFeeItems = (editForm.fee_items || []).length > 0;
   const isPreBilling = editForm.invoice_timing === 'pre_billing';
   // 공실(진행 중 계약 없음): 관리비는 임대인 부담. 금액은 계약(leases)에만 저장되므로 입력란 없이 안내만 표시
   const isVacantUnit = !detailUnit.activeLease;
@@ -384,6 +388,15 @@ export default function UnitDetailModal({
     setEditForm((prev) => ({
       ...prev,
       [field]: 0,
+    }));
+  }
+
+  // 항목이 있으면 총액은 항목 합계로 자동 계산 (모두 지우면 마지막 합계를 총액으로 남김)
+  function handleFeeItemsChange(nextItems) {
+    setEditForm((prev) => ({
+      ...prev,
+      fee_items: nextItems,
+      maintenance_fee: nextItems.length ? sumFeeItems(nextItems) : prev.maintenance_fee,
     }));
   }
 
@@ -1077,7 +1090,13 @@ export default function UnitDetailModal({
                   </span>
                 </div>
 
-                {!isDirectMaint && (
+                {!isDirectMaint && hasFeeItems && (
+                  <p className="min-h-[44px] flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded-lg">
+                    <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>항목 합계로 자동 계산 · {formatAmountInput(editForm.maintenance_fee || 0)}원</span>
+                  </p>
+                )}
+                {!isDirectMaint && !hasFeeItems && (
                   <>
                     <div className="flex items-center gap-1.5">
                       <input
@@ -1125,16 +1144,31 @@ export default function UnitDetailModal({
                   </>
                 )}
 
+                {!isDirectMaint && (
+                  <FeeItemsEditor
+                    key={detailUnit.id}
+                    items={editForm.fee_items || []}
+                    onChange={handleFeeItemsChange}
+                    noticeEnabled={editForm.notice_fee_items}
+                    onNoticeChange={(checked) => setEditForm((prev) => ({ ...prev, notice_fee_items: checked }))}
+                    canEdit={canEditData}
+                    currentTotal={editForm.maintenance_fee}
+                  />
+                )}
+
                 <label className="min-h-[44px] flex items-center gap-2 pt-0.5 cursor-pointer">
                   <input
                     type="checkbox"
-                    disabled={!canEditData}
+                    disabled={!canEditData || hasFeeItems}
                     checked={isDirectMaint}
                     onChange={handleToggleDirectMaint}
                     className="w-5 h-5 shrink-0 rounded text-blue-600"
                   />
                   <span className="text-sm font-medium text-slate-600">
                     임차인 직접 납부 (0원) — 관리비 별도 청구·수납 없음
+                    {hasFeeItems && canEditData && (
+                      <span className="block text-[12px] text-slate-500">항목을 지우면 선택할 수 있어요</span>
+                    )}
                   </span>
                 </label>
               </div>

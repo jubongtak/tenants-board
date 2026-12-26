@@ -28,7 +28,13 @@ function joinUnits(tables, rows) {
       .map((lease) => ({
         ...lease,
         tenants: tables.tenants.find((t) => t.id === lease.tenant_id) || null,
-        rent_invoices_payments: tables.rent_invoices_payments.filter((p) => p.lease_id === lease.id),
+        lease_fee_items: (tables.lease_fee_items || []).filter((f) => f.lease_id === lease.id),
+        rent_invoices_payments: tables.rent_invoices_payments
+          .filter((p) => p.lease_id === lease.id)
+          .map((p) => ({
+            ...p,
+            payment_fee_items: (tables.payment_fee_items || []).filter((f) => f.payment_id === p.id),
+          })),
       })),
   }));
 }
@@ -38,8 +44,8 @@ function cascadeDelete(tables, table, removedRows) {
   const ids = new Set(removedRows.map((r) => r.id));
   if (ids.size === 0) return;
   const removeWhere = (t, pred) => {
-    const removed = tables[t].filter(pred);
-    tables[t] = tables[t].filter((r) => !pred(r));
+    const removed = (tables[t] || []).filter(pred);
+    tables[t] = (tables[t] || []).filter((r) => !pred(r));
     cascadeDelete(tables, t, removed);
   };
   if (table === 'buildings') {
@@ -51,6 +57,9 @@ function cascadeDelete(tables, table, removedRows) {
     removeWhere('broker_listings', (b) => ids.has(b.unit_id));
   } else if (table === 'leases') {
     removeWhere('rent_invoices_payments', (p) => ids.has(p.lease_id));
+    removeWhere('lease_fee_items', (f) => ids.has(f.lease_id));
+  } else if (table === 'rent_invoices_payments') {
+    removeWhere('payment_fee_items', (f) => ids.has(f.payment_id));
   }
 }
 

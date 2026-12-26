@@ -1,5 +1,7 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { db } from '../lib/dataClient';
+import { sumFeeItems, validateFeeItems } from '../utils/feeItems';
+import { saveLeaseFeeItems, savePaymentFeeItems } from '../utils/feeItemsDb';
 import { showNotice, showConfirm } from '../utils/appDialog';
 import {
   INSPECTION_BUCKET,
@@ -149,6 +151,11 @@ export default function useUnitDetailModal({
         monthly_rent: item.activeLease?.monthly_rent || 0,
         maintenance_fee: currentMaint,
         direct_maintenance_fee: currentMaint === 0,
+        // 관리비 항목별 내역 (있으면 총액은 항목 합계로 자동 계산)
+        fee_items: [...(item.activeLease?.lease_fee_items || [])]
+          .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
+          .map(({ name, amount, is_variable }) => ({ name, amount: Number(amount || 0), is_variable: Boolean(is_variable) })),
+        notice_fee_items: Boolean(item.activeLease?.notice_fee_items),
         vat_mode: item.activeLease?.vat_mode || 'separate',
         invoice_timing: item.activeLease?.invoice_timing || 'after_payment',
         invoice_issue_day: item.activeLease?.invoice_issue_day
@@ -197,6 +204,15 @@ export default function useUnitDetailModal({
         }
       }
 
+      const feeItems = detailUnit.activeLease?.id && !editForm.direct_maintenance_fee ? editForm.fee_items || [] : [];
+      const feeItemsError = validateFeeItems(feeItems);
+      if (feeItemsError) {
+        showNotice(feeItemsError);
+        return false;
+      }
+      const feeItemsChanged =
+        JSON.stringify(feeItems) !== JSON.stringify(editFormBaseline?.fee_items || []);
+
       setSavingDetail(true);
 
       try {
@@ -228,8 +244,11 @@ export default function useUnitDetailModal({
 
         if (detailUnit.activeLease?.id) {
           const newRent = Number(editForm.monthly_rent || 0);
+          // 항목이 있으면 합계를 항목 합계로 맞춰 씀 (DB 강제 없음)
           const newMaint = editForm.direct_maintenance_fee
             ? 0
+            : feeItems.length
+            ? sumFeeItems(feeItems)
             : Number(editForm.maintenance_fee || 0);
           const newVatMode = editForm.vat_mode || 'separate';
           const newInvoiceTiming =
@@ -247,6 +266,7 @@ export default function useUnitDetailModal({
               tenant_phone: editForm.tenant_phone.trim() || null,
               monthly_rent: newRent,
               maintenance_fee: newMaint,
+              notice_fee_items: feeItems.length > 0 && Boolean(editForm.notice_fee_items),
               vat_mode: newVatMode,
               invoice_timing: newInvoiceTiming,
               invoice_issue_day: newInvoiceIssueDay,
@@ -270,6 +290,17 @@ export default function useUnitDetailModal({
           if (leaseErr) {
             showNotice('계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
             return false;
+          }
+          if (feeItemsChanged) {
+            const { error: feeErr } = await saveLeaseFeeItems(
+              detailUnit.activeLease.id,
+              detailUnit.user_id || detailUnit.buildings?.user_id,
+              feeItems
+            );
+            if (feeErr) {
+              showNotice('관리비 항목을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+              return false;
+            }
           }
 
           if (detailUnit.currentPayment && !detailUnit.currentPayment.is_paid) {
@@ -306,6 +337,18 @@ export default function useUnitDetailModal({
               showNotice('청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
               return false;
             }
+            // 이번 달(미납) 고지 내역도 같은 항목으로 맞춤
+            if (feeItemsChanged) {
+              const { error: payFeeErr } = await savePaymentFeeItems(
+                detailUnit.currentPayment.id,
+                detailUnit.currentPayment.user_id || detailUnit.user_id || detailUnit.buildings?.user_id,
+                feeItems
+              );
+              if (payFeeErr) {
+                showNotice('이번 달 관리비 내역을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+                return false;
+              }
+            }
           }
         }
 
@@ -321,7 +364,7 @@ export default function useUnitDetailModal({
         setSavingDetail(false);
       }
     },
-    [detailUnit, canEditData, editForm, currentYearMonth, todayStr, fetchDashboardData, showToast]
+    [detailUnit, canEditData, editForm, editFormBaseline, currentYearMonth, todayStr, fetchDashboardData, showToast]
   );
 
   const handleEndLeaseToVacant = useCallback(async () => {
@@ -697,7 +740,7 @@ export default function useUnitDetailModal({
   // 사용자가 고친 값이 있는지 (숫자·문자 차이는 문자열로 맞춰 비교, 내부 표시용 term_dirty 는 제외)
   const isEditFormDirty = useMemo(() => {
     if (!editFormBaseline) return false;
-    const norm = (v) => (v == null ? '' : typeof v === 'boolean' ? String(v) : String(v));
+    const norm = (v) => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
     const keys = new Set([...Object.keys(editForm || {}), ...Object.keys(editFormBaseline)]);
     keys.delete('term_dirty');
     for (const key of keys) {

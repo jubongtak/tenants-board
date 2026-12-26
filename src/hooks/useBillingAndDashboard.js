@@ -26,6 +26,7 @@ import {
   formatPartialBalanceText,
 } from '../utils/leaseHelpers';
 import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
+import { copyLeaseFeeItemsToPayments } from '../utils/feeItemsDb';
 import { FUTURE_PAYMENT_BLOCK_MESSAGE, getRecordlessMonthBlockMessage } from '../utils/actionGuards';
 
 export default function useBillingAndDashboard({
@@ -119,6 +120,8 @@ export default function useBillingAndDashboard({
             next_rent_effective_date,
             next_rent_agreed,
             special_terms,
+            notice_fee_items,
+            lease_fee_items ( id, name, amount, is_variable, sort_order ),
             tenants (
               id,
               tenant_name,
@@ -142,7 +145,8 @@ export default function useBillingAndDashboard({
               total_amount,
               tax_invoice_status,
               tax_invoice_issued_date,
-              tax_invoice_billed_date
+              tax_invoice_billed_date,
+              payment_fee_items ( id, name, amount, sort_order )
             )
           )
         `),
@@ -710,6 +714,8 @@ export default function useBillingAndDashboard({
         .single();
 
       if (error || !data) return null;
+      // 관리비 항목이 있으면 이번 달 기록에 복사 (실패해도 청구는 진행)
+      await copyLeaseFeeItemsToPayments([data], { [item.activeLease.id]: item.activeLease.lease_fee_items });
       return data;
     },
     [session?.user?.id, currentYearMonth, todayStr, buildNewPaymentRow]
@@ -752,7 +758,11 @@ export default function useBillingAndDashboard({
       };
     });
 
-    const { error } = await db.from('rent_invoices_payments').insert(rows);
+    const { data: insertedRows, error } = await db.from('rent_invoices_payments').insert(rows).select('id, lease_id, user_id');
+    if (!error) {
+      const itemsByLease = Object.fromEntries(targets.map((item) => [item.activeLease.id, item.activeLease.lease_fee_items]));
+      await copyLeaseFeeItemsToPayments(insertedRows, itemsByLease);
+    }
     bulkProcessingRef.current = false;
     setBulkProcessing(false);
     if (error) {
@@ -1304,11 +1314,16 @@ export default function useBillingAndDashboard({
       const draftRow = { ...selectedInvoiceItem.currentPayment };
       delete draftRow.id;
       delete draftRow.isDraft;
-      ({ error } = await db
+      let insertedRow = null;
+      ({ data: insertedRow, error } = await db
         .from('rent_invoices_payments')
         .insert({ ...draftRow, ...issuedFields })
         .select()
         .single());
+      if (!error && insertedRow) {
+        const lease = selectedInvoiceItem.activeLease;
+        await copyLeaseFeeItemsToPayments([insertedRow], { [lease?.id]: lease?.lease_fee_items });
+      }
       if (error) {
         // 그 사이 다른 기기·일괄 생성으로 같은 달 행이 먼저 생긴 경우(유일 제약): 덮어쓰지 않고 최신 기록을 다시 불러옴
         const { data: latest } = await db

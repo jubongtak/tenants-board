@@ -1,0 +1,71 @@
+// 관리비 항목별 내역 (실행: npm test)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  FEE_ITEMS_MAX,
+  sumFeeItems,
+  validateFeeItems,
+  normalizeFeeItems,
+  buildFeeItemsSmsLine,
+  pickNoticeFeeItems,
+} from '../src/utils/feeItems.js';
+
+test('합계는 금액을 더하고, 빈 값·음수는 0으로 본다', () => {
+  assert.equal(sumFeeItems([{ amount: 50000 }, { amount: '32,000' }, { amount: '' }]), 82000);
+  assert.equal(sumFeeItems([]), 0);
+  assert.equal(sumFeeItems(null), 0);
+  assert.equal(sumFeeItems([{ amount: -5 }]), 0);
+});
+
+test('검사: 이름 비었음·30자 초과·10개 초과면 안내 문구', () => {
+  assert.equal(validateFeeItems([{ name: '공용관리비', amount: 50000 }]), null);
+  assert.match(validateFeeItems([{ name: '  ', amount: 1 }]), /항목 이름/);
+  assert.match(validateFeeItems([{ name: 'ㄱ'.repeat(31), amount: 1 }]), /30자/);
+  const many = Array.from({ length: FEE_ITEMS_MAX + 1 }, (_, i) => ({ name: `항목${i}`, amount: 1 }));
+  assert.match(validateFeeItems(many), /10개/);
+  assert.equal(validateFeeItems([]), null);
+});
+
+test('저장용 정리: 이름 앞뒤 공백 제거, 금액 정수, 순서 번호', () => {
+  assert.deepEqual(normalizeFeeItems([{ name: ' 전기 ', amount: '32,000', is_variable: true }, { name: '수도', amount: 0 }]), [
+    { name: '전기', amount: 32000, is_variable: true, sort_order: 0 },
+    { name: '수도', amount: 0, is_variable: false, sort_order: 1 },
+  ]);
+});
+
+test('문자 내역 줄: 부가세 방식에 따라 괄호 문구', () => {
+  const items = [{ name: '공용관리비', amount: 50000 }, { name: '전기', amount: 32000 }];
+  assert.equal(buildFeeItemsSmsLine(items, 'separate'), '• 관리비 내역(부가세 별도): 공용관리비 50,000원 · 전기 32,000원');
+  assert.equal(buildFeeItemsSmsLine(items, 'inclusive'), '• 관리비 내역(부가세 포함): 공용관리비 50,000원 · 전기 32,000원');
+  assert.equal(buildFeeItemsSmsLine(items, 'exempt'), '• 관리비 내역: 공용관리비 50,000원 · 전기 32,000원');
+  assert.equal(buildFeeItemsSmsLine([], 'separate'), null);
+});
+
+test('문자에 넣을 항목: 옵션을 켠 계약만, 그 달 기록 우선', () => {
+  const lease = { notice_fee_items: true, lease_fee_items: [{ name: '현재', amount: 1, sort_order: 0 }] };
+  const payment = { payment_fee_items: [{ name: '그달', amount: 2, sort_order: 0 }] };
+  assert.deepEqual(pickNoticeFeeItems(lease, payment).map((i) => i.name), ['그달']);
+  assert.deepEqual(pickNoticeFeeItems(lease, { payment_fee_items: [] }).map((i) => i.name), ['현재']);
+  assert.deepEqual(pickNoticeFeeItems({ ...lease, notice_fee_items: false }, payment), []);
+  assert.deepEqual(pickNoticeFeeItems(null, payment), []);
+});
+
+test('문자에 넣을 항목은 순서 번호대로 정렬', () => {
+  const lease = { notice_fee_items: true, lease_fee_items: [{ name: 'B', amount: 1, sort_order: 1 }, { name: 'A', amount: 1, sort_order: 0 }] };
+  assert.deepEqual(pickNoticeFeeItems(lease, null).map((i) => i.name), ['A', 'B']);
+});
+
+test('안내 문자: 내역 줄을 넘긴 경우에만 금액 줄 아래에 붙고, 없으면 문구가 그대로', async () => {
+  const { SMS_TEMPLATES } = await import('../src/utils/leaseHelpers.js');
+  const base = { unitNo: '101호', companyName: '가나', monthLabel: '12월', totalAmount: 1100000, maintenanceFee: 100000, payDay: 10 };
+  const line = '• 관리비 내역(부가세 별도): 공용관리비 50,000원 · 전기 50,000원';
+  for (const key of ['upcoming', 'pre_billing', 'overdue', 'paid_tax']) {
+    const tmpl = SMS_TEMPLATES.find((t) => t.key === key);
+    const plain = tmpl.build(base);
+    const withLine = tmpl.build({ ...base, feeItemsLine: line });
+    assert.equal(tmpl.build({ ...base, feeItemsLine: null }), plain, key);
+    assert.ok(!plain.includes('관리비 내역'), key);
+    assert.ok(withLine.includes(line), key);
+    assert.equal(withLine.split('\n').length, plain.split('\n').length + 1, key);
+  }
+});

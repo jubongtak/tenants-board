@@ -431,6 +431,15 @@ export const CHANGELOG = [
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
   {
+    id: 'highlight-2026-12-26-fee-items',
+    date: '2026-12-26',
+    tag: '새 기능',
+    title: '관리비를 항목별로 나눠 적을 수 있어요',
+    items: [
+      '호실 상세에서 [항목별 내역 추가]를 누르면 공용관리비·전기 등으로 나눠 적고 합계는 자동 계산돼요. 원하는 호실만 안내 문자에 내역을 넣을 수 있어요.',
+    ],
+  },
+  {
     id: 'highlight-2026-12-25-naver-login',
     date: '2026-12-25',
     tag: '새 기능',

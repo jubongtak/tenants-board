@@ -8,7 +8,10 @@ import {
   ClipboardCheck,
   Pencil,
   AlertTriangle,
+  Lock,
 } from 'lucide-react';
+import FeeItemsEditor from '../FeeItemsEditor';
+import { sumFeeItems } from '../../utils/feeItems';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
   getTermEndDateStr,
@@ -126,6 +129,16 @@ export default function AddUnitModal({
   const isLeased = newUnitForm.unit_status === 'leased';
   const isPreBilling = newUnitForm.invoice_timing === 'pre_billing';
   const isDirectMaint = Boolean(newUnitForm.direct_maintenance_fee);
+  const hasFeeItems = (newUnitForm.fee_items || []).length > 0;
+
+  // 항목이 있으면 총액은 항목 합계로 자동 계산 (모두 지우면 마지막 합계를 총액으로 남김)
+  function handleFeeItemsChange(nextItems) {
+    setNewUnitForm((prev) => ({
+      ...prev,
+      fee_items: nextItems,
+      maintenance_fee: nextItems.length ? String(sumFeeItems(nextItems)) : prev.maintenance_fee,
+    }));
+  }
   const totalSteps = isLeased ? 5 : 1;
 
   const selectedBuilding = buildings.find((b) => b.id === newUnitForm.building_id);
@@ -669,7 +682,13 @@ export default function AddUnitModal({
                     </span>
                   </div>
 
-                  {!isDirectMaint && (
+                  {!isDirectMaint && hasFeeItems && (
+                    <p className="min-h-[44px] flex items-center gap-1.5 px-3 py-2 text-sm font-semibold text-slate-600 bg-slate-100 border border-slate-200 rounded-lg">
+                      <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span>항목 합계로 자동 계산 · {formatAmountInput(newUnitForm.maintenance_fee || 0)}원</span>
+                    </p>
+                  )}
+                  {!isDirectMaint && !hasFeeItems && (
                     <>
                       <div className="flex items-center gap-1.5">
                         <input
@@ -713,15 +732,29 @@ export default function AddUnitModal({
                     </>
                   )}
 
+                  {!isDirectMaint && (
+                    <FeeItemsEditor
+                      items={newUnitForm.fee_items || []}
+                      onChange={handleFeeItemsChange}
+                      noticeEnabled={newUnitForm.notice_fee_items}
+                      onNoticeChange={(checked) => setNewUnitForm((prev) => ({ ...prev, notice_fee_items: checked }))}
+                      currentTotal={newUnitForm.maintenance_fee}
+                    />
+                  )}
+
                   <label className="min-h-[44px] flex items-center gap-2 pt-0.5 cursor-pointer">
                     <input
                       type="checkbox"
+                      disabled={hasFeeItems}
                       checked={isDirectMaint}
                       onChange={handleToggleDirectMaintenance}
                       className="w-5 h-5 shrink-0 rounded text-blue-600"
                     />
                     <span className="text-sm font-medium text-slate-600">
                       임차인 직접 납부 (0원) — 관리비 별도 청구·수납 없음
+                      {hasFeeItems && (
+                        <span className="block text-[12px] text-slate-500">항목을 지우면 선택할 수 있어요</span>
+                      )}
                     </span>
                   </label>
                 </div>

@@ -74,6 +74,8 @@ import GettingStartedCard from './components/GettingStartedCard';
 import GuideModal from './components/modals/GuideModal';
 import ChangelogModal from './components/modals/ChangelogModal';
 import { LATEST_CHANGELOG_ID } from './data/changelog';
+import { sumFeeItems, validateFeeItems, buildFeeItemsSmsLine, pickNoticeFeeItems } from './utils/feeItems';
+import { saveLeaseFeeItems, copyLeaseFeeItemsToPayments } from './utils/feeItemsDb';
 import { readLastSeenChangelogId, writeLastSeenChangelogId } from './utils/changelogSeen';
 import { getOnboardingStatus, setOnboardingStatus } from './utils/onboarding';
 import TodayTaskListModal from './components/modals/TodayTaskListModal';
@@ -1197,8 +1199,14 @@ export default function App() {
         : '';
     // 일부 입금이 있으면 문자에 청구 금액·입금 확인·남은 금액 3줄로 표시
     const partialPaidAmount = getPartialPaymentInfo(item.currentPayment)?.paidAmount || 0;
+    // [항목별 내역 포함]을 켠 호실만 관리비 내역 한 줄 (그 달 기록 우선, 없으면 계약의 현재 항목)
+    const feeItemsLine = buildFeeItemsSmsLine(
+      pickNoticeFeeItems(item.activeLease, item.currentPayment),
+      item.activeLease?.vat_mode || 'separate'
+    );
     setSmsModalItem({
       ...item,
+      feeItemsLine,
       computedTotalAmount: totalAmount,
       partialPaidAmount,
       computedMaintenanceFee: displayedMaint,
@@ -1221,6 +1229,7 @@ export default function App() {
         overdueDays: schedule?.overdueDays || 0,
         bankAccount: formatBankAccountText(userSettings),
         partialPaidAmount,
+        feeItemsLine,
       })
     );
     setSmsCopied(false);
@@ -1253,6 +1262,7 @@ export default function App() {
         overdueDays: smsModalItem.scheduleInfo?.overdueDays || 0,
         bankAccount: formatBankAccountText(userSettings),
         partialPaidAmount: smsModalItem.partialPaidAmount || 0,
+        feeItemsLine: smsModalItem.feeItemsLine || null,
       })
     );
     setSmsCopied(false);
@@ -1301,6 +1311,14 @@ export default function App() {
   async function handleCreateUnitAndLease(e) {
     e.preventDefault();
     if (!dataSession?.user?.id || !newUnitForm.building_id || !newUnitForm.unit_no.trim()) return;
+    const feeItemsError =
+      newUnitForm.unit_status === 'leased' && !newUnitForm.direct_maintenance_fee
+        ? validateFeeItems(newUnitForm.fee_items)
+        : null;
+    if (feeItemsError) {
+      showNotice(feeItemsError);
+      return;
+    }
     setSavingNewUnit(true);
 
     const targetBuilding = buildings.find((b) => b.id === newUnitForm.building_id);
@@ -1350,8 +1368,12 @@ export default function App() {
       }
 
       const rentAmount = Number(newUnitForm.monthly_rent || 0);
+      const newFeeItems = newUnitForm.direct_maintenance_fee ? [] : newUnitForm.fee_items || [];
+      // 관리비 항목이 있으면 합계를 항목 합계로 맞춰 씀
       const maintFee = newUnitForm.direct_maintenance_fee
         ? 0
+        : newFeeItems.length
+        ? sumFeeItems(newFeeItems)
         : Number(newUnitForm.maintenance_fee || 0);
       const vatMode = newUnitForm.vat_mode || 'separate';
       const contractStart = newUnitForm.contract_date || todayStr;
@@ -1387,6 +1409,7 @@ export default function App() {
           tenant_phone: newUnitForm.tenant_phone.trim() || null,
           monthly_rent: rentAmount,
           maintenance_fee: maintFee,
+          notice_fee_items: newFeeItems.length > 0 && Boolean(newUnitForm.notice_fee_items),
           vat_mode: vatMode,
           invoice_timing: invoiceTiming,
           invoice_issue_day: invoiceIssueDay,
@@ -1401,10 +1424,15 @@ export default function App() {
         return;
       }
 
+      if (newFeeItems.length) {
+        const { error: feeErr } = await saveLeaseFeeItems(leaseRow.id, ownerUserId, newFeeItems);
+        if (feeErr) showNotice('호실은 등록되었지만 관리비 항목을 저장하지 못했습니다. 호실 상세에서 다시 입력해 주세요.');
+      }
+
       // 선택한 달이 입주 전이면 청구를 만들지 않음 (입주한 달부터 청구 생성)
       if (!isBeforeLeaseStart(leaseRow, currentYearMonth)) {
         const billed = calcBillingAmounts({ rent: rentAmount, maintenanceFee: maintFee, vatMode });
-        await db.from('rent_invoices_payments').insert({
+        const { data: newPayment } = await db.from('rent_invoices_payments').insert({
           user_id: ownerUserId,
           lease_id: leaseRow.id,
           year_month: currentYearMonth,
@@ -1416,7 +1444,8 @@ export default function App() {
           maintenance_fee: maintFee,
           total_amount: billed.totalAmount,
           tax_invoice_status: 'unissued',
-        });
+        }).select('id, lease_id, user_id').single();
+        if (newPayment) await copyLeaseFeeItemsToPayments([newPayment], { [leaseRow.id]: newFeeItems });
       }
     }
 
