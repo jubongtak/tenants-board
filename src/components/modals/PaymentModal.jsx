@@ -233,19 +233,20 @@ export default function PaymentModal({
               ))}
             </div>
 
-            <div className="flex items-center justify-between text-[13px] pt-0.5">
-              <span className="text-slate-500">청구액 대비 차이</span>
+            {/* 좁은 폭에서 단어 중간이 끊기지 않게: 라벨은 한 줄 고정, 오른쪽 문구는 단어 단위로 줄바꿈 */}
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px] pt-0.5">
+              <span className="shrink-0 whitespace-nowrap text-slate-500">청구액 대비 차이</span>
               {diffAmount === 0 ? (
-                <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                <span className="inline-flex items-center gap-1 break-keep text-right font-semibold text-emerald-700">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>청구액과 일치</span>
                 </span>
               ) : diffAmount > 0 ? (
-                <span className="font-semibold text-blue-700 tabular-nums">
+                <span className="break-keep text-right font-semibold text-blue-700 tabular-nums">
                   +{diffAmount.toLocaleString()}원 초과 입금
                 </span>
               ) : (
-                <span className="font-semibold text-amber-700 tabular-nums">
+                <span className="break-keep text-right font-semibold text-amber-700 tabular-nums">
                   남은 금액 {Math.abs(diffAmount).toLocaleString()}원 · 일부 입금으로 기록
                 </span>
               )}
