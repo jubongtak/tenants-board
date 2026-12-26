@@ -35,6 +35,7 @@ import {
   getRecordlessMonthBlockMessage,
   getAfterPaymentIssueGate,
   buildTaxRevertFields,
+  getInitialIssuedDateInput,
 } from '../utils/actionGuards';
 
 export default function useBillingAndDashboard({
@@ -1095,9 +1096,7 @@ export default function useBillingAndDashboard({
         monthLabel: currentMonthLabel,
       });
       setEditableTaxEmail(item.tenant?.tax_email || '');
-      setIssuedDateInput(
-        payment?.tax_invoice_billed_date || payment?.tax_invoice_issued_date || todayStr
-      );
+      setIssuedDateInput(getInitialIssuedDateInput(payment, todayStr));
       setCopiedField('');
     },
     [selectedYear, selectedMonth, todayStr, currentYearMonth, currentMonthLabel]
@@ -1388,7 +1387,11 @@ export default function useBillingAndDashboard({
     if (!error) {
       setSelectedInvoiceItem(null);
       await fetchDashboardData();
-      showToast(`${targetUnitNo} 세금계산서 발행이 기록되었습니다.`);
+      showToast(
+        alreadyIssued
+          ? `${targetUnitNo} 세금계산서 발행일이 ${formatDateLong(finalIssuedDate)}로 수정되었습니다.`
+          : `${targetUnitNo} 세금계산서 발행이 기록되었습니다.`
+      );
     }
   }, [
     selectedInvoiceItem,

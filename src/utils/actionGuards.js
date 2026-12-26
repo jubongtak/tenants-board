@@ -82,3 +82,9 @@ export function buildTaxRevertFields(payment, isPreBilling) {
     tax_invoice_billed_date: filledByIssue ? null : billed,
   };
 }
+
+// 계산서 창 '계산서 발행 완료일' 입력 초기값: 기록된 발행일 → (선청구) 청구일 → 오늘
+// 발행일을 수정한 뒤 다시 열 때 예전 청구일이 보이지 않도록 발행일을 먼저 씀
+export function getInitialIssuedDateInput(payment, todayStr) {
+  return payment?.tax_invoice_issued_date || payment?.tax_invoice_billed_date || todayStr;
+}

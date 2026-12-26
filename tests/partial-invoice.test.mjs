@@ -73,3 +73,12 @@ test('되돌리기: 선청구 청구일이 발행일과 다르면 남김', () =>
   assert.equal(r.tax_invoice_status, 'unissued');
   assert.equal(r.tax_invoice_issued_date, null);
 });
+
+// 계산서 창 발행일 입력칸 초기값: 기록된 발행일 → 청구일 → 오늘 (발행일 수정 후 재열기 회귀)
+test('발행일 입력 초기값: 발행일을 청구일보다 먼저', () => {
+  const T = '2026-12-27';
+  assert.equal(G.getInitialIssuedDateInput({ tax_invoice_issued_date: '2026-12-11', tax_invoice_billed_date: '2026-12-10' }, T), '2026-12-11');
+  assert.equal(G.getInitialIssuedDateInput({ tax_invoice_issued_date: null, tax_invoice_billed_date: '2026-12-10' }, T), '2026-12-10');
+  assert.equal(G.getInitialIssuedDateInput({}, T), T);
+  assert.equal(G.getInitialIssuedDateInput(null, T), T);
+});
