@@ -70,3 +70,15 @@ export function getAfterPaymentIssueGate({ isPreBilling, alreadyIssued, isFuture
     partial: null,
   };
 }
+
+// 세금계산서 '발행 전으로 되돌리기' 저장 값 (앱 기록만 되돌림, 홈택스 발행 취소 아님)
+// 선청구 청구일은 발행 기록 때 발행일로 함께 채워진 경우(발행일과 같음)에만 비움
+export function buildTaxRevertFields(payment, isPreBilling) {
+  const billed = payment?.tax_invoice_billed_date || null;
+  const filledByIssue = isPreBilling && billed && billed === payment?.tax_invoice_issued_date;
+  return {
+    tax_invoice_status: 'unissued',
+    tax_invoice_issued_date: null,
+    tax_invoice_billed_date: filledByIssue ? null : billed,
+  };
+}

@@ -328,6 +328,7 @@ export default function App() {
     copyText,
     copyAllTaxPayload,
     handleConfirmTaxIssued,
+    handleRevertTaxIssued,
     handleSyncScheduledRent,
   } = dashboard;
 
@@ -378,6 +379,11 @@ export default function App() {
     if (!canEditData) return;
     return handleConfirmTaxIssued();
   }, [canEditData, handleConfirmTaxIssued]);
+
+  const guardedRevertTaxIssued = useCallback(() => {
+    if (!canEditData) return;
+    return handleRevertTaxIssued();
+  }, [canEditData, handleRevertTaxIssued]);
 
   const resetAccountScopedState = useCallback(() => {
     resetDashboardState();
@@ -2493,6 +2499,7 @@ export default function App() {
         onCopyField={copyText}
         onCopyAllPayload={copyAllTaxPayload}
         onConfirmTaxIssued={guardedConfirmTaxIssued}
+        onRevertTaxIssued={guardedRevertTaxIssued}
       />
 
       {detailModal.detailUnit && (

@@ -50,3 +50,26 @@ test('입금완료·이미 발행·선청구 호실은 잠금도 경고도 없�
     assert.deepEqual(G.getAfterPaymentIssueGate(args), { blockReason: '', partial: null });
   }
 });
+
+// 발행 전으로 되돌리기: 발행 상태·발행일 비움, 선청구 청구일은 발행일과 같을 때만 비움
+test('되돌리기: 입금 후 발행 호실은 상태·발행일만 비우고 청구일은 그대로', () => {
+  const p = { tax_invoice_status: 'issued', tax_invoice_issued_date: '2026-12-26', tax_invoice_billed_date: null };
+  assert.deepEqual(G.buildTaxRevertFields(p, false), {
+    tax_invoice_status: 'unissued',
+    tax_invoice_issued_date: null,
+    tax_invoice_billed_date: null,
+  });
+});
+
+test('되돌리기: 선청구 청구일이 발행일과 같으면 비움', () => {
+  const p = { tax_invoice_status: 'issued', tax_invoice_issued_date: '2026-12-20', tax_invoice_billed_date: '2026-12-20' };
+  assert.equal(G.buildTaxRevertFields(p, true).tax_invoice_billed_date, null);
+});
+
+test('되돌리기: 선청구 청구일이 발행일과 다르면 남김', () => {
+  const p = { tax_invoice_status: 'issued', tax_invoice_issued_date: '2026-12-20', tax_invoice_billed_date: '2026-12-15' };
+  const r = G.buildTaxRevertFields(p, true);
+  assert.equal(r.tax_invoice_billed_date, '2026-12-15');
+  assert.equal(r.tax_invoice_status, 'unissued');
+  assert.equal(r.tax_invoice_issued_date, null);
+});

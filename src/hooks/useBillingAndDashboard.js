@@ -34,6 +34,7 @@ import {
   FUTURE_PAYMENT_BLOCK_MESSAGE,
   getRecordlessMonthBlockMessage,
   getAfterPaymentIssueGate,
+  buildTaxRevertFields,
 } from '../utils/actionGuards';
 
 export default function useBillingAndDashboard({
@@ -1400,6 +1401,41 @@ export default function useBillingAndDashboard({
     presentTaxModal,
   ]);
 
+  // 발행완료 기록을 발행 전으로 되돌리기 (확인 창 후 앱 기록만 변경, 입금·청구 금액은 그대로)
+  const handleRevertTaxIssued = useCallback(async () => {
+    const payment = selectedInvoiceItem?.currentPayment;
+    if (!payment?.id || payment.isDraft || payment.tax_invoice_status !== 'issued' || !canEditData) return;
+    const ok = await showConfirm({
+      title: '발행 전으로 되돌리기',
+      message: [
+        `${selectedInvoiceItem.unit_no} ${selectedInvoiceItem.monthLabel || '선택한 달'} 세금계산서 기록을 발행 전으로 되돌립니다.`,
+        payment.tax_invoice_issued_date ? `• 기록된 발행일: ${formatDateLong(payment.tax_invoice_issued_date)}` : '',
+        '앱 기록만 되돌리며, 홈택스에서 이미 발행한 계산서가 취소되지는 않습니다.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      confirmLabel: '발행 전으로 되돌리기',
+      cancelLabel: '취소',
+      tone: 'warning',
+    });
+    if (!ok) return;
+    setSubmitting(true);
+    const isPreBilling = selectedInvoiceItem.activeLease?.invoice_timing === 'pre_billing';
+    const { error } = await db
+      .from('rent_invoices_payments')
+      .update(buildTaxRevertFields(payment, isPreBilling))
+      .eq('id', payment.id);
+    setSubmitting(false);
+    if (error) {
+      showNotice('발행 기록을 되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    const targetUnitNo = selectedInvoiceItem.unit_no;
+    setSelectedInvoiceItem(null);
+    await fetchDashboardData();
+    showToast(`${targetUnitNo} 세금계산서 기록을 발행 전으로 되돌렸습니다.`);
+  }, [selectedInvoiceItem, canEditData, fetchDashboardData, showToast]);
+
   return {
     currentUserId,
     buildings,
@@ -1455,6 +1491,7 @@ export default function useBillingAndDashboard({
     copyText,
     copyAllTaxPayload,
     handleConfirmTaxIssued,
+    handleRevertTaxIssued,
     handleSyncScheduledRent,
   };
 }

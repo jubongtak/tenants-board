@@ -25,7 +25,10 @@ function TaxInvoiceDialog({
   onCopyField,
   onCopyAllPayload,
   onConfirmTaxIssued,
+  onRevertTaxIssued,
 }) {
+  const isIssued = selectedInvoiceItem.currentPayment?.tax_invoice_status === 'issued';
+  const issuedDate = selectedInvoiceItem.currentPayment?.tax_invoice_issued_date;
   const dialogRef = useRef(null);
   // Esc 닫기(기록 중 제외)·Tab 순환·닫힐 때 포커스 복귀 (다른 창과 같은 방식)
   useDialogKeyboard(dialogRef, {
@@ -109,6 +112,15 @@ function TaxInvoiceDialog({
             </div>
           )}
 
+          {isIssued && (
+            <div
+              data-testid="tax-issued-badge"
+              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold"
+            >
+              <span className="shrink-0">발행완료</span>
+              {issuedDate && <span className="text-right break-keep">{formatDateLong(issuedDate)}</span>}
+            </div>
+          )}
           <div className="space-y-1">
             <label className="block text-slate-500">계산서 발행 완료일</label>
             <input
@@ -205,7 +217,18 @@ function TaxInvoiceDialog({
               aria-disabled={submitting || Boolean(selectedInvoiceItem.issueBlockReason)}
               className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-white text-[15px] font-bold rounded-xl transition"
             >
-              {submitting ? '저장 중...' : '세금계산서 발행 완료로 기록하기'}
+              {submitting ? '저장 중...' : isIssued ? '발행일 수정 저장' : '세금계산서 발행 완료로 기록하기'}
+            </button>
+          )}
+          {canEditData && isIssued && !selectedInvoiceItem.currentPayment?.isDraft && (
+            <button
+              type="button"
+              data-testid="tax-revert-button"
+              onClick={onRevertTaxIssued}
+              disabled={submitting}
+              className="w-full min-h-[44px] py-2.5 bg-white border border-rose-300 text-rose-700 text-[15px] font-semibold rounded-xl hover:bg-rose-50 disabled:opacity-60 disabled:cursor-not-allowed transition"
+            >
+              발행 전으로 되돌리기
             </button>
           )}
         </div>
