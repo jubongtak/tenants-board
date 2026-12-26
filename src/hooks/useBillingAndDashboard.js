@@ -24,6 +24,9 @@ import {
   isBeforeLeaseStart,
   getPartialPaymentInfo,
   formatPartialBalanceText,
+  getOutstandingAmount,
+  getDefaultPaidDate,
+  isBulkPaidDefaultSelected,
 } from '../utils/leaseHelpers';
 import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
 import { copyLeaseFeeItemsToPayments } from '../utils/feeItemsDb';
@@ -374,8 +377,13 @@ export default function useBillingAndDashboard({
     const scheduledPct = grandBilled > 0 ? Math.max(0, 100 - paidPct - overduePct) : 0;
     // 수납률: 청구가 하나도 없거나 '기록 없음' 호실이 섞인 달은 계산하지 않음(—).
     // 기록 없는 호실을 빼고 나머지만으로 나누면 100%처럼 보여 실제와 다르게 읽히기 때문
+    // 아직 오지 않은 달에 청구 기록이 하나도 없으면(미생성) 0% 대신 계산하지 않음(—)
+    const isFutureUncreated =
+      isFutureYearMonth(currentYearMonth, todayStr) && missingScheduleCount === leasedCount - beforeStartCount;
     const collectionRate =
-      grandBilled > 0 && noRecordCount === 0 ? Math.round((paidAmountSum / grandBilled) * 100) : null;
+      grandBilled > 0 && noRecordCount === 0 && !isFutureUncreated
+        ? Math.round((paidAmountSum / grandBilled) * 100)
+        : null;
 
     return {
       leasedCount,
@@ -404,6 +412,7 @@ export default function useBillingAndDashboard({
       beforeStartCount,
       partialCount,
       collectionRate,
+      isFutureUncreated,
     };
   }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr, expiryLeadDays]);
 
@@ -886,7 +895,7 @@ export default function useBillingAndDashboard({
       showToast(`${currentMonthLabel} 입금 처리할 호실이 없습니다.`);
       return;
     }
-    // 금액: 청구 행이 있으면 그 청구액, 없으면 청구 행 생성 때와 같은 계산(getUnitBillingSummary)
+    // 금액: 청구 행이 있으면 그 청구액(일부 입금 호실은 잔액), 없으면 청구 행 생성 때와 같은 계산(getUnitBillingSummary)
     const items = targets.map((u) => {
       const status = getMonthPaymentStatus(
         u.activeLease,
@@ -901,9 +910,12 @@ export default function useBillingAndDashboard({
         unitNo: u.unit_no,
         companyName: u.tenant?.company_name || '임차인',
         statusLabel: status?.label || '',
-        amount: Number(
-          getUnitBillingSummary(u.activeLease, u.currentPayment, currentYearMonth).totalAmount || 0
+        amount: getOutstandingAmount(
+          u.currentPayment,
+          getUnitBillingSummary(u.activeLease, u.currentPayment, currentYearMonth).totalAmount
         ),
+        isPartial: Boolean(getPartialPaymentInfo(u.currentPayment)),
+        defaultSelected: isBulkPaidDefaultSelected(status, todayStr),
       };
     });
     setBulkPaidPreview({
@@ -1026,7 +1038,7 @@ export default function useBillingAndDashboard({
         statusLabel: status?.label || '',
         taxStatusText,
       });
-      setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
+      setPaidDateInput(getDefaultPaidDate(payment, todayStr));
       // 일부 입금된 달은 남은 금액을 '이번 입금액' 기본값으로
       const partialInfo = getPartialPaymentInfo(payment);
       setPaidAmountInput(

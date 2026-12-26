@@ -176,6 +176,18 @@ export function getOutstandingAmount(payment, billedTotal) {
   return partial ? partial.balance : Number(billedTotal || 0);
 }
 
+// 수납 창 기본 입금일: 입금완료 달을 고칠 때만 기록된 입금일, 미납·일부 입금 추가 수납은 오늘
+// (입주일은 빠른 선택 버튼으로만 제공)
+export function getDefaultPaidDate(payment, todayStr) {
+  return payment?.is_paid && payment.paid_date ? payment.paid_date : todayStr;
+}
+
+// 일괄 입금 기본 선택: 납부일이 지났거나 오늘인 호실만 (납부일 전·청구예정 호실은 직접 체크)
+export function isBulkPaidDefaultSelected(status, todayStr) {
+  if (!status) return false;
+  return status.key === 'overdue' || Boolean(status.scheduleInfo?.dueDateStr && status.scheduleInfo.dueDateStr === todayStr);
+}
+
 export function formatPartialBalanceText(partial) {
   if (!partial) return '';
   return `일부 입금 잔액 ${partial.balance.toLocaleString()}원`;
