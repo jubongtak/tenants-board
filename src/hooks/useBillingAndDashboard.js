@@ -26,7 +26,6 @@ import {
   formatPartialBalanceText,
   getOutstandingAmount,
   getDefaultPaidDate,
-  isBulkPaidDefaultSelected,
 } from '../utils/leaseHelpers';
 import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
 import { copyLeaseFeeItemsToPayments } from '../utils/feeItemsDb';
@@ -921,7 +920,6 @@ export default function useBillingAndDashboard({
           getUnitBillingSummary(u.activeLease, u.currentPayment, currentYearMonth).totalAmount
         ),
         isPartial: Boolean(getPartialPaymentInfo(u.currentPayment)),
-        defaultSelected: isBulkPaidDefaultSelected(status, todayStr),
       };
     });
     setBulkPaidPreview({
@@ -955,7 +953,7 @@ export default function useBillingAndDashboard({
       showToast('선택한 달이 바뀌어 일괄 입금을 취소했습니다. 다시 시도해 주세요.', { tone: 'warning' });
       return;
     }
-    // 모달에서 체크한 호실만 처리 (기본 전체 선택)
+    // 모달에서 체크한 호실만 처리 (창은 체크 없이 열림)
     const selectedIds = Array.isArray(selectedUnitIds)
       ? selectedUnitIds
       : bulkPaidPreview.items.map((row) => row.id);

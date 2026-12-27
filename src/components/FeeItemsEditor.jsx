@@ -27,12 +27,12 @@ export default function FeeItemsEditor({
           <div key={idx} className="flex items-center justify-between gap-2 text-sm text-slate-700">
             <span className="truncate">
               {item.name}
-              {item.is_variable && <span className="ml-1 text-[12px] text-slate-500">(달마다 변동)</span>}
+              {item.is_variable && <span className="ml-1 text-[13px] text-slate-500">(달마다 변동)</span>}
             </span>
             <span className="tabular-nums font-semibold">{formatAmountInput(item.amount || 0)}원</span>
           </div>
         ))}
-        {noticeEnabled && <p className="text-[12px] text-slate-500">안내 문자에 항목별 내역 포함</p>}
+        {noticeEnabled && <p className="text-[13px] text-slate-500">안내 문자에 항목별 내역 포함</p>}
       </div>
     );
   }
@@ -109,7 +109,7 @@ export default function FeeItemsEditor({
               <Trash2 className="w-4 h-4" />
             </button>
           </div>
-          <label className="min-h-[36px] flex items-center gap-2 cursor-pointer">
+          <label className="min-h-[44px] flex items-center gap-2 cursor-pointer">
             <input
               type="checkbox"
               checked={Boolean(item.is_variable)}

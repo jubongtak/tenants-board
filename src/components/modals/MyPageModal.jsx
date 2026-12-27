@@ -83,8 +83,9 @@ export default function MyPageModal({
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">표시 이름 (선택)</label>
+            <label htmlFor="my-page-display-name" className="block font-semibold text-slate-700 mb-1">표시 이름 (선택)</label>
             <input
+              id="my-page-display-name"
               type="text"
               placeholder="예: 홍길동 임대인"
               value={profileForm.display_name}
@@ -94,13 +95,14 @@ export default function MyPageModal({
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">
+            <label htmlFor="my-page-phone" className="block font-semibold text-slate-700 mb-1">
               <span className="inline-flex items-center gap-1">
                 <Phone className="w-3.5 h-3.5 text-slate-500" />
                 <span>연락처 (휴대폰 번호)</span>
               </span>
             </label>
             <input
+              id="my-page-phone"
               type="tel"
               placeholder="010-0000-0000"
               value={profileForm.phone}
@@ -140,8 +142,9 @@ export default function MyPageModal({
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">새 비밀번호 *</label>
+            <label htmlFor="my-page-new-password" className="block font-semibold text-slate-700 mb-1">새 비밀번호 *</label>
             <PasswordInput
+              id="my-page-new-password"
               aria-label="새 비밀번호"
               autoComplete="new-password"
               placeholder="6자 이상 입력"
@@ -153,8 +156,9 @@ export default function MyPageModal({
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">새 비밀번호 확인 *</label>
+            <label htmlFor="my-page-new-password-confirm" className="block font-semibold text-slate-700 mb-1">새 비밀번호 확인 *</label>
             <PasswordInput
+              id="my-page-new-password-confirm"
               aria-label="새 비밀번호 확인"
               autoComplete="new-password"
               placeholder="새 비밀번호 한 번 더 입력"

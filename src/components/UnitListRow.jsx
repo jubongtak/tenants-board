@@ -110,7 +110,7 @@ export default function UnitListRow({
             e.stopPropagation();
             onOpenSmsModal(item);
           }}
-          aria-label="안내 문자 모달 열기"
+          aria-label="안내 문자 보내기"
           aria-disabled={isSmsBlocked || undefined}
           title={isSmsBlocked ? '이 달은 보낼 청구 내용이 없어 문자를 보낼 수 없습니다' : '안내 문자 보내기'}
           className={`w-11 h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg border transition cursor-pointer shrink-0 ${
@@ -330,7 +330,7 @@ export default function UnitListRow({
               e.stopPropagation();
               openDetail();
             }}
-            aria-label="호실 상세 및 설정 모달 열기"
+            aria-label="호실 상세·설정 열기"
             title="호실 상세·사진·부동산 기록 관리"
             className="w-11 h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
           >

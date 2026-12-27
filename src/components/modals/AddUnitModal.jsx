@@ -388,8 +388,9 @@ export default function AddUnitModal({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">건물 선택 *</label>
+                  <label htmlFor="add-unit-building" className="block font-semibold text-slate-700 mb-1">건물 선택 *</label>
                   <select
+                    id="add-unit-building"
                     data-field="building_id"
                     {...errorProps('building_id')}
                     value={newUnitForm.building_id}
@@ -406,8 +407,9 @@ export default function AddUnitModal({
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">호실 번호 *</label>
+                  <label htmlFor="add-unit-unit-no" className="block font-semibold text-slate-700 mb-1">호실 번호 *</label>
                   <input
+                    id="add-unit-unit-no"
                     ref={unitNoInputRef}
                     type="text"
                     placeholder="예: 901호"
@@ -422,8 +424,8 @@ export default function AddUnitModal({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1.5">현재 상태</label>
-                <div className="grid grid-cols-2 gap-2">
+                <span id="add-unit-status-label" className="block font-semibold text-slate-700 mb-1.5">현재 상태</span>
+                <div role="group" aria-labelledby="add-unit-status-label" className="grid grid-cols-2 gap-2">
                   {[
                     {
                       value: 'leased',
@@ -463,8 +465,9 @@ export default function AddUnitModal({
               </div>
 
               <div>
-                <label className="block text-slate-600 mb-1">호실 메모 (선택)</label>
+                <label htmlFor="add-unit-unit-memo" className="block text-slate-600 mb-1">호실 메모 (선택)</label>
                 <input
+                  id="add-unit-unit-memo"
                   type="text"
                   placeholder="예: 출입카드 2장 지급, 보증금 300만"
                   value={newUnitForm.unit_memo}
@@ -480,10 +483,11 @@ export default function AddUnitModal({
             <>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
+                  <label htmlFor="add-unit-company-name" className="block font-semibold text-slate-700 mb-1">
                     임차인 상호명 *
                   </label>
                   <input
+                    id="add-unit-company-name"
                     type="text"
                     autoFocus
                     placeholder="예: (주)샘플오피스"
@@ -498,10 +502,11 @@ export default function AddUnitModal({
                   {renderError('company_name')}
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
+                  <label htmlFor="add-unit-tenant-name" className="block font-semibold text-slate-700 mb-1">
                     대표자/담당자 성명 *
                   </label>
                   <input
+                    id="add-unit-tenant-name"
                     type="text"
                     placeholder="예: 홍길동"
                     data-field="tenant_name"
@@ -518,10 +523,11 @@ export default function AddUnitModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
+                  <label htmlFor="add-unit-tenant-phone" className="block font-semibold text-slate-700 mb-1">
                     임차인 휴대폰 연락처
                   </label>
                   <input
+                    id="add-unit-tenant-phone"
                     type="tel"
                     inputMode="numeric"
                     maxLength={13}
@@ -537,10 +543,11 @@ export default function AddUnitModal({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
+                  <label htmlFor="add-unit-payment-day" className="block font-semibold text-slate-700 mb-1">
                     매월 약정 납부일
                   </label>
                   <select
+                    id="add-unit-payment-day"
                     data-field="payment_day"
                     aria-label="매월 약정 납부일"
                     value={newUnitForm.payment_day}
@@ -579,13 +586,14 @@ export default function AddUnitModal({
                 {/* 보증금 */}
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="font-semibold text-slate-700">보증금 (원)</label>
+                    <label htmlFor="add-unit-deposit" className="font-semibold text-slate-700">보증금 (원)</label>
                     <span className="text-sm font-bold text-blue-700 tabular-nums">
                       {formatKoreanAmountPreview(newUnitForm.deposit)}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <input
+                      id="add-unit-deposit"
                       {...AMOUNT_INPUT_PROPS}
                       aria-label="보증금 (원)"
                       placeholder="0"
@@ -625,13 +633,14 @@ export default function AddUnitModal({
                 {/* 월 임대료 */}
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="font-semibold text-slate-700">월 임대료 (원) *</label>
+                    <label htmlFor="add-unit-monthly-rent" className="font-semibold text-slate-700">월 임대료 (원) *</label>
                     <span className="text-sm font-bold text-blue-700 tabular-nums">
                       {formatKoreanAmountPreview(newUnitForm.monthly_rent)}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <input
+                      id="add-unit-monthly-rent"
                       {...AMOUNT_INPUT_PROPS}
                       aria-label="월 임대료 (원)"
                       placeholder="예: 350,000"
@@ -674,7 +683,7 @@ export default function AddUnitModal({
                 {/* 월 관리비 */}
                 <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <label className="font-semibold text-slate-700">월 관리비 (원)</label>
+                    <label htmlFor="add-unit-maintenance-fee" className="font-semibold text-slate-700">월 관리비 (원)</label>
                     <span className="text-sm font-bold text-slate-700 tabular-nums">
                       {isDirectMaint
                         ? '임차인 직접 납부 (0원)'
@@ -692,6 +701,7 @@ export default function AddUnitModal({
                     <>
                       <div className="flex items-center gap-1.5">
                         <input
+                          id="add-unit-maintenance-fee"
                           {...AMOUNT_INPUT_PROPS}
                           aria-label="월 관리비 (원)"
                           placeholder="0"
@@ -753,7 +763,7 @@ export default function AddUnitModal({
                     <span className="text-sm font-medium text-slate-600">
                       임차인 직접 납부 (0원) — 관리비 별도 청구·수납 없음
                       {hasFeeItems && (
-                        <span className="block text-[12px] text-slate-500">항목을 지우면 선택할 수 있어요</span>
+                        <span className="block text-[13px] text-slate-500">항목을 지우면 선택할 수 있어요</span>
                       )}
                     </span>
                   </label>
@@ -776,8 +786,8 @@ export default function AddUnitModal({
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">부가세(VAT) 기준</label>
-                <div className="grid grid-cols-2 gap-1.5">
+                <span id="add-unit-vat-mode-label" className="block font-semibold text-slate-700 mb-1">부가세(VAT) 기준</span>
+                <div role="group" aria-labelledby="add-unit-vat-mode-label" className="grid grid-cols-2 gap-1.5">
                   {[
                     { value: 'separate', label: 'VAT 별도 (+10%)' },
                     { value: 'inclusive', label: 'VAT 포함 (역산)' },
@@ -837,10 +847,11 @@ export default function AddUnitModal({
 
                 {isPreBilling && (
                   <div>
-                    <label className="block text-indigo-900 font-semibold mb-1">
+                    <label htmlFor="add-unit-invoice-issue-day" className="block text-indigo-900 font-semibold mb-1">
                       매월 청구 세금계산서 발행일
                     </label>
                     <select
+                      id="add-unit-invoice-issue-day"
                       value={newUnitForm.invoice_issue_day || '10'}
                       onChange={(e) =>
                         setNewUnitForm({ ...newUnitForm, invoice_issue_day: e.target.value })
@@ -859,8 +870,9 @@ export default function AddUnitModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-slate-600 mb-1">사업자등록번호</label>
+                  <label htmlFor="add-unit-business-reg-no" className="block text-slate-600 mb-1">사업자등록번호</label>
                   <input
+                    id="add-unit-business-reg-no"
                     type="text"
                     inputMode="numeric"
                     maxLength={12}
@@ -876,10 +888,11 @@ export default function AddUnitModal({
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
+                  <label htmlFor="add-unit-tax-email" className="block font-semibold text-slate-700 mb-1">
                     세금계산서 수신 이메일
                   </label>
                   <input
+                    id="add-unit-tax-email"
                     type="email"
                     placeholder="tax@company.com"
                     value={newUnitForm.tax_email}
@@ -892,8 +905,8 @@ export default function AddUnitModal({
               </div>
 
               <div>
-                <label className="block text-slate-600 mb-1">계약 기간</label>
-                <div className="grid grid-cols-3 gap-1.5">
+                <span id="add-unit-contract-term-label" className="block text-slate-600 mb-1">계약 기간</span>
+                <div role="group" aria-labelledby="add-unit-contract-term-label" className="grid grid-cols-3 gap-1.5">
                   {LEASE_TERM_OPTIONS.map((opt) => (
                     <button
                       key={opt.key}
@@ -922,8 +935,9 @@ export default function AddUnitModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
-                  <label className="block text-slate-600 mb-1">계약 시작일</label>
+                  <label htmlFor="add-unit-contract-date" className="block text-slate-600 mb-1">계약 시작일</label>
                   <input
+                    id="add-unit-contract-date"
                     type="date"
                     value={newUnitForm.contract_date}
                     onChange={(e) => {
@@ -946,10 +960,11 @@ export default function AddUnitModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 mb-1">
+                  <label htmlFor="add-unit-end-date" className="block text-slate-600 mb-1">
                     {getEndDateLabel(newUnitForm.contract_term)}
                   </label>
                   <input
+                    id="add-unit-end-date"
                     type="date"
                     value={newUnitForm.end_date}
                     onChange={(e) =>
@@ -964,8 +979,9 @@ export default function AddUnitModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-600 mb-1">입주일 (선택)</label>
+                  <label htmlFor="add-unit-move-in-date" className="block text-slate-600 mb-1">입주일 (선택)</label>
                   <input
+                    id="add-unit-move-in-date"
                     type="date"
                     value={newUnitForm.move_in_date}
                     onChange={(e) =>

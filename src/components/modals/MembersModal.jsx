@@ -70,8 +70,9 @@ function MembersDialog({
 
         <form onSubmit={onAddMember} className="bg-slate-50 p-3.5 rounded-2xl space-y-2.5 text-[15px]">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">대상 건물</label>
+            <label htmlFor="members-building" className="block font-semibold text-slate-700 mb-1">대상 건물</label>
             <select
+              id="members-building"
               value={memberBuildingId}
               onChange={(e) => setMemberBuildingId(e.target.value)}
               className="min-h-[44px] text-base w-full px-3 py-2 bg-white border border-slate-300 rounded-xl"
@@ -85,8 +86,9 @@ function MembersDialog({
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">대리인 가입 이메일 *</label>
+            <label htmlFor="members-email" className="block font-semibold text-slate-700 mb-1">대리인 가입 이메일 *</label>
             <input
+              id="members-email"
               type="email"
               placeholder="staff@example.com"
               value={memberEmailInput}
@@ -100,8 +102,8 @@ function MembersDialog({
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">권한 범위</label>
-            <div className="grid grid-cols-2 gap-1.5">
+            <span id="members-role-label" className="block font-semibold text-slate-700 mb-1">권한 범위</span>
+            <div role="group" aria-labelledby="members-role-label" className="grid grid-cols-2 gap-1.5">
               {[
                 { value: 'staff', label: '실무 작성·수정 (추천)' },
                 { value: 'viewer', label: '조회 전용' },

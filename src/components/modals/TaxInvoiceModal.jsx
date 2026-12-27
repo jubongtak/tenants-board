@@ -83,7 +83,7 @@ function TaxInvoiceDialog({
 
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-slate-500">수신 이메일</span>
+              <label htmlFor="tax-invoice-email" className="text-slate-500">수신 이메일</label>
               {!editableTaxEmail && (
                 <span className="flex items-center gap-1 text-[13px] text-amber-600 font-medium">
                   <AlertCircle className="w-3 h-3" /> 이메일 미등록 (입력 시 자동 저장)
@@ -91,6 +91,7 @@ function TaxInvoiceDialog({
               )}
             </div>
             <input
+              id="tax-invoice-email"
               type="email"
               value={editableTaxEmail}
               onChange={(e) => setEditableTaxEmail(e.target.value)}
@@ -122,8 +123,9 @@ function TaxInvoiceDialog({
             </div>
           )}
           <div className="space-y-1">
-            <label className="block text-slate-500">계산서 발행 완료일</label>
+            <label htmlFor="tax-invoice-issued-date" className="block text-slate-500">계산서 발행 완료일</label>
             <input
+              id="tax-invoice-issued-date"
               type="date"
               value={issuedDateInput}
               onChange={(e) => setIssuedDateInput(e.target.value)}

@@ -135,7 +135,7 @@ export default function PaymentModal({
         <div className="space-y-3 text-[15px]">
           <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label className="font-semibold text-slate-700">입금 확인일 *</label>
+              <label htmlFor="payment-paid-date" className="font-semibold text-slate-700">입금 확인일 *</label>
               <span className="inline-flex items-center gap-1 text-[13px] text-slate-500">
                 <CalendarCheck className="w-3.5 h-3.5 text-blue-600" />
                 <span>빠른 날짜 선택</span>
@@ -143,6 +143,7 @@ export default function PaymentModal({
             </div>
 
             <input
+              id="payment-paid-date"
               type="date"
               value={paidDateInput}
               onChange={(e) => setPaidDateInput(e.target.value)}
@@ -175,7 +176,7 @@ export default function PaymentModal({
 
           <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <label className="font-semibold text-slate-700">
+              <label htmlFor="payment-paid-amount" className="font-semibold text-slate-700">
                 {partialInfo ? '이번 입금액 (원)' : '실제 입금액 (원)'}
               </label>
               <span className="text-sm font-bold text-blue-700 tabular-nums">
@@ -198,6 +199,7 @@ export default function PaymentModal({
 
             <div className="flex items-center gap-1.5">
               <input
+                id="payment-paid-amount"
                 {...AMOUNT_INPUT_PROPS}
                 aria-label={partialInfo ? '이번 입금액 (원)' : '실제 입금액 (원)'}
                 value={formatAmountInput(paidAmountInput)}

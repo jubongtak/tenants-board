@@ -127,10 +127,11 @@ export default function SmsModal({
         )}
 
         <div>
-          <label className="block text-sm font-semibold text-slate-700 mb-1">
+          <label htmlFor="sms-body" className="block text-sm font-semibold text-slate-700 mb-1">
             발송 문구 (필요시 계좌번호 등을 직접 수정하세요)
           </label>
           <textarea
+            id="sms-body"
             rows={6}
             value={smsBody}
             onChange={(e) => {

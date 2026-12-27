@@ -788,8 +788,9 @@ export default function UnitDetailModal({
             <>
             <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-slate-500 mb-1">상호명</label>
+                <label htmlFor="detail-company-name" className="block text-slate-500 mb-1">상호명</label>
                 <input
+                  id="detail-company-name"
                   type="text"
                   value={editForm.company_name}
                   onChange={(e) => setEditForm({ ...editForm, company_name: e.target.value })}
@@ -798,8 +799,9 @@ export default function UnitDetailModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">임차인/담당자 성명</label>
+                <label htmlFor="detail-tenant-name" className="block text-slate-500 mb-1">임차인/담당자 성명</label>
                 <input
+                  id="detail-tenant-name"
                   type="text"
                   value={editForm.tenant_name}
                   onChange={(e) => setEditForm({ ...editForm, tenant_name: e.target.value })}
@@ -811,8 +813,9 @@ export default function UnitDetailModal({
 
             <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-slate-500 mb-1">임차인 휴대폰 연락처</label>
+                <label htmlFor="detail-tenant-phone" className="block text-slate-500 mb-1">임차인 휴대폰 연락처</label>
                 <input
+                  id="detail-tenant-phone"
                   type="tel"
                   inputMode="numeric"
                   maxLength={13}
@@ -829,8 +832,9 @@ export default function UnitDetailModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">매월 약정 납부일</label>
+                <label htmlFor="detail-payment-day" className="block text-slate-500 mb-1">매월 약정 납부일</label>
                 <select
+                  id="detail-payment-day"
                   value={editForm.payment_day}
                   onChange={(e) => setEditForm({ ...editForm, payment_day: e.target.value })}
                   disabled={!canEditData}
@@ -886,10 +890,11 @@ export default function UnitDetailModal({
 
               {isPreBilling && (
                 <div>
-                  <label className="block text-indigo-900 font-semibold mb-1">
+                  <label htmlFor="detail-invoice-issue-day" className="block text-indigo-900 font-semibold mb-1">
                     매월 청구 세금계산서 발행일
                   </label>
                   <select
+                    id="detail-invoice-issue-day"
                     value={editForm.invoice_issue_day || '10'}
                     onChange={(e) =>
                       setEditForm({ ...editForm, invoice_issue_day: e.target.value })
@@ -908,8 +913,8 @@ export default function UnitDetailModal({
             </div>
 
             <div>
-              <label className="block text-slate-500 mb-1">계약 기간 (갱신 단위)</label>
-              <div className="grid grid-cols-3 gap-1.5">
+              <span id="detail-contract-term-label" className="block text-slate-500 mb-1">계약 기간 (갱신 단위)</span>
+              <div role="group" aria-labelledby="detail-contract-term-label" className="grid grid-cols-3 gap-1.5">
                 {LEASE_TERM_OPTIONS.map((opt) => (
                   <button
                     key={opt.key}
@@ -930,8 +935,9 @@ export default function UnitDetailModal({
 
             <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-slate-500 mb-1">계약 시작일</label>
+                <label htmlFor="detail-contract-date" className="block text-slate-500 mb-1">계약 시작일</label>
                 <input
+                  id="detail-contract-date"
                   type="date"
                   value={editForm.contract_date}
                   onChange={(e) => {
@@ -957,10 +963,11 @@ export default function UnitDetailModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1">
+                <label htmlFor="detail-end-date" className="block text-slate-500 mb-1">
                   {getEndDateLabel(editForm.contract_term)}
                 </label>
                 <input
+                  id="detail-end-date"
                   type="date"
                   value={editForm.end_date}
                   onChange={(e) =>
@@ -1014,8 +1021,9 @@ export default function UnitDetailModal({
             </div>
 
             <div>
-              <label className="block text-slate-500 mb-1">사업자등록번호</label>
+              <label htmlFor="detail-business-reg-no" className="block text-slate-500 mb-1">사업자등록번호</label>
               <input
+                id="detail-business-reg-no"
                 type="text"
                 inputMode="numeric"
                 maxLength={12}
@@ -1045,13 +1053,14 @@ export default function UnitDetailModal({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="font-semibold text-slate-700">보증금 (원)</label>
+                  <label htmlFor="detail-deposit" className="font-semibold text-slate-700">보증금 (원)</label>
                   <span className="text-sm font-bold text-blue-700 tabular-nums">
                     {formatKoreanAmountPreview(editForm.deposit)}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <input
+                    id="detail-deposit"
                     {...AMOUNT_INPUT_PROPS}
                     aria-label="보증금 (원)"
                     value={formatAmountInput(editForm.deposit)}
@@ -1094,13 +1103,14 @@ export default function UnitDetailModal({
 
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="font-semibold text-slate-700">월 임대료 (원)</label>
+                  <label htmlFor="detail-monthly-rent" className="font-semibold text-slate-700">월 임대료 (원)</label>
                   <span className="text-sm font-bold text-blue-700 tabular-nums">
                     {formatKoreanAmountPreview(editForm.monthly_rent)}
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <input
+                    id="detail-monthly-rent"
                     {...AMOUNT_INPUT_PROPS}
                     aria-label="월 임대료 (원)"
                     value={formatAmountInput(editForm.monthly_rent)}
@@ -1157,7 +1167,7 @@ export default function UnitDetailModal({
               ) : (
               <div className="bg-white border border-slate-200 rounded-xl p-2.5 space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="font-semibold text-slate-700">월 관리비 (원)</label>
+                  <label htmlFor="detail-maintenance-fee" className="font-semibold text-slate-700">월 관리비 (원)</label>
                   <span className="text-sm font-bold text-slate-700 tabular-nums">
                     {isDirectMaint
                       ? '임차인 직접 납부 (0원)'
@@ -1175,6 +1185,7 @@ export default function UnitDetailModal({
                   <>
                     <div className="flex items-center gap-1.5">
                       <input
+                        id="detail-maintenance-fee"
                         {...AMOUNT_INPUT_PROPS}
                         aria-label="월 관리비 (원)"
                         value={formatAmountInput(editForm.maintenance_fee)}
@@ -1242,7 +1253,7 @@ export default function UnitDetailModal({
                   <span className="text-sm font-medium text-slate-600">
                     임차인 직접 납부 (0원) — 관리비 별도 청구·수납 없음
                     {hasFeeItems && canEditData && (
-                      <span className="block text-[12px] text-slate-500">항목을 지우면 선택할 수 있어요</span>
+                      <span className="block text-[13px] text-slate-500">항목을 지우면 선택할 수 있어요</span>
                     )}
                   </span>
                 </label>
@@ -1251,8 +1262,8 @@ export default function UnitDetailModal({
             </div>
 
             <div>
-              <label className="block text-slate-500 mb-1">부가세(VAT) 계산 기준</label>
-              <div className="grid grid-cols-2 gap-1.5">
+              <span id="detail-vat-mode-label" className="block text-slate-500 mb-1">부가세(VAT) 계산 기준</span>
+              <div role="group" aria-labelledby="detail-vat-mode-label" className="grid grid-cols-2 gap-1.5">
                 {[
                   { value: 'separate', label: 'VAT 별도 (+10%)' },
                   { value: 'inclusive', label: 'VAT 포함 (역산)' },
@@ -1300,12 +1311,13 @@ export default function UnitDetailModal({
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-1">
-                        <label className="block text-slate-500">인상 후 월 임대료 (원)</label>
+                        <label htmlFor="detail-next-rent-amount" className="block text-slate-500">인상 후 월 임대료 (원)</label>
                         <span className="text-[13px] font-bold text-blue-700 tabular-nums">
                           {formatKoreanAmountPreview(editForm.next_rent_amount)}
                         </span>
                       </div>
                       <input
+                        id="detail-next-rent-amount"
                         {...AMOUNT_INPUT_PROPS}
                         value={formatAmountInput(editForm.next_rent_amount)}
                         onChange={(e) =>
@@ -1319,8 +1331,9 @@ export default function UnitDetailModal({
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-500 mb-1">적용 기준일</label>
+                      <label htmlFor="detail-next-rent-date" className="block text-slate-500 mb-1">적용 기준일</label>
                       <input
+                        id="detail-next-rent-date"
                         type="date"
                         value={editForm.next_rent_effective_date}
                         onChange={(e) =>
@@ -1345,8 +1358,9 @@ export default function UnitDetailModal({
             {infoSection === 'memo' && (
             <>
             <div>
-              <label className="block text-slate-500 mb-1">세금계산서 수신 이메일</label>
+              <label htmlFor="detail-tax-email" className="block text-slate-500 mb-1">세금계산서 수신 이메일</label>
               <input
+                id="detail-tax-email"
                 type="email"
                 value={editForm.tax_email}
                 onChange={(e) => setEditForm({ ...editForm, tax_email: e.target.value })}
@@ -1357,8 +1371,9 @@ export default function UnitDetailModal({
             </div>
 
             <div>
-              <label className="block text-slate-500 mb-1">임차인 일반 확인 메모</label>
+              <label htmlFor="detail-contact-note" className="block text-slate-500 mb-1">임차인 일반 확인 메모</label>
               <input
+                id="detail-contact-note"
                 type="text"
                 value={editForm.contact_note}
                 onChange={(e) => setEditForm({ ...editForm, contact_note: e.target.value })}
@@ -1369,9 +1384,10 @@ export default function UnitDetailModal({
             </div>
 
             <div>
-              <label className="block text-slate-500 mb-1">계약 특약·갱신 협의 메모</label>
+              <label htmlFor="detail-special-terms" className="block text-slate-500 mb-1">계약 특약·갱신 협의 메모</label>
               <p className="mb-1.5 text-sm text-slate-600">{TERM_HINTS.special_terms}</p>
               <textarea
+                id="detail-special-terms"
                 rows={2}
                 value={editForm.special_terms}
                 onChange={(e) => setEditForm({ ...editForm, special_terms: e.target.value })}
@@ -1381,8 +1397,9 @@ export default function UnitDetailModal({
             </div>
 
             <div>
-              <label className="block text-slate-500 mb-1">호실 시설·관리 메모</label>
+              <label htmlFor="detail-unit-memo" className="block text-slate-500 mb-1">호실 시설·관리 메모</label>
               <textarea
+                id="detail-unit-memo"
                 rows={2}
                 value={editForm.unit_memo}
                 onChange={(e) => setEditForm({ ...editForm, unit_memo: e.target.value })}

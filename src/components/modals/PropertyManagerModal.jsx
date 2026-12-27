@@ -144,8 +144,9 @@ export default function PropertyManagerModal({
         ) : (
           <>
             <div className="space-y-1.5">
-              <label className="block text-sm font-bold text-slate-700">대상 건물 선택</label>
+              <label htmlFor="property-manager-building" className="block text-sm font-bold text-slate-700">대상 건물 선택</label>
               <select
+                id="property-manager-building"
                 value={selectedBuilding?.id || ''}
                 onChange={(e) => setManagerBuildingId(e.target.value)}
                 className="min-h-[44px] w-full px-3.5 py-2.5 text-base font-semibold border border-slate-300 rounded-xl bg-white"

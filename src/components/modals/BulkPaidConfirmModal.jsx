@@ -7,7 +7,7 @@ import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 // (브라우저 확인창 대신 화면 안 모달 — 일부 환경에서 확인창이 뜨지 않아 버튼이 무반응처럼 보이는 문제 방지)
 export default function BulkPaidConfirmModal({ preview, ...rest }) {
   if (!preview) return null;
-  // 창을 열 때마다 선택 상태를 새로 시작 (기본: 납부일 경과·당일 호실)
+  // 창을 열 때마다 선택 상태를 새로 시작 (체크 없음)
   return (
     <BulkPaidConfirmDialog
       key={`${preview.yearMonth}:${preview.items.map((row) => row.id).join(',')}`}
@@ -19,10 +19,8 @@ export default function BulkPaidConfirmModal({ preview, ...rest }) {
 
 function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConfirm }) {
   const { monthLabel, items } = preview;
-  // 호실별 체크: 기본은 납부일이 지났거나 오늘인 호실만(납부일 전·청구예정은 직접 체크). 체크한 호실만 건수·합계·처리 대상에 반영
-  const [selectedIds, setSelectedIds] = useState(() =>
-    items.filter((row) => row.defaultSelected).map((row) => row.id)
-  );
+  // 호실별 체크: 통장을 확인하지 않은 호실이 기록되지 않도록 체크 없이 시작. 체크한 호실만 건수·합계·처리 대상에 반영
+  const [selectedIds, setSelectedIds] = useState([]);
   const selectedSet = new Set(selectedIds);
   const selectedItems = items.filter((row) => selectedSet.has(row.id));
   const selectedCount = selectedItems.length;
@@ -50,7 +48,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
       >
         <div className="flex items-start justify-between gap-3">
           <div>
-            <span className="text-sm font-semibold text-emerald-700">{monthLabel} 선택 호실 일괄 입금 기록</span>
+            <span className="text-sm font-semibold text-emerald-700 break-keep">{monthLabel} 선택 호실 일괄 입금 기록</span>
             <h2 className="text-lg font-bold text-slate-900">입금 처리 대상 확인</h2>
           </div>
           <button
@@ -68,7 +66,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
           <div className="bg-emerald-50 rounded-2xl py-2.5">
             <div className="text-[13px] font-semibold text-emerald-700">선택 호실</div>
             <div
-              className="text-lg font-extrabold text-emerald-900"
+              className="text-lg font-extrabold text-emerald-900 tabular-nums"
               data-testid="bulk-paid-count"
               aria-live="polite"
             >
@@ -81,7 +79,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
           <div className="bg-emerald-50 rounded-2xl py-2.5">
             <div className="text-[13px] font-semibold text-emerald-700">합계 금액</div>
             <div
-              className="text-lg font-extrabold text-emerald-900"
+              className="text-lg font-extrabold text-emerald-900 tabular-nums"
               data-testid="bulk-paid-total"
               aria-live="polite"
             >
@@ -89,6 +87,10 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
             </div>
           </div>
         </div>
+
+        <p className="text-[15px] leading-snug font-semibold text-slate-800 break-keep">
+          통장에서 입금을 확인한 호실만 체크해 주세요.
+        </p>
 
         <div className="space-y-1.5">
           <label className="min-h-[44px] flex items-center gap-2 px-1 text-sm font-bold text-slate-700 cursor-pointer select-none">
@@ -104,21 +106,21 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
               className="w-5 h-5 accent-emerald-600 cursor-pointer"
             />
             <span>전체 선택</span>
-            <span className="font-semibold text-slate-500">
+            <span className="font-semibold text-slate-500 tabular-nums">
               ({selectedCount}/{items.length})
             </span>
           </label>
           <ul
             aria-label="일괄 입금 대상 호실"
-            className="border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-[40vh] overflow-y-auto"
+            className="break-keep border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-[34vh] overflow-y-auto"
           >
             {items.map((row) => {
               const checked = selectedSet.has(row.id);
               return (
                 <li key={row.id}>
                   <label
-                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm cursor-pointer ${
-                      checked ? '' : 'bg-slate-50 text-slate-400'
+                    className={`min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2.5 text-sm cursor-pointer ${
+                      checked ? 'bg-emerald-50' : ''
                     }`}
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -131,9 +133,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
                         className="w-5 h-5 shrink-0 accent-emerald-600 cursor-pointer"
                       />
                       <span className="min-w-0">
-                        <span
-                          className={`block font-bold break-words ${checked ? 'text-slate-900' : 'text-slate-400'}`}
-                        >
+                        <span className="block font-bold break-words text-slate-900">
                           {row.unitNo} · {row.companyName}
                         </span>
                         <span className="block text-[13px] text-slate-500">
@@ -142,11 +142,7 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
                         </span>
                       </span>
                     </span>
-                    <span
-                      className={`font-bold whitespace-nowrap tabular-nums ${
-                        checked ? 'text-slate-900' : 'text-slate-400 line-through'
-                      }`}
-                    >
+                    <span className="font-bold whitespace-nowrap tabular-nums text-slate-900">
                       {row.amount.toLocaleString()}원
                     </span>
                   </label>
@@ -156,9 +152,11 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
           </ul>
         </div>
 
-        <p className="text-[13px] leading-relaxed text-slate-600 bg-slate-50 rounded-xl px-3.5 py-2.5">
-          입금일은 오늘({formatDateLong(todayStr)}), 입금액은 각 호실의 남은 금액(일부 입금 호실은 잔액)으로
-          기록됩니다. 납부일이 지났거나 오늘인 호실만 먼저 체크해 두었고, 체크한 호실만 처리됩니다. '기록 없음'·입주 전 호실과 이미 입금완료된 호실은 대상에서 제외했습니다.
+        <p className="text-[13px] leading-relaxed text-slate-600 bg-slate-50 rounded-xl px-3.5 py-2.5 tabular-nums break-keep">
+          입금일은 오늘({formatDateLong(todayStr)}), 입금액은 각 호실의 남은 금액(일부 입금 호실은{' '}
+          <span className="whitespace-nowrap">잔액)으로</span>{' '}
+          기록됩니다. 처음에는 체크된 호실이 없고, 체크한 호실만 처리됩니다.{' '}
+          <span className="whitespace-nowrap">'기록 없음'·입주 전 호실</span>과 이미 입금완료된 호실은 대상에서 제외했습니다.
         </p>
 
         <div className="grid grid-cols-2 gap-2">
