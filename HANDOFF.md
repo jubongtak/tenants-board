@@ -25,6 +25,8 @@
    - 운영 사전 조회(개수만): 새 조건에 어긋나는 기존 행 0건
    - 검증 절차 `supabase/drafts/20261227_security_cross_access_test.md` (테스트 계정 2개)
    - P1 헤더: `vercel.json`에 nosniff·Referrer-Policy·X-Frame-Options SAMEORIGIN + CSP frame-ancestors 'self' (Preview 확인 후 main 병합)
+   - PM 조건부 승인(2026-12-27): 적용 P0 → P1, 롤백 P1 → P0, CLAUDE.md 9번 규칙. 줄 단위 최종 리뷰 대기
+   - 운영 읽기 전용 확인: add_building_member_by_email·delete_my_account는 SECURITY DEFINER, 소유자 postgres(RLS 우회 역할), 테이블도 postgres 소유·FORCE RLS 아님 → P0 권한 회수 영향 없음. 새 함수 4개 이름 운영에 없음(충돌 없음)
    - 남은 일: 최종 SQL 리뷰 → 사용자 명시 승인 → 운영 적용(P0 → P1) → 절차 2·3 실검증. 대시보드 확인 3건(Redirect URL, Confirm email, 유출 비밀번호 차단)은 사용자
 13. **[완료 · 운영 반영 `550362c` · 사후 확인 완료] 묵시적 갱신 안내 단어 중간 줄바꿈 수정** (2026-12-27, 사용자 실기기 캡처로 발견)
    - 호실 상세 상단 갱신 상자·수정 폼 안내·호실 추가 4단계 안내에 `break-keep` (예: '상/가·오피스', '묵시/적'이 잘리던 문제). 문구·계산·DB 변경 없음, CSS 미세 수정이라 changelog 생략
