@@ -72,6 +72,7 @@
 | 화면 녹화 영상 분석 | `watch` (`--engine local`만 사용) |
 | 바뀐 화면 확인 (자체 검증 3번) | `playwright` |
 | React·Vite·Tailwind·Supabase 등의 사용법이나 버전 차이 확인 | `context7` |
+| QA 통과 후 `main` 병합·운영 배포 | `ship` |
 | 배포 상태·오류 로그 / 운영 DB 구조 확인 | Vercel / Supabase 커넥터 (읽기만) |
 
 ### 고르는 방법
