@@ -1385,6 +1385,21 @@ export default function UnitDetailModal({
                     </button>
                   ))}
                 </div>
+                {!canUploadPdfForStage(photoStage) && (
+                  <div
+                    data-testid="contract-pdf-hint"
+                    className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-2 rounded-xl bg-blue-50 border border-blue-100 text-[13px] text-blue-800"
+                  >
+                    <span className="break-keep">계약서·특약 PDF는 &apos;계약서·특약&apos;을 고르면 올릴 수 있어요.</span>
+                    <button
+                      type="button"
+                      onClick={() => setPhotoStage('contract')}
+                      className="shrink-0 min-h-[44px] px-3 rounded-lg bg-white border border-blue-200 text-blue-700 font-semibold whitespace-nowrap"
+                    >
+                      계약서·특약으로 바꾸기
+                    </button>
+                  </div>
+                )}
 
                 <input
                   type="text"
@@ -1449,8 +1464,10 @@ export default function UnitDetailModal({
                   className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white font-bold rounded-xl cursor-pointer"
                 >
                   {uploadingPhoto
-                    ? `${photoFiles.length}장 업로드 중...`
-                    : `사진첩에 저장하기${photoFiles.length > 1 ? ` (${photoFiles.length}장)` : ''}`}
+                    ? `${photoFiles.length}${photoStage === 'contract' ? '개' : '장'} 업로드 중...`
+                    : `${photoStage === 'contract' ? '계약서·특약 저장하기' : '사진첩에 저장하기'}${
+                        photoFiles.length > 1 ? ` (${photoFiles.length}${photoStage === 'contract' ? '개' : '장'})` : ''
+                      }`}
                 </button>
               </form>
             )}

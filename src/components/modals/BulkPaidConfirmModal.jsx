@@ -7,7 +7,7 @@ import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 // (브라우저 확인창 대신 화면 안 모달 — 일부 환경에서 확인창이 뜨지 않아 버튼이 무반응처럼 보이는 문제 방지)
 export default function BulkPaidConfirmModal({ preview, ...rest }) {
   if (!preview) return null;
-  // 창을 열 때마다 선택 상태를 새로 시작 (기본: 전체 선택)
+  // 창을 열 때마다 선택 상태를 새로 시작 (기본: 납부일 경과·당일 호실)
   return (
     <BulkPaidConfirmDialog
       key={`${preview.yearMonth}:${preview.items.map((row) => row.id).join(',')}`}
@@ -19,8 +19,10 @@ export default function BulkPaidConfirmModal({ preview, ...rest }) {
 
 function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConfirm }) {
   const { monthLabel, items } = preview;
-  // 호실별 체크: 기본 전체 선택. 체크한 호실만 건수·합계·처리 대상에 반영
-  const [selectedIds, setSelectedIds] = useState(() => items.map((row) => row.id));
+  // 호실별 체크: 기본은 납부일이 지났거나 오늘인 호실만(납부일 전·청구예정은 직접 체크). 체크한 호실만 건수·합계·처리 대상에 반영
+  const [selectedIds, setSelectedIds] = useState(() =>
+    items.filter((row) => row.defaultSelected).map((row) => row.id)
+  );
   const selectedSet = new Set(selectedIds);
   const selectedItems = items.filter((row) => selectedSet.has(row.id));
   const selectedCount = selectedItems.length;
@@ -134,7 +136,10 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
                         >
                           {row.unitNo} · {row.companyName}
                         </span>
-                        <span className="block text-[13px] text-slate-500">{row.statusLabel}</span>
+                        <span className="block text-[13px] text-slate-500">
+                          {row.statusLabel}
+                          {row.isPartial ? ' · 일부 입금 잔액' : ''}
+                        </span>
                       </span>
                     </span>
                     <span
@@ -152,8 +157,8 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
         </div>
 
         <p className="text-[13px] leading-relaxed text-slate-600 bg-slate-50 rounded-xl px-3.5 py-2.5">
-          입금일은 오늘({formatDateLong(todayStr)}), 입금액은 각 호실의 청구 금액으로 기록됩니다. 체크한
-          호실만 처리됩니다. '기록 없음'·입주 전 호실과 이미 입금완료된 호실은 대상에서 제외했습니다.
+          입금일은 오늘({formatDateLong(todayStr)}), 입금액은 각 호실의 남은 금액(일부 입금 호실은 잔액)으로
+          기록됩니다. 납부일이 지났거나 오늘인 호실만 먼저 체크해 두었고, 체크한 호실만 처리됩니다. '기록 없음'·입주 전 호실과 이미 입금완료된 호실은 대상에서 제외했습니다.
         </p>
 
         <div className="grid grid-cols-2 gap-2">

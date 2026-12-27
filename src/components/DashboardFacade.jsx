@@ -120,7 +120,9 @@ export default function DashboardFacade({
     collectionRate == null
       ? noRecordCount > 0
         ? `기록 없음 ${noRecordCount}건이 있어 수납률을 계산하지 않습니다.`
-        : '이 달 청구 내역이 없어 수납률을 계산하지 않습니다.'
+        : summary.isFutureUncreated
+          ? '아직 오지 않은 달이라 수납률을 계산하지 않습니다.'
+          : '이 달 청구 내역이 없어 수납률을 계산하지 않습니다.'
       : undefined;
   // 이 달 청구 기록이 아직 없는 호실 수(입주 전 달 제외)
   const missingCount = Number(summary.missingScheduleCount || 0);

@@ -24,10 +24,19 @@ import {
   isBeforeLeaseStart,
   getPartialPaymentInfo,
   formatPartialBalanceText,
+  getOutstandingAmount,
+  getDefaultPaidDate,
+  isBulkPaidDefaultSelected,
 } from '../utils/leaseHelpers';
 import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
 import { copyLeaseFeeItemsToPayments } from '../utils/feeItemsDb';
-import { FUTURE_PAYMENT_BLOCK_MESSAGE, getRecordlessMonthBlockMessage } from '../utils/actionGuards';
+import {
+  FUTURE_PAYMENT_BLOCK_MESSAGE,
+  getRecordlessMonthBlockMessage,
+  getAfterPaymentIssueGate,
+  buildTaxRevertFields,
+  getInitialIssuedDateInput,
+} from '../utils/actionGuards';
 
 export default function useBillingAndDashboard({
   session,
@@ -374,8 +383,13 @@ export default function useBillingAndDashboard({
     const scheduledPct = grandBilled > 0 ? Math.max(0, 100 - paidPct - overduePct) : 0;
     // 수납률: 청구가 하나도 없거나 '기록 없음' 호실이 섞인 달은 계산하지 않음(—).
     // 기록 없는 호실을 빼고 나머지만으로 나누면 100%처럼 보여 실제와 다르게 읽히기 때문
+    // 아직 오지 않은 달에 청구 기록이 하나도 없으면(미생성) 0% 대신 계산하지 않음(—)
+    const isFutureUncreated =
+      isFutureYearMonth(currentYearMonth, todayStr) && missingScheduleCount === leasedCount - beforeStartCount;
     const collectionRate =
-      grandBilled > 0 && noRecordCount === 0 ? Math.round((paidAmountSum / grandBilled) * 100) : null;
+      grandBilled > 0 && noRecordCount === 0 && !isFutureUncreated
+        ? Math.round((paidAmountSum / grandBilled) * 100)
+        : null;
 
     return {
       leasedCount,
@@ -404,6 +418,7 @@ export default function useBillingAndDashboard({
       beforeStartCount,
       partialCount,
       collectionRate,
+      isFutureUncreated,
     };
   }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr, expiryLeadDays]);
 
@@ -886,7 +901,7 @@ export default function useBillingAndDashboard({
       showToast(`${currentMonthLabel} 입금 처리할 호실이 없습니다.`);
       return;
     }
-    // 금액: 청구 행이 있으면 그 청구액, 없으면 청구 행 생성 때와 같은 계산(getUnitBillingSummary)
+    // 금액: 청구 행이 있으면 그 청구액(일부 입금 호실은 잔액), 없으면 청구 행 생성 때와 같은 계산(getUnitBillingSummary)
     const items = targets.map((u) => {
       const status = getMonthPaymentStatus(
         u.activeLease,
@@ -901,9 +916,12 @@ export default function useBillingAndDashboard({
         unitNo: u.unit_no,
         companyName: u.tenant?.company_name || '임차인',
         statusLabel: status?.label || '',
-        amount: Number(
-          getUnitBillingSummary(u.activeLease, u.currentPayment, currentYearMonth).totalAmount || 0
+        amount: getOutstandingAmount(
+          u.currentPayment,
+          getUnitBillingSummary(u.activeLease, u.currentPayment, currentYearMonth).totalAmount
         ),
+        isPartial: Boolean(getPartialPaymentInfo(u.currentPayment)),
+        defaultSelected: isBulkPaidDefaultSelected(status, todayStr),
       };
     });
     setBulkPaidPreview({
@@ -1026,7 +1044,7 @@ export default function useBillingAndDashboard({
         statusLabel: status?.label || '',
         taxStatusText,
       });
-      setPaidDateInput(payment.paid_date || item.activeLease?.move_in_date || todayStr);
+      setPaidDateInput(getDefaultPaidDate(payment, todayStr));
       // 일부 입금된 달은 남은 금액을 '이번 입금액' 기본값으로
       const partialInfo = getPartialPaymentInfo(payment);
       setPaidAmountInput(
@@ -1059,31 +1077,26 @@ export default function useBillingAndDashboard({
         selectedMonth,
         todayStr
       );
-      // '입금 확인 후 발행' 호실: 입금 전이거나 미래 달이면 발행완료 기록 차단 (선청구 호실은 기존 흐름 유지)
-      const isAfterPayment = item.activeLease?.invoice_timing !== 'pre_billing';
-      const alreadyIssued = payment?.tax_invoice_status === 'issued';
-      let issueBlockReason = '';
-      if (isAfterPayment && !alreadyIssued) {
-        if (isFutureYearMonth(currentYearMonth, todayStr)) {
-          issueBlockReason = `아직 도래하지 않은 ${currentMonthLabel} 청구입니다. '입금 확인 후 발행' 호실은 해당 달 입금을 확인한 뒤에 발행완료로 기록할 수 있습니다.`;
-        } else if (!payment?.is_paid) {
-          issueBlockReason =
-            "'입금 확인 후 발행' 호실인데 아직 입금 전입니다. 입금완료로 처리한 뒤에 발행완료로 기록할 수 있습니다.";
-        }
-      }
+      // '입금 확인 후 발행' 호실: 입금액 0원·미래 달은 발행완료 기록 차단, 일부 입금은 경고 후 허용 (선청구 호실은 기존 흐름 유지)
+      const { blockReason: issueBlockReason, partial: partialIssueInfo } = getAfterPaymentIssueGate({
+        isPreBilling: item.activeLease?.invoice_timing === 'pre_billing',
+        alreadyIssued: payment?.tax_invoice_status === 'issued',
+        isFutureMonth: isFutureYearMonth(currentYearMonth, todayStr),
+        payment,
+        monthLabel: currentMonthLabel,
+      });
       setSelectedInvoiceItem({
         ...item,
         currentPayment: payment,
         preBillingInfo: preBilling,
         issueBlockReason,
+        partialIssueInfo,
         // 선청구 호실의 미래 달 기록은 막지 않고, 저장 직전 확인 창으로 한 번 더 확인
         isFutureMonth: isFutureYearMonth(currentYearMonth, todayStr),
         monthLabel: currentMonthLabel,
       });
       setEditableTaxEmail(item.tenant?.tax_email || '');
-      setIssuedDateInput(
-        payment?.tax_invoice_billed_date || payment?.tax_invoice_issued_date || todayStr
-      );
+      setIssuedDateInput(getInitialIssuedDateInput(payment, todayStr));
       setCopiedField('');
     },
     [selectedYear, selectedMonth, todayStr, currentYearMonth, currentMonthLabel]
@@ -1284,6 +1297,24 @@ export default function useBillingAndDashboard({
       if (!ok) return;
     }
 
+    // '입금 확인 후 발행' 호실의 일부 입금 달: 잔금 전 선발행인지 한 번 더 확인 후 기록 (입금 상태는 그대로)
+    const partialIssueInfo = selectedInvoiceItem.partialIssueInfo;
+    if (partialIssueInfo) {
+      const ok = await showConfirm({
+        title: '일부 입금 상태에서 발행 기록',
+        message: [
+          `${selectedInvoiceItem.monthLabel || '선택한 달'}은(는) 아직 일부 입금 상태입니다.`,
+          `• 입금 ${partialIssueInfo.paidAmount.toLocaleString()}원 / 청구 ${partialIssueInfo.totalAmount.toLocaleString()}원 (잔액 ${partialIssueInfo.balance.toLocaleString()}원)`,
+          `• 입력한 발행일: ${formatDateLong(issuedDateInput || todayStr)}`,
+          '잔금을 받기 전에 계산서를 먼저 발행한 경우에만 기록해 주세요. 입금 상태는 일부 입금으로 그대로 남습니다.',
+        ].join('\n'),
+        confirmLabel: '발행완료로 기록',
+        cancelLabel: '다시 확인',
+        tone: 'warning',
+      });
+      if (!ok) return;
+    }
+
     setSubmitting(true);
     const targetUnitNo = selectedInvoiceItem.unit_no;
 
@@ -1356,7 +1387,11 @@ export default function useBillingAndDashboard({
     if (!error) {
       setSelectedInvoiceItem(null);
       await fetchDashboardData();
-      showToast(`${targetUnitNo} 세금계산서 발행이 기록되었습니다.`);
+      showToast(
+        alreadyIssued
+          ? `${targetUnitNo} 세금계산서 발행일이 ${formatDateLong(finalIssuedDate)}로 수정되었습니다.`
+          : `${targetUnitNo} 세금계산서 발행이 기록되었습니다.`
+      );
     }
   }, [
     selectedInvoiceItem,
@@ -1368,6 +1403,41 @@ export default function useBillingAndDashboard({
     showToast,
     presentTaxModal,
   ]);
+
+  // 발행완료 기록을 발행 전으로 되돌리기 (확인 창 후 앱 기록만 변경, 입금·청구 금액은 그대로)
+  const handleRevertTaxIssued = useCallback(async () => {
+    const payment = selectedInvoiceItem?.currentPayment;
+    if (!payment?.id || payment.isDraft || payment.tax_invoice_status !== 'issued' || !canEditData) return;
+    const ok = await showConfirm({
+      title: '발행 전으로 되돌리기',
+      message: [
+        `${selectedInvoiceItem.unit_no} ${selectedInvoiceItem.monthLabel || '선택한 달'} 세금계산서 기록을 발행 전으로 되돌립니다.`,
+        payment.tax_invoice_issued_date ? `• 기록된 발행일: ${formatDateLong(payment.tax_invoice_issued_date)}` : '',
+        '앱 기록만 되돌리며, 홈택스에서 이미 발행한 계산서가 취소되지는 않습니다.',
+      ]
+        .filter(Boolean)
+        .join('\n'),
+      confirmLabel: '발행 전으로 되돌리기',
+      cancelLabel: '취소',
+      tone: 'warning',
+    });
+    if (!ok) return;
+    setSubmitting(true);
+    const isPreBilling = selectedInvoiceItem.activeLease?.invoice_timing === 'pre_billing';
+    const { error } = await db
+      .from('rent_invoices_payments')
+      .update(buildTaxRevertFields(payment, isPreBilling))
+      .eq('id', payment.id);
+    setSubmitting(false);
+    if (error) {
+      showNotice('발행 기록을 되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    const targetUnitNo = selectedInvoiceItem.unit_no;
+    setSelectedInvoiceItem(null);
+    await fetchDashboardData();
+    showToast(`${targetUnitNo} 세금계산서 기록을 발행 전으로 되돌렸습니다.`);
+  }, [selectedInvoiceItem, canEditData, fetchDashboardData, showToast]);
 
   return {
     currentUserId,
@@ -1424,6 +1494,7 @@ export default function useBillingAndDashboard({
     copyText,
     copyAllTaxPayload,
     handleConfirmTaxIssued,
+    handleRevertTaxIssued,
     handleSyncScheduledRent,
   };
 }
