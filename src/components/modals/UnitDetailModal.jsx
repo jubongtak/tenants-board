@@ -372,11 +372,18 @@ export default function UnitDetailModal({
       ? `${detailRenewalInfo.contractTermLabel} 계약`
       : `계약 기간 ${detailRenewalInfo.contractTermLabel} (직접 입력)`
     : '';
-  const renewalStatus = detailRenewalInfo
-    ? detailRenewalInfo.isAutoRenewed
-      ? `묵시적 갱신 ${detailRenewalInfo.renewalCount}차 적용 중 (${detailRenewalInfo.termLabel} 단위 · ${RENEWAL_REFERENCE_NOTE})`
-      : `최초 계약 기간 중 · 만기 후 ${detailRenewalInfo.termLabel} 단위 묵시적 갱신 (${RENEWAL_REFERENCE_NOTE})`
-    : '';
+  // '상가·오피스 기준 참고용'은 가운뎃점에서 줄이 갈리지 않게 한 덩어리로 표시
+  const renewalStatus = detailRenewalInfo ? (
+    detailRenewalInfo.isAutoRenewed ? (
+      <>
+        묵시적 갱신 {detailRenewalInfo.renewalCount}차 적용 중 ({detailRenewalInfo.termLabel} 단위 · <span className="whitespace-nowrap">{RENEWAL_REFERENCE_NOTE}</span>)
+      </>
+    ) : (
+      <>
+        최초 계약 기간 중 · 만기 후 {detailRenewalInfo.termLabel} 단위 묵시적 갱신 (<span className="whitespace-nowrap">{RENEWAL_REFERENCE_NOTE}</span>)
+      </>
+    )
+  ) : null;
 
   function selectEditTerm(opt) {
     if (!canEditData) return;
@@ -987,8 +994,9 @@ export default function UnitDetailModal({
               </div>
             </div>
             <div className="text-[13px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg break-keep">
-              {editTermLabel
-                ? `${
+              {editTermLabel ? (
+                <>
+                  {`${
                     isEditTermSpan
                       ? `계약 기간 ${editTermLabel} (기존 계약)`
                       : isPresetTermMonths(editTermMonths)
@@ -996,8 +1004,12 @@ export default function UnitDetailModal({
                       : `계약 기간 ${editTermLabel} (직접 입력)`
                   } · 만기 후 ${editRenewalLabel} 단위로 묵시적 갱신 계산${
                     isEditTermDefault ? ' (기존 계약 기본값)' : ''
-                  } · ${RENEWAL_REFERENCE_NOTE}`
-                : '만기일은 계약 시작일 이후로 입력해 주세요.'}
+                  } · `}
+                  <span className="whitespace-nowrap">{RENEWAL_REFERENCE_NOTE}</span>
+                </>
+              ) : (
+                '만기일은 계약 시작일 이후로 입력해 주세요.'
+              )}
               <p className="mt-1 text-sm">묵시적 갱신: {TERM_HINTS.renewal}</p>
             </div>
 

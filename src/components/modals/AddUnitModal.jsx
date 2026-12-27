@@ -977,15 +977,20 @@ export default function AddUnitModal({
               </div>
 
               <div className="text-[13px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg break-keep">
-                {newTermLabel
-                  ? `${
+                {newTermLabel ? (
+                  <>
+                    {`${
                       isPresetTermMonths(newTermMonths)
                         ? `${newTermLabel} 계약`
                         : `계약 기간 ${newTermLabel} (직접 입력)`
                     } · 만기 전 별도 언급이 없으면 ${formatLeaseTermLabel(
                       IMPLIED_RENEWAL_MONTHS
-                    )} 단위로 묵시적 갱신 처리됩니다. (${RENEWAL_REFERENCE_NOTE})`
-                  : '만기일은 계약 시작일 이후로 입력해 주세요. (미입력 시 1년 계약으로 저장)'}
+                    )} 단위로 묵시적 갱신 처리됩니다. (`}
+                    <span className="whitespace-nowrap">{RENEWAL_REFERENCE_NOTE}</span>)
+                  </>
+                ) : (
+                  '만기일은 계약 시작일 이후로 입력해 주세요. (미입력 시 1년 계약으로 저장)'
+                )}
                 <p className="mt-1 text-sm">묵시적 갱신: {TERM_HINTS.renewal}</p>
               </div>
             </>
