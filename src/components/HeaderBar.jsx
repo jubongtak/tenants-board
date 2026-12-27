@@ -155,6 +155,7 @@ export default function HeaderBar({
   const monthPickerRef = useRef(null);
   const bellMenuRef = useRef(null);
   const bellButtonRef = useRef(null);
+  const bellPanelRef = useRef(null);
   const [isBellOpen, setIsBellOpen] = useState(false);
   const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
   const [drawerView, setDrawerView] = useState('main'); // 'main' | 'settings' | 'notifications'
@@ -217,6 +218,19 @@ export default function HeaderBar({
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isNavDrawerOpen]);
+
+  // 종 알림: Esc로 닫고 포커스를 종 버튼으로 되돌림
+  useEffect(() => {
+    if (!isBellOpen) return undefined;
+    function handleKeyDown(e) {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault(); // 뒤에 펼쳐진 호실 카드까지 함께 닫히지 않게
+      setIsBellOpen(false);
+      bellButtonRef.current?.focus();
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isBellOpen]);
 
   // 휴대폰 뒤로가기: 달력·알림·메뉴 서랍만 닫음 (서랍의 설정·알림 화면에서는 첫 메뉴로)
   useBackLayer(isMonthPickerOpen, () => setIsMonthPickerOpen(false));
@@ -438,7 +452,14 @@ export default function HeaderBar({
             </button>
 
             {isBellOpen && (
-              <div data-overlay-layer="bell" className="absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3.5 z-30 space-y-2.5">
+              <div
+                ref={bellPanelRef}
+                data-overlay-layer="bell"
+                role="group"
+                aria-label="오늘 챙길 할 일"
+                tabIndex={-1}
+                className="outline-none absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3.5 z-30 space-y-2.5"
+              >
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 break-keep">
                   <div>
                     <div className="text-sm font-extrabold text-slate-900">
@@ -455,7 +476,10 @@ export default function HeaderBar({
                     {totalPendingCount > 0 && onAcknowledgeAllNotifications && (
                       <button
                         type="button"
-                        onClick={onAcknowledgeAllNotifications}
+                        onClick={() => {
+                          bellPanelRef.current?.focus(); // 버튼이 사라져도 포커스가 드롭다운에 남게
+                          onAcknowledgeAllNotifications();
+                        }}
                         className="min-h-[44px] px-2 rounded-lg text-[13px] font-bold text-blue-600 hover:bg-blue-50 transition cursor-pointer whitespace-nowrap"
                       >
                         모두 확인
@@ -489,9 +513,11 @@ export default function HeaderBar({
                       return (
                       <div
                         key={item.key}
-                        className={`flex items-center gap-1 rounded-xl border border-transparent hover:border-slate-200/80 hover:bg-slate-50 transition ${
-                          isUnread ? '' : 'opacity-60'
-                        }`}
+                        className={`flex items-center gap-1 rounded-xl border transition ${
+                          isTappable
+                            ? 'border-transparent hover:border-slate-200/80 hover:bg-slate-50'
+                            : 'border-dashed border-slate-200 bg-slate-50'
+                        } ${isUnread ? '' : 'opacity-60'}`}
                       >
                         <Row
                           {...(isTappable && {
@@ -514,11 +540,20 @@ export default function HeaderBar({
                           <div className="flex items-start gap-2 min-w-0">
                             <div className="mt-0.5">{renderNotificationIcon(item.key)}</div>
                             <div className="min-w-0">
-                              <div className="text-sm font-bold text-slate-800 leading-snug break-keep">
+                              <div
+                                className={`text-sm leading-snug break-keep tabular-nums ${
+                                  isTappable ? 'font-bold text-slate-800' : 'font-semibold text-slate-600'
+                                }`}
+                              >
+                                {!isTappable && (
+                                  <span className="mr-1.5 px-1.5 rounded-md border border-slate-300 text-[13px] font-semibold text-slate-600 whitespace-nowrap">
+                                    안내
+                                  </span>
+                                )}
                                 {item.title}
                               </div>
                               {item.subtitle && (
-                                <div className="text-[13px] text-slate-500 leading-snug break-keep mt-0.5">
+                                <div className="text-[13px] text-slate-500 leading-snug break-keep mt-0.5 tabular-nums">
                                   {item.subtitle}
                                 </div>
                               )}
@@ -526,7 +561,7 @@ export default function HeaderBar({
                           </div>
                           <span
                             className={`px-2 py-0.5 rounded-lg text-[13px] font-extrabold shrink-0 tabular-nums ${
-                              isUnread ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500'
+                              isUnread && isTappable ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-500'
                             }`}
                           >
                             {item.count}건
@@ -536,7 +571,10 @@ export default function HeaderBar({
                           (isUnread ? (
                             <button
                               type="button"
-                              onClick={() => onAcknowledgeNotification(item.key)}
+                              onClick={() => {
+                                bellPanelRef.current?.focus(); // 버튼이 사라져도 포커스가 드롭다운에 남게
+                                onAcknowledgeNotification(item.key);
+                              }}
                               aria-label={`${item.title} 알림 확인`}
                               className="mr-1.5 min-h-[44px] min-w-[44px] px-2 rounded-lg text-[13px] font-bold text-slate-600 bg-white border border-slate-200 hover:bg-slate-100 transition cursor-pointer whitespace-nowrap"
                             >
@@ -705,7 +743,7 @@ export default function HeaderBar({
                       className="min-h-[44px] w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                     >
                       <Users className="w-4 h-4 text-slate-600" />
-                      <span>공동 운영·대리인 관리{ownedMemberCount > 0 ? ` (${ownedMemberCount})` : ''}</span>
+                      <span className="text-left break-keep tabular-nums">공동 운영·대리인 관리 <span className="whitespace-nowrap">({ownedMemberCount}명)</span></span>
                     </button>
                   )}
 

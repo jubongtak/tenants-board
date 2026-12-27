@@ -1915,7 +1915,14 @@ export default function App() {
         selectedBuildingId={selectedBuildingId}
         onSelectBuilding={(bId) => setSelectedBuildingId(bId)}
         ownedBuildingsCount={ownedBuildings.length}
-        ownedMemberCount={memberships.filter((m) => m.owner_user_id === currentUserId).length}
+        // 여러 건물에 연결된 같은 사람은 한 명으로 셈
+        ownedMemberCount={
+          new Set(
+            memberships
+              .filter((m) => m.owner_user_id === currentUserId)
+              .map((m) => m.member_user_id || m.member_email)
+          ).size
+        }
         canEditData={canEditData}
         onOpenBuildingModal={() => setShowBuildingModal(true)}
         onOpenAddUnitModal={openAddUnitModal}

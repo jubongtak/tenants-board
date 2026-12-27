@@ -161,7 +161,7 @@ export default function BuildingModal({
           <div>
             <span className="text-sm font-semibold text-blue-600">{APP_NAME}</span>
             <h2 id="building-modal-title" className="text-lg font-bold text-slate-900">
-              {isEdit ? '건물 정보 수정' : isFirstBuilding ? '첫 관리 건물 등록' : '관리 건물 등록'}
+              {isEdit ? '건물 정보 수정' : '새 건물 등록'}
             </h2>
             <p className="text-sm text-slate-500 mt-0.5">
               {isEdit
