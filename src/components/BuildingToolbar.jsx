@@ -6,7 +6,6 @@ import {
   Layers,
   Check,
   Plus,
-  Users,
 } from 'lucide-react';
 import useBackLayer from '../hooks/useBackLayer';
 
@@ -15,7 +14,6 @@ export default function BuildingToolbar({
   unitsData,
   activeBuilding,
   ownedBuildings,
-  memberships,
   currentUserId,
   selectedBuildingId,
   setSelectedBuildingId,
@@ -25,7 +23,6 @@ export default function BuildingToolbar({
   canEditData,
   onOpenBuildingModal,
   onOpenAddUnitModal,
-  onOpenMembersModal,
 }) {
   const buildingMenuRef = useRef(null);
 
@@ -62,8 +59,6 @@ export default function BuildingToolbar({
       </div>
     );
   }
-
-  const ownedMemberCount = memberships.filter((m) => m.owner_user_id === currentUserId).length;
 
   return (
     <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2 sm:gap-3">
@@ -197,7 +192,7 @@ export default function BuildingToolbar({
                         className="w-full min-h-[44px] flex items-center justify-center gap-1 py-2 rounded-xl text-sm font-bold text-blue-600 hover:bg-blue-50 transition"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>새 건물 등록하기</span>
+                        <span>새 건물 등록</span>
                       </button>
                       {ownedBuildings.length > 0 && (
                         <p className="px-2 pt-0.5 pb-1 text-center text-[13px] text-slate-500">
@@ -231,17 +226,9 @@ export default function BuildingToolbar({
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 flex-wrap shrink-0">
-        <button
-          type="button"
-          onClick={onOpenBuildingModal}
-          className="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 sm:py-2 text-sm font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>건물 추가</span>
-        </button>
-
-        {canEditData && (
+      {/* 새 건물 등록·공동 운영·대리인 관리는 ☰ 메뉴에 있음 */}
+      {canEditData && (
+        <div className="flex items-center gap-1.5 flex-wrap shrink-0">
           <button
             type="button"
             onClick={onOpenAddUnitModal}
@@ -250,22 +237,8 @@ export default function BuildingToolbar({
             <Plus className="w-3.5 h-3.5" />
             <span>호실·계약 추가</span>
           </button>
-        )}
-
-        {ownedBuildings.length > 0 && (
-          <button
-            type="button"
-            onClick={onOpenMembersModal}
-            className="min-h-[44px] inline-flex items-center gap-1 px-3 py-1.5 sm:py-2 text-sm font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-xl transition"
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>
-              대리인
-              {ownedMemberCount > 0 ? ` (${ownedMemberCount})` : ''}
-            </span>
-          </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

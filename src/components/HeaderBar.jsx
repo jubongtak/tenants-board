@@ -111,6 +111,7 @@ export default function HeaderBar({
   selectedBuildingId = 'all',
   onSelectBuilding,
   ownedBuildingsCount = 0,
+  ownedMemberCount = 0,
   canEditData = false,
   onOpenBuildingModal,
   onOpenAddUnitModal,
@@ -126,7 +127,7 @@ export default function HeaderBar({
   onToggleNotificationSetting,
   notificationItems = [],
   unreadNotificationCount,
-  onSelectNotificationFilter,
+  onOpenTodayTask,
   onAcknowledgeNotification,
   onAcknowledgeAllNotifications,
   onCloseBuildingMenu,
@@ -153,6 +154,7 @@ export default function HeaderBar({
 }) {
   const monthPickerRef = useRef(null);
   const bellMenuRef = useRef(null);
+  const bellButtonRef = useRef(null);
   const [isBellOpen, setIsBellOpen] = useState(false);
   const [isNavDrawerOpen, setIsNavDrawerOpen] = useState(false);
   const [drawerView, setDrawerView] = useState('main'); // 'main' | 'settings' | 'notifications'
@@ -416,6 +418,7 @@ export default function HeaderBar({
 
           <div ref={bellMenuRef} className="relative shrink-0">
             <button
+              ref={bellButtonRef}
               type="button"
               onClick={handleToggleBellMenu}
               aria-label="오늘 할 일 알림"
@@ -461,8 +464,8 @@ export default function HeaderBar({
                   </div>
                 </div>
                 {onAcknowledgeNotification && visibleNotificationItems.length > 0 && (
-                  <p data-testid="bell-ack-hint" className="text-[13px] text-slate-500 leading-snug -mt-0.5">
-                    확인은 배지만 읽음 처리합니다 · 오늘 할 일 건수는 그대로 유지
+                  <p data-testid="bell-ack-hint" className="text-[13px] text-slate-500 leading-snug break-keep -mt-0.5">
+                    '확인'을 누르면 종의 빨간 숫자만 줄어요. 오늘 할 일 건수는 그대로예요.
                   </p>
                 )}
 
@@ -480,6 +483,9 @@ export default function HeaderBar({
                   <div className="space-y-1.5 max-h-72 overflow-y-auto">
                     {visibleNotificationItems.map((item) => {
                       const isUnread = Number(item.unreadCount ?? item.count ?? 0) > 0;
+                      // 세무 일정은 열어 볼 호실 목록이 없어 안내 줄로만 표시 (눌러도 반응 없는 버튼 방지)
+                      const isTappable = Boolean(item.taskKey) || item.actionType === 'tax_checklist';
+                      const Row = isTappable ? 'button' : 'div';
                       return (
                       <div
                         key={item.key}
@@ -487,17 +493,23 @@ export default function HeaderBar({
                           isUnread ? '' : 'opacity-60'
                         }`}
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsBellOpen(false);
-                            if (item.actionType === 'tax_checklist') {
-                              onOpenTaxChecklist?.();
-                            } else if (item.filterKey) {
-                              onSelectNotificationFilter?.(item.filterKey);
-                            }
-                          }}
-                          className="flex-1 min-w-0 text-left p-2.5 rounded-xl flex items-start justify-between gap-2.5 cursor-pointer"
+                        <Row
+                          {...(isTappable && {
+                            type: 'button',
+                            onClick: () => {
+                              // 줄은 곧 사라지므로, 창을 닫을 때 포커스가 종 버튼으로 돌아오도록 먼저 옮겨 둠
+                              bellButtonRef.current?.focus();
+                              setIsBellOpen(false);
+                              if (item.actionType === 'tax_checklist') {
+                                onOpenTaxChecklist?.();
+                              } else {
+                                onOpenTodayTask?.({ key: item.taskKey, label: item.title });
+                              }
+                            },
+                          })}
+                          className={`flex-1 min-w-0 min-h-[44px] text-left p-2.5 rounded-xl flex items-start justify-between gap-2.5 ${
+                            isTappable ? 'cursor-pointer' : ''
+                          }`}
                         >
                           <div className="flex items-start gap-2 min-w-0">
                             <div className="mt-0.5">{renderNotificationIcon(item.key)}</div>
@@ -519,7 +531,7 @@ export default function HeaderBar({
                           >
                             {item.count}건
                           </span>
-                        </button>
+                        </Row>
                         {onAcknowledgeNotification &&
                           (isUnread ? (
                             <button
@@ -679,7 +691,7 @@ export default function HeaderBar({
                       className="min-h-[44px] w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[15px] font-bold text-blue-700 bg-blue-50/70 hover:bg-blue-100/70 transition cursor-pointer"
                     >
                       <Plus className="w-4 h-4 text-blue-600" />
-                      <span>호실 · 계약 추가</span>
+                      <span>호실·계약 추가</span>
                     </button>
                   )}
 
@@ -693,7 +705,7 @@ export default function HeaderBar({
                       className="min-h-[44px] w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                     >
                       <Users className="w-4 h-4 text-slate-600" />
-                      <span>공동 운영·대리인 관리</span>
+                      <span>공동 운영·대리인 관리{ownedMemberCount > 0 ? ` (${ownedMemberCount})` : ''}</span>
                     </button>
                   )}
 

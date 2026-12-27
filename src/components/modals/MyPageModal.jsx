@@ -194,7 +194,7 @@ export default function MyPageModal({
           <div className="font-bold text-rose-700 text-[15px]">회원탈퇴</div>
           <p className="text-slate-600 leading-relaxed">
             {ownedBuildingsCount > 0
-              ? `보유 건물 ${ownedBuildingsCount}개의 데이터가 함께 삭제됩니다. 퇴사 직원 권한 해제는 상단 '대리인' 메뉴에서 먼저 진행할 수 있습니다.`
+              ? `보유 건물 ${ownedBuildingsCount}개의 데이터가 함께 삭제됩니다. 퇴사 직원 권한 해제는 ☰ 메뉴의 '공동 운영·대리인 관리'에서 먼저 진행할 수 있습니다.`
               : '계정 삭제 시 로그인이 즉시 종료되며, 임대인이 관리 중인 건물·호실 데이터는 유지됩니다.'}
           </p>
 

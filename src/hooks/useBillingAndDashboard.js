@@ -576,14 +576,14 @@ export default function useBillingAndDashboard({
       items.push(
         {
           key: 'overdue',
-          filterKey: 'overdue',
+          taskKey: 'overdue',
           title: '납부일 경과 (연체 확인)',
           subtitle: '오늘 기준 · 지난 달 미입금 포함',
           count: todaySummary.overdueCount,
         },
         {
           key: 'due_soon',
-          filterKey: 'all',
+          taskKey: 'due_soon',
           title:
             todaySummary.paymentLeadDays > 0
               ? `납부일 ${todaySummary.paymentLeadDays}일 이내`
@@ -593,7 +593,7 @@ export default function useBillingAndDashboard({
         },
         {
           key: 'tax_needed',
-          filterKey: 'tax_needed',
+          taskKey: 'tax',
           title: '세금계산서 발행 필요',
           subtitle: '오늘 기준 · 입금 후 발행필요·선청구 발행일 도래 포함',
           count: todaySummary.taxNeededCount,
@@ -604,7 +604,7 @@ export default function useBillingAndDashboard({
     if (notificationSettings.leaseExpiry) {
       items.push({
         key: 'expiring_90',
-        filterKey: 'expiring_90',
+        taskKey: 'expiry',
         title: `계약 만기 ${expiryLeadDays}일 이내`,
         subtitle: '갱신·협의 안내가 필요한 계약',
         count: todaySummary.expiringCount,

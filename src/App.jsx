@@ -1915,6 +1915,7 @@ export default function App() {
         selectedBuildingId={selectedBuildingId}
         onSelectBuilding={(bId) => setSelectedBuildingId(bId)}
         ownedBuildingsCount={ownedBuildings.length}
+        ownedMemberCount={memberships.filter((m) => m.owner_user_id === currentUserId).length}
         canEditData={canEditData}
         onOpenBuildingModal={() => setShowBuildingModal(true)}
         onOpenAddUnitModal={openAddUnitModal}
@@ -1927,12 +1928,7 @@ export default function App() {
         todayStr={todayStr}
         onAcknowledgeNotification={acknowledgeNotification}
         onAcknowledgeAllNotifications={acknowledgeAllNotifications}
-        onSelectNotificationFilter={(nextFilter) => {
-          // 알림 건수는 오늘 기준이므로, 눌렀을 때도 이번 달로 이동해 해당 필터를 보여 준다
-          setSelectedYear(todayYear);
-          setSelectedMonth(todayMonth);
-          setFilter(nextFilter);
-        }}
+        onOpenTodayTask={setTodayTaskModal}
         onCloseBuildingMenu={() => setIsBuildingMenuOpen(false)}
         onGoHome={handleGoHome}
         onShiftMonth={handleShiftMonth}
@@ -1977,18 +1973,18 @@ export default function App() {
             steps={[
               {
                 key: 'building',
-                label: '건물 추가',
+                label: '새 건물 등록',
                 desc: '건물 이름·주소 등록',
                 done: onboardingDone.building,
                 onClick: () => setShowBuildingModal(true),
               },
               {
                 key: 'lease',
-                label: '호실·계약 등록',
+                label: '호실·계약 추가',
                 desc: '호실과 임대 계약 입력',
                 done: onboardingDone.lease,
                 disabled: !onboardingDone.building,
-                disabledHint: '건물을 먼저 추가해 주세요',
+                disabledHint: '건물을 먼저 등록해 주세요',
                 onClick: openAddUnitModal,
               },
               {
@@ -2056,7 +2052,6 @@ export default function App() {
           unitsData={unitsData}
           activeBuilding={activeBuilding}
           ownedBuildings={ownedBuildings}
-          memberships={memberships}
           currentUserId={currentUserId}
           selectedBuildingId={selectedBuildingId}
           setSelectedBuildingId={setSelectedBuildingId}
@@ -2066,7 +2061,6 @@ export default function App() {
           canEditData={canEditData}
           onOpenBuildingModal={() => setShowBuildingModal(true)}
           onOpenAddUnitModal={openAddUnitModal}
-          onOpenMembersModal={openMembersModal}
         />
 
         {!isDataReady ? (
