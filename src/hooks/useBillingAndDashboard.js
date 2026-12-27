@@ -577,7 +577,7 @@ export default function useBillingAndDashboard({
         {
           key: 'overdue',
           taskKey: 'overdue',
-          title: '납부일 경과 (연체 확인)',
+          title: '납부일 경과',
           subtitle: '오늘 기준 · 지난 달 미입금 포함',
           count: todaySummary.overdueCount,
         },
