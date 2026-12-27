@@ -295,23 +295,42 @@ export default function UnitDetailModal({
   // Esc 닫기·Tab 순환·포커스 복귀. 저장·계약 종료 처리 중에는 닫지 않음
   // 사진 크게 보기가 열려 있으면 그 화면의 Esc(사진만 닫기)·화살표 처리를 그대로 둠
   // 사진 카드 수정 중 Esc는 수정만 취소하고 상세 창은 유지 (사진 수정 저장 중에는 무시)
+  // 창 전체 '입력 중' 여부: 계약 정보 수정분·사진 올리기·부동산 기록 입력
+  const hasUnsavedInput = Boolean(
+    (canEditData && isEditFormDirty) ||
+      photoFiles?.length ||
+      photoTitle?.trim() ||
+      photoMemo?.trim() ||
+      brokerForm?.broker_name?.trim()
+  );
+  // Esc·뒤로가기·X·[닫기] 공통: 입력 중이면 한 번 물어본 뒤 닫음 (확인 창은 위에 떠서 Esc는 확인 창만 닫음)
+  async function requestClose() {
+    if (savingDetail || endingLease) return;
+    if (hasUnsavedInput) {
+      const ok = await showConfirm({
+        title: '입력 중인 내용이 있어요',
+        message: '창을 닫으면 저장하지 않은 내용이 사라집니다. 닫을까요?',
+        confirmLabel: '닫기',
+        cancelLabel: '계속 입력',
+        tone: 'warning',
+      });
+      if (!ok) return;
+    }
+    onClose?.();
+  }
+
   useDialogKeyboard(dialogRef, {
-    onEscape: visibleEditingId ? () => setEditingInspection(null) : onClose,
+    onEscape: visibleEditingId ? () => setEditingInspection(null) : requestClose,
     busy: Boolean(savingDetail || endingLease || (visibleEditingId && savingInspectionEdit)),
     disabled: Boolean(previewInspection),
-    // 휴대폰 뒤로가기에서 확인할 '입력 중' 내용: 사진 카드 수정 중이면 그 수정분, 아니면 창 전체
+    // 휴대폰 뒤로가기에서 확인할 '입력 중' 내용: 사진 카드 수정 중이면 그 수정분
+    // (창 전체 입력분은 requestClose가 직접 물어보므로 넘기지 않음 → 두 번 묻지 않게)
     dirty: visibleEditingId
       ? Boolean(editInspForm.newFile) ||
         editInspForm.title !== (editingInspection.title || '') ||
         editInspForm.memo !== (editingInspection.memo || '') ||
         editInspForm.stage !== (editingInspection.stage || 'move_in')
-      : Boolean(
-          (canEditData && isEditFormDirty) ||
-            photoFiles?.length ||
-            photoTitle?.trim() ||
-            photoMemo?.trim() ||
-            brokerForm?.broker_name?.trim()
-        ),
+      : false,
   });
   useBackLayer(Boolean(previewInspection), () => setPreviewInspectionId(null));
 
@@ -642,7 +661,7 @@ export default function UnitDetailModal({
           title={`${detailUnit.unit_no} · ${detailUnit.tenant?.company_name || '공실'}`}
           titleId="unit-detail-title"
           statusKey={statusKey}
-          onClose={onClose}
+          onClose={requestClose}
           badges={
             detailUnit.user_id && detailUnit.user_id !== currentUserId ? (
               <span className="px-2 py-0.5 rounded-full text-[13px] font-bold bg-[#2E2A6B] text-[#C7D2FE]">
@@ -2185,7 +2204,7 @@ export default function UnitDetailModal({
       <div className="shrink-0 border-t border-slate-200 bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex items-center gap-2">
         <button
           type="button"
-          onClick={onClose}
+          onClick={requestClose}
           className="flex-1 min-h-[44px] py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[15px] font-bold rounded-xl transition cursor-pointer"
         >
           닫기

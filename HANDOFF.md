@@ -47,6 +47,7 @@
    - 필터 칩: 0건 칩은 흐리게·disabled(자리 유지). '전체'·건수 없는 '인상예정·선청구'·지금 선택된 칩은 항상 누를 수 있음
    - 토스트: `showToast(msg, { tone: 'warning' })`이면 노란 경고 아이콘. 미래 달·입주 전/기록 없음 달 차단, 일괄 입금 불가·대상 없음·달 변경 취소·일부만 처리, 최신 청구 기록 다시 불러옴, 내보낼 호실 없음, 체험 모드 마이페이지·탈퇴, 공지 복사 빈 항목
    - CHANGELOG_HIGHLIGHTS `highlight-2026-12-27-unit-detail-view-first`, CHANGELOG `2026-12-27-filter-toast-polish`
+   - QA 재검수 수정: 입력 중(계약 정보 수정분·사진 올리기·부동산 기록 입력)일 때 Esc·뒤로가기·X·[닫기] 모두 같은 이탈 확인 창(`requestClose`). 뒤로가기는 한 번만 묻도록 창 전체 dirty를 useDialogKeyboard에 넘기지 않음
 11. **[완료 · 운영 반영 main `75f99cc`] 세금계산서 발행 전으로 되돌리기 + 발행완료 버튼 문구** (2026-12-27, PM 승인, 단독 작업. Preview 재검수·운영 스모크 QA PASS)
    - 발행완료면 초록 '발행완료 · 날짜' 표시, 하단 버튼 '발행일 수정 저장', 보조 버튼 [발행 전으로 되돌리기](확인 창, 앱 기록만·홈택스 취소 아님 안내)
    - 저장 값 `actionGuards.buildTaxRevertFields`: 상태 unissued·발행일 비움, 선청구 청구일은 발행일과 같을 때만 비움(PM 확정). 입금·금액 그대로
