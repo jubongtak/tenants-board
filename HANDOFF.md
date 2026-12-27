@@ -18,6 +18,14 @@
 ---
 
 ## 다음 할 일
+14. **[초안 · 운영 DB 미적용] 베타 전 보안 P0·P1** (2026-12-27, PM 확정: 베타 전 처리)
+   - P0 `supabase/drafts/20261227_security_p0_building_members.sql`: building_members 직접 INSERT·UPDATE 회수, DELETE는 건물 주인만. 대리인 추가·변경은 기존 RPC 그대로
+   - P1 `supabase/drafts/20261227_security_p1_parent_ownership.sql`: units·leases·입금·사진 INSERT·UPDATE에 상위 건물 쓰기 권한·임차인 소유 일치 확인(판정 함수 4개)
+   - 두 파일 모두 ROLLBACK 블록 포함. 로컬 PostgreSQL 재현 시험: 적용 전 공격 8개 뚫림 → 적용 후 0, 정상 사용 11개 유지, ROLLBACK 후 정책·권한·함수 목록 원상 일치
+   - 운영 사전 조회(개수만): 새 조건에 어긋나는 기존 행 0건
+   - 검증 절차 `supabase/drafts/20261227_security_cross_access_test.md` (테스트 계정 2개)
+   - P1 헤더: `vercel.json`에 nosniff·Referrer-Policy·X-Frame-Options SAMEORIGIN + CSP frame-ancestors 'self' (Preview 확인 후 main 병합)
+   - 남은 일: 최종 SQL 리뷰 → 사용자 명시 승인 → 운영 적용(P0 → P1) → 절차 2·3 실검증. 대시보드 확인 3건(Redirect URL, Confirm email, 유출 비밀번호 차단)은 사용자
 13. **[완료 · 운영 반영 `550362c` · 사후 확인 완료] 묵시적 갱신 안내 단어 중간 줄바꿈 수정** (2026-12-27, 사용자 실기기 캡처로 발견)
    - 호실 상세 상단 갱신 상자·수정 폼 안내·호실 추가 4단계 안내에 `break-keep` (예: '상/가·오피스', '묵시/적'이 잘리던 문제). 문구·계산·DB 변경 없음, CSS 미세 수정이라 changelog 생략
    - QA 보완: break-keep만으로는 가운뎃점 뒤에서 '상가· / 오피스'로 갈려서, 3곳의 '상가·오피스 기준 참고용'(RENEWAL_REFERENCE_NOTE)을 `whitespace-nowrap` 한 덩어리로 감쌈. 폭 320~440px(2px 간격) 전수 점검 분리 0
