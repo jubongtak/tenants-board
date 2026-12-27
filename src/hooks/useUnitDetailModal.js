@@ -86,6 +86,8 @@ export default function useUnitDetailModal({
   const [editForm, setEditForm] = useState(INITIAL_EDIT_FORM);
   // 수정 폼을 연 시점(또는 마지막 저장 시점)의 값. 이 값과 같으면 [저장] 버튼을 비활성
   const [editFormBaseline, setEditFormBaseline] = useState(null);
+  // 계약 정보 탭: 처음에는 요약(조회) 화면, [수정]을 눌러야 입력 폼 (건물·호실 관리의 '편집'은 바로 수정)
+  const [infoEditing, setInfoEditing] = useState(false);
 
   const [inspections, setInspections] = useState([]);
   const [photoStage, setPhotoStage] = useState('move_in');
@@ -103,6 +105,7 @@ export default function useUnitDetailModal({
   const resetDetailModalState = useCallback(() => {
     setDetailUnit(null);
     setDetailTab('info');
+    setInfoEditing(false);
     setEditingInspection(null);
     setEditInspForm(INITIAL_EDIT_INSP_FORM);
     setPhotoTitle('');
@@ -133,9 +136,10 @@ export default function useUnitDetailModal({
   }, []);
 
   const openDetailModal = useCallback(
-    async (item, initialTab = 'info') => {
+    async (item, initialTab = 'info', { edit = false } = {}) => {
       setDetailUnit(item);
       setDetailTab(initialTab);
+      setInfoEditing(edit);
       setEditingInspection(null);
       setEditInspForm(INITIAL_EDIT_INSP_FORM);
       const currentMaint = Number(item.activeLease?.maintenance_fee || 0);
@@ -358,6 +362,7 @@ export default function useUnitDetailModal({
           setDetailUnit(updatedUnit);
         }
         setEditFormBaseline(editForm);
+        setInfoEditing(false);
         showToast(`${detailUnit.unit_no} 정보가 저장되었습니다.`);
         return true;
       } finally {
@@ -748,8 +753,17 @@ export default function useUnitDetailModal({
     }
     return false;
   }, [editForm, editFormBaseline]);
+  // 수정 취소: 입력값을 저장된 값으로 되돌리고 요약 화면으로
+  const cancelInfoEdit = useCallback(() => {
+    if (editFormBaseline) setEditForm(editFormBaseline);
+    setInfoEditing(false);
+  }, [editFormBaseline]);
+
   return {
     isEditFormDirty,
+    infoEditing,
+    setInfoEditing,
+    cancelInfoEdit,
     detailUnit,
     setDetailUnit,
     detailTab,

@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-27-filter-toast-polish',
+    date: '2026-12-27',
+    tag: '개선',
+    title: '0건 필터 흐리게, 경고 안내는 경고 아이콘으로',
+    items: [
+      '해당 호실이 없는 필터 칩은 흐리게 보이고 눌리지 않아요. 미래 달 입금처럼 막힌 동작의 안내에는 초록 체크 대신 노란 경고 아이콘이 붙어요.',
+    ],
+  },
+  {
     id: '2026-12-27-tax-issued-revert',
     date: '2026-12-27',
     tag: '개선',
@@ -481,6 +490,15 @@ export const CHANGELOG = [
 // - 위 CHANGELOG 는 전체 변경 기록(보관용)이고, 여기에는 사용자가 알면 좋은 큰 기능·개선만 묶어서 짧게 적음
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
+  {
+    id: 'highlight-2026-12-27-unit-detail-view-first',
+    date: '2026-12-27',
+    tag: '개선',
+    title: '호실 상세를 열면 요약이 먼저 보여요',
+    items: [
+      '계약 정보와 최근 6개월 입금 내역을 한눈에 보고, 고칠 때만 [수정]을 눌러요. 건물·호실 관리에서 편집으로 들어오면 바로 수정 화면이 열려요.',
+    ],
+  },
   {
     id: 'highlight-2026-12-26-fee-items',
     date: '2026-12-26',

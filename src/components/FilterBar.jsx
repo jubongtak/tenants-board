@@ -23,7 +23,7 @@ export default function FilterBar({
   onSearchChange = null,
   expiryLeadDays = 90,
 }) {
-  // 필터 칩이 화면보다 길면(주로 모바일) 오른쪽에 '더 있음' 힌트를 표시. 0건 칩도 숨기지 않음
+  // 필터 칩이 화면보다 길면(주로 모바일) 오른쪽에 '더 있음' 힌트를 표시. 0건 칩은 숨기지 않고 흐리게 표시
   const chipsRef = useRef(null);
   const [canScrollRight, setCanScrollRight] = useState(false);
   useEffect(() => {
@@ -48,12 +48,12 @@ export default function FilterBar({
 
   const filterTabs = [
     { key: 'all', label: `전체 (${buildingScopedUnits.length})` },
-    { key: 'overdue', label: `납부일 경과 (${summary.overdueCount})` },
-    { key: 'unpaid', label: `입금대기 (${summary.awaitingCount})` },
-    { key: 'scheduled', label: `청구예정 (${summary.scheduledCount})` },
-    { key: 'tax_needed', label: `계산서 발행필요 (${summary.taxNeededCount})` },
-    { key: 'expiring_90', label: `만기 ${expiryLeadDays}일내 (${summary.expiring90Count})` },
-    { key: 'auto_renewed', label: `묵시적 갱신 (${summary.autoRenewedCount})` },
+    { key: 'overdue', label: `납부일 경과 (${summary.overdueCount})`, count: summary.overdueCount },
+    { key: 'unpaid', label: `입금대기 (${summary.awaitingCount})`, count: summary.awaitingCount },
+    { key: 'scheduled', label: `청구예정 (${summary.scheduledCount})`, count: summary.scheduledCount },
+    { key: 'tax_needed', label: `계산서 발행필요 (${summary.taxNeededCount})`, count: summary.taxNeededCount },
+    { key: 'expiring_90', label: `만기 ${expiryLeadDays}일내 (${summary.expiring90Count})`, count: summary.expiring90Count },
+    { key: 'auto_renewed', label: `묵시적 갱신 (${summary.autoRenewedCount})`, count: summary.autoRenewedCount },
     { key: 'special', label: '인상예정·선청구' },
   ];
 
@@ -148,21 +148,30 @@ export default function FilterBar({
               : ''
           }`}
         >
-          {filterTabs.map((tab) => (
-            <button
-              key={tab.key}
-              type="button"
-              onClick={() => setFilter(tab.key)}
-              aria-pressed={filter === tab.key}
-              className={`min-h-[44px] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-sm font-semibold whitespace-nowrap transition ${
-                filter === tab.key
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          {filterTabs.map((tab) => {
+            // 0건 칩은 자리는 그대로 두고 흐리게·누를 수 없게. 지금 선택된 칩은 0건이어도 그대로 (전체로 돌아오는 동선 유지)
+            const empty = tab.count === 0 && filter !== tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setFilter(tab.key)}
+                aria-pressed={filter === tab.key}
+                disabled={empty}
+                data-empty={empty ? 'true' : undefined}
+                title={empty ? '해당하는 호실이 없습니다' : undefined}
+                className={`min-h-[44px] px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full text-sm font-semibold whitespace-nowrap transition ${
+                  filter === tab.key
+                    ? 'bg-slate-900 text-white'
+                    : empty
+                      ? 'bg-white text-slate-400 border border-dashed border-slate-300 cursor-default'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
         {canScrollRight && (
           <button

@@ -893,12 +893,12 @@ export default function useBillingAndDashboard({
     if (!canEditData || !session?.user?.id) return;
     // 미래 달은 일괄 입금 불가 (다음 달 청구를 실수로 한꺼번에 입금 처리하는 것 방지)
     if (isFutureYearMonth(currentYearMonth, todayStr)) {
-      showToast(`${currentMonthLabel}은(는) 아직 도래하지 않은 달이라 일괄 입금할 수 없습니다.`);
+      showToast(`${currentMonthLabel}은(는) 아직 도래하지 않은 달이라 일괄 입금할 수 없습니다.`, { tone: 'warning' });
       return;
     }
     const targets = getBulkPaidTargets();
     if (targets.length === 0) {
-      showToast(`${currentMonthLabel} 입금 처리할 호실이 없습니다.`);
+      showToast(`${currentMonthLabel} 입금 처리할 호실이 없습니다.`, { tone: 'warning' });
       return;
     }
     // 금액: 청구 행이 있으면 그 청구액(일부 입금 호실은 잔액), 없으면 청구 행 생성 때와 같은 계산(getUnitBillingSummary)
@@ -952,7 +952,7 @@ export default function useBillingAndDashboard({
     if (!canEditData || !session?.user?.id || !bulkPaidPreview) return;
     if (bulkPaidPreview.yearMonth !== currentYearMonth) {
       setBulkPaidPreview(null);
-      showToast('선택한 달이 바뀌어 일괄 입금을 취소했습니다. 다시 시도해 주세요.');
+      showToast('선택한 달이 바뀌어 일괄 입금을 취소했습니다. 다시 시도해 주세요.', { tone: 'warning' });
       return;
     }
     // 모달에서 체크한 호실만 처리 (기본 전체 선택)
@@ -983,7 +983,8 @@ export default function useBillingAndDashboard({
     showToast(
       doneCount === unpaidItems.length
         ? `${doneCount}개 호실이 입금완료 처리되었습니다.`
-        : `${unpaidItems.length}개 중 ${doneCount}개 호실만 처리되었습니다. 나머지는 다시 시도해 주세요.`
+        : `${unpaidItems.length}개 중 ${doneCount}개 호실만 처리되었습니다. 나머지는 다시 시도해 주세요.`,
+      { tone: doneCount === unpaidItems.length ? 'success' : 'warning' }
     );
   }, [
     canEditData,
@@ -1003,7 +1004,7 @@ export default function useBillingAndDashboard({
       // 미래 달 미입금 건은 입금 처리 불가: 브라우저 확인창(일부 환경에서 표시되지 않아 무반응처럼 보임) 대신
       // 화면 안 안내로 사유를 보여 주고, 청구 행도 만들지 않음
       if (isFutureYearMonth(currentYearMonth, todayStr) && !item.currentPayment?.is_paid) {
-        showToast(FUTURE_PAYMENT_BLOCK_MESSAGE);
+        showToast(FUTURE_PAYMENT_BLOCK_MESSAGE, { tone: 'warning' });
         return;
       }
       // 모달에 표시할 상태는 카드·리스트와 같은 헬퍼로, 청구 행 자동 생성 전 기준으로 판정
@@ -1021,7 +1022,8 @@ export default function useBillingAndDashboard({
           getRecordlessMonthBlockMessage(status.key, {
             monthLabel: currentMonthLabel,
             startYearMonth: status.startYearMonth,
-          })
+          }),
+          { tone: 'warning' }
         );
         return;
       }
@@ -1119,7 +1121,8 @@ export default function useBillingAndDashboard({
           getRecordlessMonthBlockMessage(st.key, {
             monthLabel: currentMonthLabel,
             startYearMonth: st.startYearMonth,
-          })
+          }),
+          { tone: 'warning' }
         );
         return;
       }
@@ -1370,7 +1373,7 @@ export default function useBillingAndDashboard({
           setEditableTaxEmail(editableTaxEmail);
           if (latest.tax_invoice_status !== 'issued') setIssuedDateInput(finalIssuedDate);
           fetchDashboardData();
-          showToast('이미 만들어진 최신 청구 기록을 불러왔습니다. 내용을 확인한 뒤 다시 기록해 주세요.');
+          showToast('이미 만들어진 최신 청구 기록을 불러왔습니다. 내용을 확인한 뒤 다시 기록해 주세요.', { tone: 'warning' });
         } else {
           showNotice('발행 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
         }

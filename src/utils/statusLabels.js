@@ -135,3 +135,32 @@ export const PAYMENT_STATUS_TONE = {
   paid: 'bg-emerald-100/80 text-emerald-800',
   before_start: 'bg-slate-50 text-slate-400 border border-dashed border-slate-300',
 };
+
+/**
+ * 호실 상세 요약의 최근 입금 내역 (읽기 전용). 이미 불러온 계약의 청구 행만 사용 (추가 조회 없음)
+ * - 오늘이 속한 달까지, 최신순 limit개. 입주 전 달에 남은 행은 제외
+ * - paidAmount: 입금완료면 기록된 입금액(없으면 청구액), 아니면 일부 입금액(없으면 0)
+ */
+export function getRecentPaymentHistory(lease, todayStr, limit = 6) {
+  const rows = lease?.rent_invoices_payments || [];
+  const todayYm = String(todayStr || '').slice(0, 7);
+  return rows
+    .filter((p) => p?.year_month && p.year_month <= todayYm)
+    .sort((a, b) => (a.year_month < b.year_month ? 1 : -1))
+    .map((p) => {
+      const [y, m] = p.year_month.split('-').map(Number);
+      const status = getMonthPaymentStatus(lease, p, p.year_month, y, m, todayStr);
+      const totalAmount = Number(p.total_amount || 0);
+      const paidAmount = p.is_paid ? Number(p.paid_amount ?? totalAmount) : Number(p.paid_amount || 0);
+      return {
+        yearMonth: p.year_month,
+        statusKey: status?.key || null,
+        statusLabel: status?.label || '',
+        paidAmount,
+        totalAmount,
+        partial: !p.is_paid && paidAmount > 0,
+      };
+    })
+    .filter((x) => x.statusKey !== 'before_start')
+    .slice(0, limit);
+}

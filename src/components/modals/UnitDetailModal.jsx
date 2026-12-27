@@ -26,6 +26,7 @@ import {
   Lock,
 } from 'lucide-react';
 import FeeItemsEditor from '../FeeItemsEditor';
+import UnitInfoSummary from './UnitInfoSummary';
 import { sumFeeItems } from '../../utils/feeItems';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
@@ -142,6 +143,10 @@ export default function UnitDetailModal({
   onClose,
   onSaveDetail,
   isEditFormDirty = true,
+  infoEditing = true,
+  todayStr = '',
+  onStartInfoEdit,
+  onCancelInfoEdit,
   onEndLeaseToVacant,
   onUploadInspection,
   onStartEditInspection,
@@ -459,6 +464,25 @@ export default function UnitDetailModal({
     setDragStart(null);
   }
 
+  // 뷰어는 항상 요약 화면만 (읽기 전용 유지)
+  const showInfoForm = Boolean(canEditData && infoEditing);
+
+  async function handleCancelInfoEdit() {
+    if (savingDetail) return;
+    if (isEditFormDirty) {
+      const ok = await showConfirm({
+        title: '수정 취소',
+        message: '고친 내용이 저장되지 않고 사라집니다. 수정을 취소할까요?',
+        confirmLabel: '수정 취소',
+        cancelLabel: '계속 수정',
+        tone: 'warning',
+      });
+      if (!ok) return;
+    }
+    setInfoFeedback('');
+    onCancelInfoEdit?.();
+  }
+
   async function handleSaveInfoSubmit(e) {
     e.preventDefault();
     if (savingDetail || !canEditData) return;
@@ -636,7 +660,7 @@ export default function UnitDetailModal({
               detailTab === 'info' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
             }`}
           >
-            계약 정보 수정
+            계약 정보
           </button>
           <button
             type="button"
@@ -676,7 +700,27 @@ export default function UnitDetailModal({
           </div>
         )}
 
-        {detailTab === 'info' && (
+        {detailTab === 'info' && !showInfoForm && (
+          <>
+            {infoFeedback && (
+              <div
+                role="status"
+                className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold"
+              >
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>{infoFeedback}</span>
+              </div>
+            )}
+            <UnitInfoSummary
+              detailUnit={detailUnit}
+              editForm={editForm}
+              canEditData={canEditData}
+              todayStr={todayStr}
+            />
+          </>
+        )}
+
+        {detailTab === 'info' && showInfoForm && (
           <form id={INFO_FORM_ID} onSubmit={handleSaveInfoSubmit} className="space-y-3 text-[15px]">
             {infoFeedback && (
               <div
@@ -2146,7 +2190,29 @@ export default function UnitDetailModal({
         >
           닫기
         </button>
-        {canEditData && detailTab === 'info' && (
+        {canEditData && detailTab === 'info' && !showInfoForm && (
+          <button
+            type="button"
+            onClick={onStartInfoEdit}
+            data-testid="unit-detail-edit"
+            className="flex-[2] min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 text-white text-[15px] font-bold rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer"
+          >
+            <Pencil className="w-4 h-4" />
+            <span>수정하기</span>
+          </button>
+        )}
+        {canEditData && detailTab === 'info' && showInfoForm && (
+          <button
+            type="button"
+            onClick={handleCancelInfoEdit}
+            disabled={savingDetail}
+            data-testid="unit-detail-cancel-edit"
+            className="flex-1 min-h-[44px] py-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-[15px] font-bold rounded-xl transition cursor-pointer disabled:opacity-60"
+          >
+            수정 취소
+          </button>
+        )}
+        {canEditData && detailTab === 'info' && showInfoForm && (
           <button
             type="submit"
             form={INFO_FORM_ID}

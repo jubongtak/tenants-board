@@ -3,6 +3,7 @@ import {
   Eye,
   FileClock,
   CheckCircle2,
+  AlertTriangle,
   X,
   LayoutGrid,
   List,
@@ -189,6 +190,8 @@ export default function App() {
   const [copiedBroadcast, setCopiedBroadcast] = useState(false);
   const [noticePreview, setNoticePreview] = useState(null); // { buildingName, monthLabel, unitsText, count }
   const [toastMessage, setToastMessage] = useState('');
+  // 'success'(초록 체크) | 'warning'(노란 경고: 막힘·주의 안내)
+  const [toastTone, setToastTone] = useState('success');
 
   const [showBuildingModal, setShowBuildingModal] = useState(false);
   const [newBuildingName, setNewBuildingName] = useState('');
@@ -224,9 +227,10 @@ export default function App() {
   const currentMonthLabel = `${selectedYear}년 ${selectedMonth}월`;
   const shortMonthLabel = `${selectedMonth}월분`;
 
-  const showToast = useCallback((message) => {
+  const showToast = useCallback((message, { tone = 'success' } = {}) => {
     if (!message) return;
     setToastMessage(message);
+    setToastTone(tone === 'warning' ? 'warning' : 'success');
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToastMessage(''), 4500);
   }, []);
@@ -809,7 +813,7 @@ export default function App() {
     const units = buildingScopedUnits.filter((u) => ownedIds.has(u.building_id));
     const skipped = buildingScopedUnits.length - units.length;
     if (units.length === 0) {
-      showToast('내보낼 호실이 없습니다.');
+      showToast('내보낼 호실이 없습니다.', { tone: 'warning' });
       return false;
     }
     const rows = buildPaymentCsvRows({ units, yearMonths, todayStr });
@@ -1015,7 +1019,7 @@ export default function App() {
   // 건물 · 호실 관리 → 호실 상세. 지금 고른 건물이 조회 전용이면 편집할 수 있도록 그 호실의 건물로 전환
   function handleEditUnitFromManager(unit) {
     if (!canEditData && unit.building_id) setSelectedBuildingId(unit.building_id);
-    openDetailModal(unit);
+    openDetailModal(unit, 'info', { edit: true });
   }
 
   async function handleDeleteBuilding(building) {
@@ -1717,7 +1721,8 @@ export default function App() {
     showToast(
       emptyFields.length > 0
         ? `공지 문구가 복사되었습니다. ${emptyFields.map((f) => `'${f}'`).join('·')}이(가) 비어 있으니 보내기 전에 채워 주세요.`
-        : `입주사 ${count}곳 안내 공지 문구가 복사되었습니다.`
+        : `입주사 ${count}곳 안내 공지 문구가 복사되었습니다.`,
+      { tone: emptyFields.length > 0 ? 'warning' : 'success' }
     );
     setTimeout(() => setCopiedBroadcast(false), 1800);
     return true;
@@ -1935,13 +1940,13 @@ export default function App() {
         onJumpToTodayMonth={handleJumpToTodayMonth}
         onOpenMyPage={
           isDemoMode
-            ? () => showToast('체험 모드에서는 마이페이지를 사용할 수 없습니다.')
+            ? () => showToast('체험 모드에서는 마이페이지를 사용할 수 없습니다.', { tone: 'warning' })
             : handleOpenMyPage
         }
         onSignOut={isDemoMode ? () => handleExitDemo() : () => supabase.auth.signOut()}
         onDeleteAccount={
           isDemoMode
-            ? () => showToast('체험 모드에서는 회원탈퇴를 할 수 없습니다. [나가기]로 체험을 끝낼 수 있습니다.')
+            ? () => showToast('체험 모드에서는 회원탈퇴를 할 수 없습니다. [나가기]로 체험을 끝낼 수 있습니다.', { tone: 'warning' })
             : handleDeleteAccount
         }
         onExportCsv={handleExportPaymentCsv}
@@ -2515,6 +2520,10 @@ export default function App() {
         setEditForm={detailModal.setEditForm}
         savingDetail={detailModal.savingDetail}
         isEditFormDirty={detailModal.isEditFormDirty}
+        infoEditing={detailModal.infoEditing}
+        todayStr={todayStr}
+        onStartInfoEdit={() => detailModal.setInfoEditing(true)}
+        onCancelInfoEdit={detailModal.cancelInfoEdit}
         endingLease={detailModal.endingLease}
         inspections={detailModal.inspections}
         photoStage={detailModal.photoStage}
@@ -2553,7 +2562,11 @@ export default function App() {
           role="status"
           className="pointer-events-none fixed bottom-4 right-4 z-[70] max-w-[min(24rem,calc(100vw-2rem))] bg-slate-900 text-white text-[15px] break-keep font-semibold rounded-2xl px-4 py-3 shadow-xl border border-slate-700/80 flex items-center gap-2.5"
         >
-          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          {toastTone === 'warning' ? (
+            <AlertTriangle data-testid="toast-icon-warning" aria-hidden="true" className="w-4 h-4 text-amber-400 shrink-0" />
+          ) : (
+            <CheckCircle2 data-testid="toast-icon-success" aria-hidden="true" className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
           <span>{toastMessage}</span>
         </div>
       )}
