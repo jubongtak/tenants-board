@@ -976,7 +976,7 @@ export default function AddUnitModal({
                 </div>
               </div>
 
-              <div className="text-[13px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
+              <div className="text-[13px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg break-keep">
                 {newTermLabel
                   ? `${
                       isPresetTermMonths(newTermMonths)

@@ -706,7 +706,7 @@ export default function UnitDetailModal({
 
       <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-4">
         {detailRenewalInfo && (
-          <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-sm text-teal-900 space-y-1">
+          <div className="bg-teal-50/80 border border-teal-200 rounded-2xl p-3 text-sm text-teal-900 space-y-1 break-keep">
             <div className="font-bold">
               {renewalHeadline} · {renewalStatus}
             </div>
@@ -986,7 +986,7 @@ export default function UnitDetailModal({
                 </p>
               </div>
             </div>
-            <div className="text-[13px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg">
+            <div className="text-[13px] text-teal-700 bg-teal-50/70 px-2.5 py-1.5 rounded-lg break-keep">
               {editTermLabel
                 ? `${
                     isEditTermSpan
