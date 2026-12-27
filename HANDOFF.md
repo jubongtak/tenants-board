@@ -6,7 +6,7 @@
 
 ## 최종 갱신
 - 2026-12-27 / 클라우드 세션 / 개발 본부
-  - `claude/determined-wozniak-oflcvv`: 일괄 입금 체크 없이 열기·입력칸 라벨 연결 구현 완료, QA 재검수 대기 (다음 할 일 15번). main 병합 전
+  - `claude/determined-wozniak-oflcvv`: 일괄 입금 체크 없이 열기·입력칸 라벨 연결, Preview QA 통과(`aa535cf`, 이후 커밋은 문서만). 사용자 main 병합 승인 대기 (다음 할 일 15번)
 - 2026-12-27 / 저녁 PC 세션 / 개발 본부
   - `claude/relaxed-ride-vjxnjj`: 보안 헤더 Preview 회귀 QA 통과(`94ff7a0`, 이후 커밋은 문서만), 사용자 승인으로 main 병합
   - 보안 헤더 운영 확인 완료: 배포 READY(`e446230`), `/`·`/terms`·`/privacy` 응답 헤더 4종 값 정상
@@ -24,11 +24,13 @@
 ---
 
 ## 다음 할 일
-15. **[QA 재검수 대기 · main 병합 전] 일괄 입금 체크 없이 열기 + 입력칸 라벨 연결** (2026-12-27, `claude/determined-wozniak-oflcvv`, DB 변경 없음)
+15. **[QA 통과 · 사용자 병합 승인 대기] 일괄 입금 체크 없이 열기 + 입력칸 라벨 연결** (2026-12-27, `claude/determined-wozniak-oflcvv`, DB 변경 없음)
    - 일괄 입금 창: 체크 0개로 열림, "통장에서 입금을 확인한 호실만 체크해 주세요." 안내. 금액·잔액 계산과 저장 값은 그대로
    - 연결 안 됐던 label 50개: 44개는 `htmlFor`·`id` 연결, 버튼 묶음 제목 6개는 `role="group"` 이름으로 변경. 세금계산서 '수신 이메일'도 연결
    - 화면 읽기 이름 '모달' 4곳 제거, 관리비 항목 12px 4곳 → 13px, 체크 줄 36px → 44px
-   - 미확인: 마이페이지 창(체험 모드에서 열리지 않음), 뷰어 권한 화면, 실기기
+   - QA 통과(2026-12-27, Preview `aa535cf` 체험 모드): 핵심 3가지 모두 PASS, 차단 이슈 0건, Supabase 0건
+   - 미확인(사용자): 실계정 마이페이지·뷰어 권한, 실기기 360~390px, 화면 읽기 프로그램, 브라우저 콘솔 오류, 실계정 일괄 입금 저장
+   - QA 참고(비차단, 다음 차수 후보): 항목별·직접 납부 때 '월 관리비' label만 남음 / 로그인·가입 칸은 aria-label 방식 / 호실별 반복 버튼 이름에 호실 번호 없음 / 사업자번호 복사 버튼 이름이 번호만 표시
    - 결정 필요: 앱에서 안 쓰게 된 `leaseHelpers.isBulkPaidDefaultSelected`와 그 테스트 삭제 여부, 이용 가이드 '일괄 입금' 문구를 '체크한 호실만' 기준으로 바꿀지(`guide.js`)
 14. **[초안 · 운영 DB 미적용] 베타 전 보안 P0·P1** (2026-12-27, PM 확정: 베타 전 처리)
    - P0 `supabase/drafts/20261227_security_p0_building_members.sql`: building_members 직접 INSERT·UPDATE 회수, DELETE는 건물 주인만. 대리인 추가·변경은 기존 RPC 그대로
