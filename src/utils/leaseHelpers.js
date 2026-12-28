@@ -261,6 +261,24 @@ export function getUnitBillingSummary(lease, payment, currentYearMonth) {
 }
 
 // 인상 적용 월인데 이미 생성된 미납 청구 금액이 인상 전 금액으로 남아 있는지 확인
+// 호실 상세 저장 시 보고 있는 달의 미납 청구를 다시 쓸 값. 청구에 들어가는 값이 그대로면 null (청구 유지)
+// - 지난 달 청구는 지금 계약 금액과 다를 수 있으므로, 청구액이 아니라 '저장 전 값과 저장할 값'을 비교
+// - before/after: { rent(그 달에 적용되는 임대료), maintenanceFee, vatMode }
+export function getBillingUpdateOnSave(before, after) {
+  const isSame =
+    Number(before.rent || 0) === Number(after.rent || 0) &&
+    Number(before.maintenanceFee || 0) === Number(after.maintenanceFee || 0) &&
+    before.vatMode === after.vatMode;
+  if (isSame) return null;
+  const billed = calcBillingAmounts(after);
+  return {
+    supply_amount: billed.supplyAmount,
+    vat_amount: billed.vatAmount,
+    maintenance_fee: Number(after.maintenanceFee || 0),
+    total_amount: billed.totalAmount,
+  };
+}
+
 export function getScheduledRentSyncInfo(lease, payment, currentYearMonth) {
   if (!lease || !payment) return null;
   if (payment.is_paid || payment.tax_invoice_status === 'issued') return null;

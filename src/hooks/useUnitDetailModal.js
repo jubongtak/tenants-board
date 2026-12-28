@@ -17,7 +17,7 @@ import {
   isPdfStoragePath,
 } from '../utils/photoUpload';
 import {
-  calcBillingAmounts,
+  getBillingUpdateOnSave,
   getEffectiveRent,
   formatPhoneInput,
   formatBusinessRegNoInput,
@@ -260,6 +260,8 @@ export default function useUnitDetailModal({
             : feeItems.length
             ? sumFeeItems(feeItems)
             : Number(editForm.maintenance_fee || 0);
+          // 저장 전 관리비 합계 (수정 폼을 연 시점 기준)
+          const prevMaint = Number(editFormBaseline?.maintenance_fee || 0);
           const newVatMode = editForm.vat_mode || 'separate';
           const newInvoiceTiming =
             editForm.invoice_timing === 'pre_billing' ? 'pre_billing' : 'after_payment';
@@ -275,7 +277,8 @@ export default function useUnitDetailModal({
               deposit: Number(editForm.deposit || 0),
               tenant_phone: editForm.tenant_phone.trim() || null,
               monthly_rent: newRent,
-              maintenance_fee: newMaint,
+              // 폼의 관리비는 보고 있는 달 기준이라, 고친 경우에만 계약에 저장
+              ...(newMaint !== prevMaint || feeItemsChanged ? { maintenance_fee: newMaint } : {}),
               notice_fee_items: feeItems.length > 0 && Boolean(editForm.notice_fee_items),
               vat_mode: newVatMode,
               invoice_timing: newInvoiceTiming,
@@ -321,7 +324,7 @@ export default function useUnitDetailModal({
           }
 
           if (monthPayment && !monthPayment.is_paid) {
-            // 인상 적용 월이면 인상 금액 기준으로 청구액을 다시 계산
+            // 인상 적용 월이면 인상 금액 기준. 청구에 들어가는 값을 고친 경우에만 다시 계산 (메모만 저장하면 청구 유지)
             const billingYearMonth = monthPayment.year_month || currentYearMonth;
             // 이번 저장에서 인상 합의를 해제한 경우: 이번 달 이후 미납 청구만 기본 임대료로 되돌림
             const isReleasingScheduledRent =
@@ -336,26 +339,27 @@ export default function useUnitDetailModal({
               },
               billingYearMonth
             );
-            const billed = calcBillingAmounts({
-              rent: billedRent,
-              maintenanceFee: newMaint,
-              vatMode: newVatMode,
-            });
-            const { error: payErr } = await db
-              .from('rent_invoices_payments')
-              .update({
-                supply_amount: billed.supplyAmount,
-                vat_amount: billed.vatAmount,
-                maintenance_fee: newMaint,
-                total_amount: billed.totalAmount,
-              })
-              .eq('id', monthPayment.id);
-            if (payErr) {
-              showNotice('청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
-              return false;
+            const billingUpdate = getBillingUpdateOnSave(
+              {
+                rent: getEffectiveRent(detailUnit.activeLease, billingYearMonth),
+                maintenanceFee: prevMaint,
+                vatMode: detailUnit.activeLease.vat_mode || 'separate',
+              },
+              { rent: billedRent, maintenanceFee: newMaint, vatMode: newVatMode }
+            );
+            if (billingUpdate) {
+              const { error: payErr } = await db
+                .from('rent_invoices_payments')
+                .update(billingUpdate)
+                .eq('id', monthPayment.id);
+              if (payErr) {
+                showNotice('청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+                return false;
+              }
             }
-            // 이번 달(미납) 고지 내역도 같은 항목으로 맞춤
-            if (feeItemsChanged) {
+            // 이 달(미납) 고지 내역도 같은 항목으로 맞춤. 합계가 청구된 관리비와 다르면 내역을 붙이지 않음
+            const billedMaint = Number((billingUpdate || monthPayment).maintenance_fee || 0);
+            if (feeItemsChanged && billedMaint === newMaint) {
               const { error: payFeeErr } = await savePaymentFeeItems(
                 monthPayment.id,
                 monthPayment.user_id || detailUnit.user_id || detailUnit.buildings?.user_id,

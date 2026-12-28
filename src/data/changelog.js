@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-28-memo-save-keeps-bill',
+    date: '2026-12-28',
+    tag: '개선',
+    title: '메모만 고쳐 저장해도 청구액이 바뀌던 문제를 고쳤어요',
+    items: [
+      '호실 상세에서 임대료·관리비·부가세를 고쳤을 때만 보고 있는 달의 미납 청구액을 다시 계산해요. 메모·연락처만 저장하면 청구액은 그대로예요.',
+    ],
+  },
+  {
     id: '2026-12-28-variable-fee-notice-bulk-defaults',
     date: '2026-12-28',
     tag: '개선',
