@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { db } from '../lib/dataClient';
-import { getLeaseFeeItemsForMonth, sumFeeItems, validateFeeItems } from '../utils/feeItems';
+import { getLeaseFeeItemsForMonth, getMonthFeeOnSave, sumFeeItems, validateFeeItems } from '../utils/feeItems';
 import { saveLeaseFeeItems, savePaymentFeeItems } from '../utils/feeItemsDb';
 import { showNotice, showConfirm } from '../utils/appDialog';
 import {
@@ -17,6 +17,7 @@ import {
   isPdfStoragePath,
 } from '../utils/photoUpload';
 import {
+  getBilledAmounts,
   getBillingUpdateOnSave,
   getEffectiveRent,
   formatPhoneInput,
@@ -339,13 +340,21 @@ export default function useUnitDetailModal({
               },
               billingYearMonth
             );
+            // 고친 값만 반영: 안 고친 임대료·관리비 항목·부가세 방식은 지금 계약이 아니라 그 달 청구 기준
+            const monthFee = getMonthFeeOnSave(
+              monthPayment,
+              { items: editFormBaseline?.fee_items || [], total: prevMaint },
+              { items: feeItems, total: newMaint }
+            );
+            const before = {
+              rent: getEffectiveRent(detailUnit.activeLease, billingYearMonth),
+              maintenanceFee: Number(monthPayment.maintenance_fee || 0),
+              vatMode: detailUnit.activeLease.vat_mode || 'separate',
+            };
             const billingUpdate = getBillingUpdateOnSave(
-              {
-                rent: getEffectiveRent(detailUnit.activeLease, billingYearMonth),
-                maintenanceFee: prevMaint,
-                vatMode: detailUnit.activeLease.vat_mode || 'separate',
-              },
-              { rent: billedRent, maintenanceFee: newMaint, vatMode: newVatMode }
+              before,
+              { rent: billedRent, maintenanceFee: monthFee.maintenanceFee, vatMode: newVatMode },
+              getBilledAmounts(detailUnit.activeLease, monthPayment, billingYearMonth) || before
             );
             if (billingUpdate) {
               const { error: payErr } = await db
@@ -357,13 +366,12 @@ export default function useUnitDetailModal({
                 return false;
               }
             }
-            // 이 달(미납) 고지 내역도 같은 항목으로 맞춤. 합계가 청구된 관리비와 다르면 내역을 붙이지 않음
-            const billedMaint = Number((billingUpdate || monthPayment).maintenance_fee || 0);
-            if (feeItemsChanged && billedMaint === newMaint) {
+            // 이 달(미납) 고지 내역도 청구된 관리비와 합계가 맞게 함 (알 수 없으면 건드리지 않음)
+            if (monthFee.items) {
               const { error: payFeeErr } = await savePaymentFeeItems(
                 monthPayment.id,
                 monthPayment.user_id || detailUnit.user_id || detailUnit.buildings?.user_id,
-                feeItems
+                monthFee.items
               );
               if (payFeeErr) {
                 showNotice('이번 달 관리비 내역을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');

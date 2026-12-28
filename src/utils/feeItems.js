@@ -62,10 +62,60 @@ export function getLeaseFeeItemsForMonth(lease, payment) {
   });
 }
 
+// 미납 달 청구에 항목 내역이 없고, 청구된 관리비가 지금 계약 항목으로 설명되지 않는 달
+// (어떤 항목이 얼마씩 청구됐는지 알 수 없으므로 '확인 필요'로 보지 않음)
+export function isMonthFeeBreakdownUnknown(lease, payment) {
+  if (!payment || payment.is_paid || payment.payment_fee_items?.length) return false;
+  if (!lease?.lease_fee_items?.length) return false;
+  return Number(payment.maintenance_fee || 0) !== sumFeeItems(getLeaseFeeItemsForMonth(lease, payment));
+}
+
+// items[i]와 같은 항목을 list에서 찾음: 이름(같은 자리 우선), 없으면 같은 자리에서 이름만 바뀐 항목
+function findSameItem(items, i, list) {
+  const sameName = list.filter((x) => x.name === items[i].name);
+  if (sameName.length) return sameName.find((x) => list.indexOf(x) === i) || sameName[0];
+  const at = list[i];
+  return at && !items.some((x) => x.name === at.name) ? at : null;
+}
+
+// 호실 상세 저장 시 미납 달 청구의 관리비: 고친 항목만 반영하고 나머지는 그 달에 청구된 금액 유지
+// - before/after: 수정 폼의 { items, total } (저장 전 / 저장할 값)
+// - 반환 items: 그 달 내역으로 저장할 항목. null이면 그 달 내역을 건드리지 않음
+export function getMonthFeeOnSave(payment, before, after) {
+  const billed = Number(payment?.maintenance_fee || 0);
+  const history = normalizeFeeItems(sortItems(payment?.payment_fee_items));
+  const prev = normalizeFeeItems(before.items);
+  const next = normalizeFeeItems(after.items);
+  if (JSON.stringify(prev) === JSON.stringify(next) && before.total === after.total) {
+    return { maintenanceFee: billed, items: null };
+  }
+  // 총액만 쓰는 계약: 총액을 고쳤으면 그 금액
+  if (next.length === 0) {
+    const maintenanceFee = before.total === after.total ? billed : after.total;
+    return { maintenanceFee, items: maintenanceFee === after.total ? [] : null };
+  }
+  // 그 달 내역이 있으면 고친 항목만 바꿈
+  if (history.length && prev.length && sumFeeItems(history) === billed) {
+    const inForm = prev.map((_, i) => findSameItem(prev, i, history));
+    const items = next.flatMap((item, i) => {
+      const old = findSameItem(next, i, prev);
+      if (!old || old.amount !== item.amount) return [item];
+      const month = inForm[prev.indexOf(old)];
+      return month ? [{ ...item, amount: month.amount }] : []; // 그 달에 청구되지 않은 항목
+    });
+    items.push(...history.filter((h) => !inForm.includes(h)));
+    return { maintenanceFee: sumFeeItems(items), items };
+  }
+  if (billed === before.total) return { maintenanceFee: after.total, items: next };
+  // 항목별 청구액을 알 수 없는 달: 고친 차액만 더하고, 합계가 맞지 않게 된 내역은 비움
+  const maintenanceFee = Math.max(0, billed + after.total - before.total);
+  return { maintenanceFee, items: maintenanceFee !== billed && history.length ? [] : null };
+}
+
 // 금액을 아직 넣지 않은 '달마다 변동' 항목 이름 (입금완료 달은 제외)
 // shortcut: DB에 '확인함' 표시가 없어 실제 사용액이 0원인 달도 확인 필요로 보임. 구분하려면 payment_fee_items 컬럼 추가 필요
 export function getPendingFeeNames(lease, payment) {
-  if (payment?.is_paid) return [];
+  if (payment?.is_paid || isMonthFeeBreakdownUnknown(lease, payment)) return [];
   return getLeaseFeeItemsForMonth(lease, payment)
     .filter((item) => item.is_variable && toAmount(item.amount) === 0)
     .map((item) => item.name);

@@ -17,6 +17,7 @@ export default function FeeItemsEditor({
   onNoticeChange,
   canEdit = true,
   currentTotal = 0,
+  breakdownUnknown = false,
 }) {
   const [open, setOpen] = useState(items.length > 0);
   const hasItems = items.length > 0;
@@ -33,7 +34,7 @@ export default function FeeItemsEditor({
               {item.is_variable && <span className="ml-1 text-[13px] text-slate-500">(달마다 변동)</span>}
             </span>
             <span className="tabular-nums font-semibold whitespace-nowrap">
-              {formatAmountInput(item.amount || 0)}원{needsAmount(item) && ' · 확인 필요'}
+              {formatAmountInput(item.amount || 0)}원{!breakdownUnknown && needsAmount(item) && ' · 확인 필요'}
             </span>
           </div>
         ))}
@@ -85,6 +86,11 @@ export default function FeeItemsEditor({
   return (
     <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 space-y-2" aria-label="관리비 항목별 내역">
       <p className="text-[13px] font-semibold text-slate-600">항목별 내역</p>
+      {breakdownUnknown && (
+        <p data-testid="fee-breakdown-unknown" className="text-[13px] text-slate-600 break-keep">
+          이 달 청구에는 항목별 내역이 없어 지금 계약 항목을 보여 드려요. 금액을 고치면 이 달 청구에는 고친 차액만 반영돼요.
+        </p>
+      )}
       {items.map((item, idx) => (
         <div key={idx} className="space-y-1 rounded-md bg-white border border-slate-200 p-1.5">
           <div className="flex items-center gap-1.5">
@@ -126,7 +132,7 @@ export default function FeeItemsEditor({
               <span className="block text-slate-500">다음 달엔 이름만 남고 금액은 0원</span>
             </span>
           </label>
-          {needsAmount(item) && (
+          {!breakdownUnknown && needsAmount(item) && (
             <p data-testid="fee-item-pending" className="px-1 text-[13px] font-semibold text-amber-800 break-keep">
               확인 필요 · 이 달 금액을 입력해 주세요
             </p>

@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import FeeItemsEditor from '../FeeItemsEditor';
 import UnitInfoSummary from './UnitInfoSummary';
-import { sumFeeItems } from '../../utils/feeItems';
+import { isMonthFeeBreakdownUnknown, sumFeeItems } from '../../utils/feeItems';
 import { APP_NAME, DAY_OPTIONS } from '../../lib/supabase';
 import {
   getInspectionStageLabel,
@@ -1239,6 +1239,7 @@ export default function UnitDetailModal({
                     onNoticeChange={(checked) => setEditForm((prev) => ({ ...prev, notice_fee_items: checked }))}
                     canEdit={canEditData}
                     currentTotal={editForm.maintenance_fee}
+                    breakdownUnknown={isMonthFeeBreakdownUnknown(detailUnit.activeLease, detailUnit.currentPayment)}
                   />
                 )}
 

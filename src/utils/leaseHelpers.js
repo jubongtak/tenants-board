@@ -234,13 +234,35 @@ function getNewMonthMaintenance(lease) {
     : Number(lease?.maintenance_fee || 0);
 }
 
+// 이미 만든 청구에 실제로 들어간 임대료·관리비·부가세 방식 (지금 계약과 다를 수 있음). 금액이 없는 기록이면 null
+// shortcut: DB에 청구 당시 임대료·부가세 방식이 없어 청구액에서 거꾸로 계산. 계약 방식으로 풀리지 않을 때만 다른 방식으로 봄.
+//   청구 후 임대료와 부가세 방식을 둘 다 바꾸면 틀릴 수 있음. 확실히 하려면 청구 기록에 두 값을 저장하는 컬럼 추가 필요
+export function getBilledAmounts(lease, payment, yearMonth) {
+  const total = Number(payment?.total_amount || 0);
+  const supply = Number(payment?.supply_amount || 0);
+  if (!(total > 0) || !(supply > 0)) return null;
+  const maintenanceFee = Number(payment.maintenance_fee || 0);
+  const rentOf = (mode) => Math.max(0, (mode === 'inclusive' ? total : supply) - maintenanceFee);
+  const leaseMode = lease?.vat_mode || 'separate';
+  const otherMode = leaseMode === 'inclusive' ? 'separate' : 'inclusive';
+  const leaseRent = getEffectiveRent(lease, yearMonth);
+  const isOther =
+    rentOf(leaseMode) !== leaseRent &&
+    (rentOf(otherMode) === leaseRent ||
+      (rentOf(leaseMode) % 1000 !== 0 && rentOf(otherMode) % 1000 === 0));
+  const vatMode = isOther ? otherMode : leaseMode;
+  return { rent: rentOf(vatMode), maintenanceFee, vatMode };
+}
+
 export function getUnitBillingSummary(lease, payment, currentYearMonth) {
   const isScheduledRentActive = Boolean(
     lease?.next_rent_agreed &&
       lease?.next_rent_effective_date &&
       `${currentYearMonth}-01` >= lease.next_rent_effective_date
   );
-  const displayedRent = getEffectiveRent(lease, currentYearMonth);
+  // 청구가 있는 달은 지금 계약이 아니라 그 달 청구에 들어간 임대료
+  const displayedRent =
+    getBilledAmounts(lease, payment, currentYearMonth)?.rent ?? getEffectiveRent(lease, currentYearMonth);
   const displayedMaint = payment ? Number(payment.maintenance_fee || 0) : getNewMonthMaintenance(lease);
   const vatMode = lease?.vat_mode || 'separate';
   const computed = calcBillingAmounts({
@@ -260,25 +282,30 @@ export function getUnitBillingSummary(lease, payment, currentYearMonth) {
   };
 }
 
-// 인상 적용 월인데 이미 생성된 미납 청구 금액이 인상 전 금액으로 남아 있는지 확인
 // 호실 상세 저장 시 보고 있는 달의 미납 청구를 다시 쓸 값. 청구에 들어가는 값이 그대로면 null (청구 유지)
 // - 지난 달 청구는 지금 계약 금액과 다를 수 있으므로, 청구액이 아니라 '저장 전 값과 저장할 값'을 비교
-// - before/after: { rent(그 달에 적용되는 임대료), maintenanceFee, vatMode }
-export function getBillingUpdateOnSave(before, after) {
-  const isSame =
-    Number(before.rent || 0) === Number(after.rent || 0) &&
-    Number(before.maintenanceFee || 0) === Number(after.maintenanceFee || 0) &&
-    before.vatMode === after.vatMode;
-  if (isSame) return null;
-  const billed = calcBillingAmounts(after);
+// - 고친 값만 새 값으로 바꾸고, 안 고친 값은 그 달 청구에 들어간 값(billed)을 그대로 씀
+// - before/after/billed: { rent(그 달에 적용되는 임대료), maintenanceFee, vatMode }
+export function getBillingUpdateOnSave(before, after, billed = before) {
+  const rentChanged = Number(before.rent || 0) !== Number(after.rent || 0);
+  const maintChanged = Number(before.maintenanceFee || 0) !== Number(after.maintenanceFee || 0);
+  const vatChanged = before.vatMode !== after.vatMode;
+  if (!rentChanged && !maintChanged && !vatChanged) return null;
+  const maintenanceFee = Number((maintChanged ? after : billed).maintenanceFee || 0);
+  const next = calcBillingAmounts({
+    rent: (rentChanged ? after : billed).rent,
+    maintenanceFee,
+    vatMode: (vatChanged ? after : billed).vatMode,
+  });
   return {
-    supply_amount: billed.supplyAmount,
-    vat_amount: billed.vatAmount,
-    maintenance_fee: Number(after.maintenanceFee || 0),
-    total_amount: billed.totalAmount,
+    supply_amount: next.supplyAmount,
+    vat_amount: next.vatAmount,
+    maintenance_fee: maintenanceFee,
+    total_amount: next.totalAmount,
   };
 }
 
+// 인상 적용 월인데 이미 생성된 미납 청구 금액이 인상 전 금액으로 남아 있는지 확인
 export function getScheduledRentSyncInfo(lease, payment, currentYearMonth) {
   if (!lease || !payment) return null;
   if (payment.is_paid || payment.tax_invoice_status === 'issued') return null;
