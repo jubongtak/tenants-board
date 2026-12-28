@@ -1240,6 +1240,7 @@ export default function App() {
         bankAccount: formatBankAccountText(userSettings),
         partialPaidAmount,
         feeItemsLine,
+        isTaxIssued,
       })
     );
     setSmsCopied(false);
@@ -1273,6 +1274,7 @@ export default function App() {
         bankAccount: formatBankAccountText(userSettings),
         partialPaidAmount: smsModalItem.partialPaidAmount || 0,
         feeItemsLine: smsModalItem.feeItemsLine || null,
+        isTaxIssued: smsModalItem.isTaxIssued,
       })
     );
     setSmsCopied(false);
@@ -1318,6 +1320,20 @@ export default function App() {
     setShowAddUnitModal(true);
   }
 
+  // 공실 카드의 [새 계약 등록]: 이미 있는 호실에 계약만 붙임 (호실을 새로 만들지 않음)
+  function openRegisterLeaseModal(item) {
+    if (!canEditData) return;
+    setNewUnitForm({
+      ...createInitialNewUnitForm(todayStr),
+      existing_unit_id: item.id,
+      building_id: item.building_id,
+      unit_no: item.unit_no,
+      unit_memo: item.memo || '',
+    });
+    setIsOnboardingUnitFlow(false);
+    setShowAddUnitModal(true);
+  }
+
   async function handleCreateUnitAndLease(e) {
     e.preventDefault();
     if (!dataSession?.user?.id || !newUnitForm.building_id || !newUnitForm.unit_no.trim()) return;
@@ -1336,21 +1352,48 @@ export default function App() {
     const isLeased = newUnitForm.unit_status === 'leased';
     const cleanUnitNo = newUnitForm.unit_no.trim();
 
-    const { data: unitRow, error: unitErr } = await db
-      .from('units')
-      .insert({
-        user_id: ownerUserId,
-        building_id: newUnitForm.building_id,
-        unit_no: cleanUnitNo,
-        status: isLeased ? 'leased' : 'vacant',
-        memo: newUnitForm.unit_memo.trim() || null,
-      })
+    const existingUnitId = newUnitForm.existing_unit_id || null;
+    if (existingUnitId) {
+      // 다른 기기·대리인이 먼저 계약을 등록했으면 진행 중 계약이 두 개가 되지 않게 멈춤
+      const { data: activeLeases, error: activeErr } = await db
+        .from('leases')
+        .select('id')
+        .eq('unit_id', existingUnitId)
+        .eq('status', 'active');
+      if (activeErr || activeLeases?.length) {
+        setSavingNewUnit(false);
+        showNotice(
+          activeErr
+            ? '호실의 계약 상태를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+            : `${cleanUnitNo}에 이미 진행 중인 계약이 있습니다. 화면을 새로고침해 확인해 주세요.`
+        );
+        return;
+      }
+    }
+
+    const unitFields = {
+      status: isLeased ? 'leased' : 'vacant',
+      memo: newUnitForm.unit_memo.trim() || null,
+    };
+    const { data: unitRow, error: unitErr } = await (existingUnitId
+      ? db.from('units').update(unitFields).eq('id', existingUnitId)
+      : db.from('units').insert({
+          user_id: ownerUserId,
+          building_id: newUnitForm.building_id,
+          unit_no: cleanUnitNo,
+          ...unitFields,
+        })
+    )
       .select()
       .single();
 
     if (unitErr || !unitRow) {
       setSavingNewUnit(false);
-      showNotice('호실을 등록하지 못했습니다. 중복된 호실 번호인지 확인해 주세요.');
+      showNotice(
+        existingUnitId
+          ? '호실 상태를 바꾸지 못했습니다. 잠시 후 다시 시도해 주세요.'
+          : '호실을 등록하지 못했습니다. 중복된 호실 번호인지 확인해 주세요.'
+      );
       return;
     }
 
@@ -1464,7 +1507,9 @@ export default function App() {
     setIsOnboardingUnitFlow(false);
     await fetchDashboardData();
     showToast(
-      isLeased
+      existingUnitId
+        ? `${cleanUnitNo} 새 계약이 등록되었습니다.`
+        : isLeased
         ? `${cleanUnitNo} 호실과 임대 계약이 등록되었습니다.`
         : `${cleanUnitNo} 공실이 등록되었습니다.`
     );
@@ -2121,6 +2166,7 @@ export default function App() {
                   onOpenPaymentModal={guardedOpenPaymentModal}
                   onOpenTaxModal={openTaxModal}
                   onSyncScheduledRent={guardedSyncScheduledRent}
+                  onRegisterLease={openRegisterLeaseModal}
                 />
               )}
             />
@@ -2234,6 +2280,7 @@ export default function App() {
                     onOpenPaymentModal={guardedOpenPaymentModal}
                     onOpenTaxModal={openTaxModal}
                     onSyncScheduledRent={guardedSyncScheduledRent}
+                    onRegisterLease={openRegisterLeaseModal}
                     highlighted={highlightUnitId === item.id}
                   />
                 ))}

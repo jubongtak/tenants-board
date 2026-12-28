@@ -6,6 +6,7 @@ import { NOTICE_TEMPLATE_MAX } from '../../hooks/useUserSettings';
 import {
   DEFAULT_NOTICE_TEMPLATE,
   NOTICE_PLACEHOLDERS,
+  UNITS_TOKEN,
   findEmptyNoticeFields,
   findUnfilledNoticeTokens,
   getNoticeTemplate,
@@ -31,10 +32,11 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
   const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [omitUnits, setOmitUnits] = useState(false); // 대상 호실 목록 빼기 (창을 열 때마다 꺼짐, 저장 안 함)
   const [confirmingClose, setConfirmingClose] = useState(false);
 
   const dirty = canEdit && draft !== baseline;
-  const rendered = useMemo(() => renderNoticeTemplate(draft, preview), [draft, preview]);
+  const rendered = useMemo(() => renderNoticeTemplate(draft, { ...preview, omitUnits }), [draft, preview, omitUnits]);
   // '• 일시: ' 처럼 비어 있는 항목 → 복사 전 주의 안내
   const emptyFields = useMemo(() => findEmptyNoticeFields(rendered), [rendered]);
   // '{계좌}'처럼 자동으로 채워지지 않는 낱말 → 그대로 복사되지 않게 안내
@@ -210,6 +212,17 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
                 {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 {copied ? '복사됨' : '복사'}
               </button>
+            )}
+            {draft.includes(UNITS_TOKEN) && (
+              <label className="mt-1.5 min-h-[44px] flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={omitUnits}
+                  onChange={(e) => setOmitUnits(e.target.checked)}
+                  className="w-5 h-5 accent-blue-600 shrink-0"
+                />
+                <span className="break-keep">대상 호실 목록 빼기 (다른 입주사 상호가 보이지 않게)</span>
+              </label>
             )}
             {renderFillWarning('preview')}
             <p className="mt-1.5 text-[13px] text-slate-500 shrink-0">

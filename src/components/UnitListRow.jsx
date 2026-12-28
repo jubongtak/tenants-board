@@ -321,7 +321,7 @@ export default function UnitListRow({
                   : 'bg-blue-600 hover:bg-blue-700 text-white'
               }`}
             >
-              {isPaid ? '입금수정' : '입금 기록'}
+              {isPaid ? '입금 수정' : '입금 기록'}
             </button>
           )}
           <button

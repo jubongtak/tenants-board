@@ -29,6 +29,9 @@ function TaxInvoiceDialog({
 }) {
   const isIssued = selectedInvoiceItem.currentPayment?.tax_invoice_status === 'issued';
   const issuedDate = selectedInvoiceItem.currentPayment?.tax_invoice_issued_date;
+  // 아직 오지 않은 달: '입금 후 발행' 호실은 기록과 같이 복사도 잠금, 선청구 호실은 미리 준비할 수 있게 복사 허용
+  const isFutureUnissued = selectedInvoiceItem.isFutureMonth && !isIssued;
+  const isCopyBlocked = isFutureUnissued && !selectedInvoiceItem.preBillingInfo;
   const dialogRef = useRef(null);
   // Esc 닫기(기록 중 제외)·Tab 순환·닫힐 때 포커스 복귀 (다른 창과 같은 방식)
   useDialogKeyboard(dialogRef, {
@@ -168,15 +171,23 @@ function TaxInvoiceDialog({
           {selectedInvoiceItem.isFutureMonth && (
             <p
               data-testid="tax-copy-future-hint"
-              className="text-[13px] text-amber-700 leading-snug"
+              id="tax-copy-future-hint"
+              className="text-[13px] text-amber-700 leading-snug break-keep"
             >
-              아직 오지 않은 달입니다 · 복사는 가능하며, 홈택스에서 작성일자를 꼭 확인하세요.
+              {isCopyBlocked
+                ? '아직 오지 않은 달입니다 · 그 달 입금을 확인한 뒤 발행 정보를 복사할 수 있습니다.'
+                : isFutureUnissued
+                  ? `아직 오지 않은 달입니다 · 예정 발행일 ${formatDateLong(selectedInvoiceItem.preBillingInfo.scheduledIssueDate)}에 맞춰 발행하고, 홈택스에서 작성일자를 꼭 확인하세요.`
+                  : '아직 오지 않은 달입니다 · 복사는 가능하며, 홈택스에서 작성일자를 꼭 확인하세요.'}
             </p>
           )}
           <button
             type="button"
             onClick={() => onCopyAllPayload(selectedInvoiceItem)}
-            className="w-full min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 transition"
+            disabled={isCopyBlocked}
+            aria-describedby={selectedInvoiceItem.isFutureMonth ? 'tax-copy-future-hint' : undefined}
+            data-testid="tax-copy-all"
+            className="w-full min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-slate-800 text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 transition"
           >
             {copiedField === 'all' ? (
               <>

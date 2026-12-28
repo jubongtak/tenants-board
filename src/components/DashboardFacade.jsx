@@ -27,7 +27,10 @@ function FacadeWindow({ it, order, onSelect, isSelected }) {
   return (
     <button
       type="button"
-      onClick={() => onSelect?.(it.id)}
+      onClick={(e) => {
+        // 더블클릭의 두 번째 클릭은 무시: 카드가 열리자마자 다시 닫히지 않게
+        if (e.detail <= 1) onSelect?.(it.id);
+      }}
       aria-label={`${it.unitNo} ${it.tenantName ? `${it.tenantName} ` : ''}${light.label} · 호실 정보 보기`}
       aria-pressed={isSelected}
       title={`${it.unitNo} ${it.tenantName || ''} · ${light.label}`}

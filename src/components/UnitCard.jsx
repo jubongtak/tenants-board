@@ -44,6 +44,7 @@ export default function UnitCard({
   onOpenPaymentModal,
   onOpenTaxModal,
   onSyncScheduledRent,
+  onRegisterLease,
   highlighted = false,
   isPreview = false,
 }) {
@@ -319,8 +320,9 @@ export default function UnitCard({
             </div>
           </div>
         ) : (
-          <div className="bg-slate-50 rounded-xl p-3 text-sm text-slate-500 border border-slate-100">
-            현재 진행 중인 임대 계약이 없는 공실입니다. 우측 톱니바퀴 버튼으로 사진·부동산 기록을 관리할 수 있습니다.
+          <div className="bg-slate-50 rounded-xl p-3 text-sm text-slate-500 border border-slate-100 break-keep">
+            현재 진행 중인 임대 계약이 없는 공실입니다. 우측 톱니바퀴 버튼으로{' '}
+            <span className="whitespace-nowrap">사진·부동산 기록을</span> 관리할 수 있습니다.
           </div>
         )}
 
@@ -357,6 +359,30 @@ export default function UnitCard({
           </div>
         )}
       </div>
+
+      {/* 공실: 자주 쓰는 두 곳으로 바로가기 (조회 전용은 부동산 기록만) */}
+      {!lease && (
+        <div className={`grid gap-2 pt-0.5 ${canEditData ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <button
+            type="button"
+            onClick={() => onOpenDetailModal(item, 'brokers')}
+            data-testid="vacant-open-brokers"
+            className="min-h-[44px] px-3 py-2.5 rounded-xl text-sm font-bold border bg-white hover:bg-slate-50 text-slate-800 border-slate-300 transition whitespace-nowrap cursor-pointer"
+          >
+            부동산 기록
+          </button>
+          {canEditData && (
+            <button
+              type="button"
+              onClick={() => onRegisterLease(item)}
+              data-testid="vacant-register-lease"
+              className="min-h-[44px] px-3 py-2.5 rounded-xl text-sm font-bold bg-blue-600 hover:bg-blue-700 text-white transition whitespace-nowrap cursor-pointer"
+            >
+              새 계약 등록
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 하단 핵심 액션 버튼 */}
       {lease && canEditData && (

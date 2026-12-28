@@ -535,6 +535,7 @@ const RAW_SMS_TEMPLATES = [
       bankAccount = '',
       partialPaidAmount = 0,
       feeItemsLine = null,
+      isTaxIssued = false,
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
       const dayText = payDay ? `매월 ${payDay}일` : '이번 달 약정일';
@@ -546,7 +547,7 @@ const RAW_SMS_TEMPLATES = [
         ...(feeItemsLine ? [feeItemsLine] : []),
         `• 약정 납부일: ${dayText}`,
         ...(bankAccount ? [`• 입금 계좌: ${bankAccount}`] : []),
-        `입금 확인 후 전자세금계산서 바로 발행해 드리겠습니다. 늘 번창하세요. 감사합니다.`,
+        `${isTaxIssued ? '전자세금계산서는 이미 발행해 드렸습니다.' : '입금 확인 후 전자세금계산서 바로 발행해 드리겠습니다.'} 늘 번창하세요. 감사합니다.`,
       ].join('\n');
     },
   },
@@ -628,6 +629,7 @@ const RAW_SMS_TEMPLATES = [
       totalAmount,
       maintenanceFee = 0,
       feeItemsLine = null,
+      isTaxIssued = false,
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
       const chargeLabel = getChargeLabel(maintenanceFee);
@@ -635,7 +637,7 @@ const RAW_SMS_TEMPLATES = [
         `안녕하세요, ${bPrefix}${unitNo} ${companyName} 대표님.`,
         `${monthLabel}분 ${chargeLabel} ${Number(totalAmount || 0).toLocaleString()}원 정상 입금 확인되었습니다.`,
         ...(feeItemsLine ? [feeItemsLine] : []),
-        `등록된 이메일로 전자세금계산서 발행해 드리겠습니다. 감사합니다.`,
+        `${isTaxIssued ? '전자세금계산서는 이미 발행해 드렸습니다.' : '등록된 이메일로 전자세금계산서 발행해 드리겠습니다.'} 감사합니다.`,
       ].join('\n');
     },
   },

@@ -1,5 +1,6 @@
 import React from 'react';
 import { sumFeeItems } from '../../utils/feeItems';
+import { getUnitBillingSummary } from '../../utils/leaseHelpers';
 import { formatDateLong } from '../../utils/dateFormat';
 import { getRecentPaymentHistory, PAYMENT_STATUS_TONE } from '../../utils/statusLabels';
 
@@ -11,7 +12,7 @@ function Row({ label, value, wide = false }) {
   return (
     <div className={wide ? 'min-[380px]:col-span-2' : ''}>
       <dt className="text-[13px] text-slate-500">{label}</dt>
-      <dd className="text-[15px] font-semibold text-slate-800 break-words whitespace-pre-line">
+      <dd className="text-[15px] font-semibold text-slate-800 break-words break-keep whitespace-pre-line">
         {value || <span className="text-slate-400 font-medium">—</span>}
       </dd>
     </div>
@@ -52,8 +53,13 @@ export default function UnitInfoSummary({ detailUnit, editForm, canEditData, tod
   const maintText = editForm.direct_maintenance_fee
     ? '임차인 직접 납부 (0원)'
     : feeItems.length > 0
-      ? `${won(sumFeeItems(feeItems))} (항목 ${feeItems.length}개)`
+      ? [`${won(sumFeeItems(feeItems))} (항목 ${feeItems.length}개)`, ...feeItems.map((f) => `· ${f.name} ${won(f.amount)}`)].join('\n')
       : won(editForm.maintenance_fee);
+  // 인상 적용 여부는 청구 계산과 같은 기준으로, 오늘이 속한 달로 판정 (상세는 '지금' 계약 상태)
+  const { isScheduledRentActive, displayedRent } = getUnitBillingSummary(lease, null, todayStr.slice(0, 7));
+  const rentText = isScheduledRentActive
+    ? `${won(displayedRent)} (인상\u00a0적용\u00a0중)\n인상 전 ${won(editForm.monthly_rent)}`
+    : won(editForm.monthly_rent);
   const invoiceText =
     editForm.invoice_timing === 'pre_billing'
       ? `선청구 발행 · 매월 ${editForm.invoice_issue_day || 10}일`
@@ -78,13 +84,13 @@ export default function UnitInfoSummary({ detailUnit, editForm, canEditData, tod
         <Row label="만기일" value={dateText(editForm.end_date)} />
         <Row label="매월 납부일" value={editForm.payment_day ? `매월 ${editForm.payment_day}일` : '미지정'} />
         <Row label="보증금" value={won(editForm.deposit)} />
-        <Row label="월 임대료" value={won(editForm.monthly_rent)} />
+        <Row label="월 임대료" value={rentText} />
         <Row label="월 관리비" value={maintText} />
         <Row label="부가세" value={editForm.vat_mode === 'inclusive' ? 'VAT 포함 (역산)' : 'VAT 별도 (+10%)'} />
         <Row label="세금계산서 발행" value={invoiceText} wide />
         {editForm.next_rent_agreed && (
           <Row
-            label="임대료 인상 예정"
+            label={isScheduledRentActive ? '임대료 인상 (적용 중)' : '임대료 인상 예정'}
             value={`${won(editForm.next_rent_amount)} · ${dateText(editForm.next_rent_effective_date)}부터`}
             wide
           />

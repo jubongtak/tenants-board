@@ -126,6 +126,8 @@ export default function AddUnitModal({
     onClose();
   }
 
+  // 이미 등록된 공실에 새 계약만 붙이는 경우: 건물·호실·상태는 고정
+  const isExistingUnit = Boolean(newUnitForm.existing_unit_id);
   const isLeased = newUnitForm.unit_status === 'leased';
   const isPreBilling = newUnitForm.invoice_timing === 'pre_billing';
   const isDirectMaint = Boolean(newUnitForm.direct_maintenance_fee);
@@ -314,7 +316,9 @@ export default function AddUnitModal({
           <div>
             <span className="text-sm font-semibold text-blue-600">{APP_NAME}</span>
             <h2 id="add-unit-modal-title" className="text-lg font-bold text-slate-900">
-              {isOnboardingFlow
+              {isExistingUnit
+                ? `${newUnitForm.unit_no} 새 계약 등록`
+                : isOnboardingFlow
                 ? '첫 호실 등록하기'
                 : isLeased
                 ? '신규 호실 · 계약 추가'
@@ -395,7 +399,8 @@ export default function AddUnitModal({
                     {...errorProps('building_id')}
                     value={newUnitForm.building_id}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, building_id: e.target.value })}
-                    className={`min-h-[44px] w-full px-3 py-2.5 text-base border ${borderClass('building_id')} rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    disabled={isExistingUnit}
+                    className={`disabled:bg-slate-100 min-h-[44px] w-full px-3 py-2.5 text-base border ${borderClass('building_id')} rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   >
                     {buildings.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -417,12 +422,14 @@ export default function AddUnitModal({
                     {...errorProps('unit_no')}
                     value={newUnitForm.unit_no}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_no: e.target.value })}
-                    className={`min-h-[44px] w-full px-3 py-2.5 text-base border ${borderClass('unit_no')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    readOnly={isExistingUnit}
+                    className={`read-only:bg-slate-100 min-h-[44px] w-full px-3 py-2.5 text-base border ${borderClass('unit_no')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
                   />
                   {renderError('unit_no')}
                 </div>
               </div>
 
+              {!isExistingUnit && (
               <div>
                 <span id="add-unit-status-label" className="block font-semibold text-slate-700 mb-1.5">현재 상태</span>
                 <div role="group" aria-labelledby="add-unit-status-label" className="grid grid-cols-2 gap-2">
@@ -463,6 +470,7 @@ export default function AddUnitModal({
                   })}
                 </div>
               </div>
+              )}
 
               <div>
                 <label htmlFor="add-unit-unit-memo" className="block text-slate-600 mb-1">호실 메모 (선택)</label>
