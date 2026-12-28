@@ -318,6 +318,11 @@ export default function UnitCard({
               </span>
               <span className="font-semibold">{taxStatusText}</span>
             </div>
+            {item.pendingFeeNames?.length > 0 && (
+              <div data-testid="unit-pending-fee" className="mt-1 text-[13px] font-bold text-amber-800 break-keep">
+                관리비 확인 필요: {item.pendingFeeNames.join('·')} 0원
+              </div>
+            )}
           </div>
         ) : (
           <div className="bg-slate-50 rounded-xl p-3 text-sm text-slate-500 border border-slate-100 break-keep">

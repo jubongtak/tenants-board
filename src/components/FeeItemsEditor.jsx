@@ -7,6 +7,9 @@ import { showConfirm } from '../utils/appDialog';
 import { formatAmountInput, parseAmountInput, AMOUNT_INPUT_PROPS } from '../utils/amountInput';
 import { FEE_ITEMS_MAX, FEE_ITEM_NAME_MAX, sumFeeItems } from '../utils/feeItems';
 
+// '달마다 변동' 항목인데 이 달 금액이 아직 0원
+const needsAmount = (item) => Boolean(item.is_variable) && !(Number(item.amount) > 0);
+
 export default function FeeItemsEditor({
   items = [],
   onChange,
@@ -29,7 +32,9 @@ export default function FeeItemsEditor({
               {item.name}
               {item.is_variable && <span className="ml-1 text-[13px] text-slate-500">(달마다 변동)</span>}
             </span>
-            <span className="tabular-nums font-semibold">{formatAmountInput(item.amount || 0)}원</span>
+            <span className="tabular-nums font-semibold whitespace-nowrap">
+              {formatAmountInput(item.amount || 0)}원{needsAmount(item) && ' · 확인 필요'}
+            </span>
           </div>
         ))}
         {noticeEnabled && <p className="text-[13px] text-slate-500">안내 문자에 항목별 내역 포함</p>}
@@ -116,8 +121,16 @@ export default function FeeItemsEditor({
               onChange={(e) => updateItem(idx, { is_variable: e.target.checked })}
               className="w-4 h-4 shrink-0 rounded text-blue-600"
             />
-            <span className="text-[13px] text-slate-600">달마다 변동 (전기·수도 등)</span>
+            <span className="text-[13px] text-slate-600 break-keep">
+              달마다 변동 (전기·수도 등)
+              <span className="block text-slate-500">다음 달엔 이름만 남고 금액은 0원</span>
+            </span>
           </label>
+          {needsAmount(item) && (
+            <p data-testid="fee-item-pending" className="px-1 text-[13px] font-semibold text-amber-800 break-keep">
+              확인 필요 · 이 달 금액을 입력해 주세요
+            </p>
+          )}
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-1.5">

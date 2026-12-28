@@ -344,6 +344,7 @@ export default function App() {
     todayStr,
     currentYearMonth,
     fetchDashboardData,
+    ensurePaymentRecord: dashboard.ensurePaymentRecord,
     showToast,
   });
 

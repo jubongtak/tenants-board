@@ -25,10 +25,13 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
   const selectedItems = items.filter((row) => selectedSet.has(row.id));
   const selectedCount = selectedItems.length;
   const selectedTotal = selectedItems.reduce((sum, row) => sum + row.amount, 0);
-  const allSelected = selectedCount === items.length;
+  // 전체 선택은 납부일이 지났거나 오늘인 호실만. 납부일 전 호실은 하나씩 체크
+  const dueIds = items.filter((row) => row.isDue).map((row) => row.id);
+  const dueSelectedCount = dueIds.filter((id) => selectedSet.has(id)).length;
+  const allSelected = dueIds.length > 0 && dueSelectedCount === dueIds.length;
   const toggleOne = (id) =>
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]));
-  const toggleAll = () => setSelectedIds(allSelected ? [] : items.map((row) => row.id));
+  const toggleAll = () => setSelectedIds((prev) => (allSelected ? [] : [...new Set([...prev, ...dueIds])]));
   const dialogRef = useRef(null);
   const cancelRef = useRef(null);
   // Esc(포커스 위치 무관, 처리 중에는 닫지 않음)·Tab 순환·첫 포커스 '취소'·닫힐 때 포커스 복귀
@@ -101,15 +104,21 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
                 if (el) el.indeterminate = selectedCount > 0 && !allSelected;
               }}
               onChange={toggleAll}
-              disabled={processing}
-              aria-label="전체 선택"
+              disabled={processing || dueIds.length === 0}
+              aria-label="납부일 경과·당일 호실 전체 선택"
               className="w-5 h-5 accent-emerald-600 cursor-pointer"
             />
-            <span>전체 선택</span>
-            <span className="font-semibold text-slate-500 tabular-nums">
-              ({selectedCount}/{items.length})
+            <span className="break-keep">
+              전체 선택 <span className="whitespace-nowrap">(납부일 경과·당일만)</span>
+            </span>
+            <span className="font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+              {dueSelectedCount}/{dueIds.length}
             </span>
           </label>
+          <p data-testid="bulk-paid-select-hint" className="px-1 text-[13px] text-slate-600 break-keep">
+            {dueIds.length === 0 ? '납부일이 지났거나 오늘인 호실이 없습니다. ' : ''}
+            납부일 전 호실은 하나씩 체크해 주세요.
+          </p>
           <ul
             aria-label="일괄 입금 대상 호실"
             className="break-keep border border-slate-200 rounded-2xl divide-y divide-slate-100 max-h-[34vh] overflow-y-auto"
@@ -140,6 +149,11 @@ function BulkPaidConfirmDialog({ preview, processing, todayStr, onCancel, onConf
                           {row.statusLabel}
                           {row.isPartial ? ' · 일부 입금 잔액' : ''}
                         </span>
+                        {row.pendingFeeNames?.length > 0 && (
+                          <span className="block text-[13px] font-semibold text-amber-800">
+                            관리비 확인 필요: {row.pendingFeeNames.join('·')} 0원
+                          </span>
+                        )}
                       </span>
                     </span>
                     <span className="font-bold whitespace-nowrap tabular-nums text-slate-900">

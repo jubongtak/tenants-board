@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import ModalNightHeader from './ModalNightHeader';
+import PendingFeeNotice from '../PendingFeeNotice';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { Copy, Check, AlertCircle } from 'lucide-react';
 import { formatDateLong } from '../../utils/dateFormat';
@@ -58,6 +59,8 @@ function TaxInvoiceDialog({
           statusKey={statusKey}
           onClose={onClose}
         />
+
+        <PendingFeeNotice names={selectedInvoiceItem.pendingFeeNames} />
 
         <div className="bg-slate-50 rounded-2xl p-3.5 space-y-2.5 text-[15px]">
           <div className="flex items-center justify-between">

@@ -1,4 +1,5 @@
 import { formatMonthDay } from './dateFormat.js';
+import { getNewMonthFeeItems, sumFeeItems } from './feeItems.js';
 
 export function formatYearMonth(year, month) {
   return `${year}-${String(month).padStart(2, '0')}`;
@@ -225,6 +226,14 @@ export function getEffectiveRent(lease, currentYearMonth) {
   );
 }
 
+// 새로 만드는 달의 관리비 합계: '달마다 변동' 항목이 있으면 그 금액은 0원으로 봄
+function getNewMonthMaintenance(lease) {
+  const items = lease?.lease_fee_items || [];
+  return items.some((item) => item.is_variable)
+    ? sumFeeItems(getNewMonthFeeItems(items))
+    : Number(lease?.maintenance_fee || 0);
+}
+
 export function getUnitBillingSummary(lease, payment, currentYearMonth) {
   const isScheduledRentActive = Boolean(
     lease?.next_rent_agreed &&
@@ -232,9 +241,7 @@ export function getUnitBillingSummary(lease, payment, currentYearMonth) {
       `${currentYearMonth}-01` >= lease.next_rent_effective_date
   );
   const displayedRent = getEffectiveRent(lease, currentYearMonth);
-  const displayedMaint = Number(
-    payment ? payment.maintenance_fee || 0 : lease?.maintenance_fee || 0
-  );
+  const displayedMaint = payment ? Number(payment.maintenance_fee || 0) : getNewMonthMaintenance(lease);
   const vatMode = lease?.vat_mode || 'separate';
   const computed = calcBillingAmounts({
     rent: displayedRent,

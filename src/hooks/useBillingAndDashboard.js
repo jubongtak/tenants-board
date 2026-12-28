@@ -29,6 +29,7 @@ import {
 } from '../utils/leaseHelpers';
 import { formatDateLong, formatMonthDay } from '../utils/dateFormat';
 import { copyLeaseFeeItemsToPayments } from '../utils/feeItemsDb';
+import { getNewMonthFeeItems, getPendingFeeNames } from '../utils/feeItems';
 import {
   FUTURE_PAYMENT_BLOCK_MESSAGE,
   getRecordlessMonthBlockMessage,
@@ -195,6 +196,12 @@ export default function useBillingAndDashboard({
             selectedMonth,
             todayStr
           );
+          // 입주 전·기록 없음 달은 청구 대상이 아니므로 관리비 확인 표시 없음
+          const pendingFeeNames =
+            isBeforeLeaseStart(activeLease, targetYm, currentPayment) ||
+            isPastMonthWithoutRecord(activeLease, currentPayment, targetYm, todayStr)
+              ? []
+              : getPendingFeeNames(activeLease, currentPayment);
           return {
             ...unit,
             activeLease,
@@ -202,6 +209,7 @@ export default function useBillingAndDashboard({
             currentPayment,
             resolvedPhone,
             preBillingInfo,
+            pendingFeeNames,
           };
         });
       setUnitsData(formatted);
@@ -729,7 +737,9 @@ export default function useBillingAndDashboard({
 
       if (error || !data) return null;
       // 관리비 항목이 있으면 이번 달 기록에 복사 (실패해도 청구는 진행)
-      await copyLeaseFeeItemsToPayments([data], { [item.activeLease.id]: item.activeLease.lease_fee_items });
+      await copyLeaseFeeItemsToPayments([data], {
+        [item.activeLease.id]: getNewMonthFeeItems(item.activeLease.lease_fee_items),
+      });
       return data;
     },
     [session?.user?.id, currentYearMonth, todayStr, buildNewPaymentRow]
@@ -774,7 +784,9 @@ export default function useBillingAndDashboard({
 
     const { data: insertedRows, error } = await db.from('rent_invoices_payments').insert(rows).select('id, lease_id, user_id');
     if (!error) {
-      const itemsByLease = Object.fromEntries(targets.map((item) => [item.activeLease.id, item.activeLease.lease_fee_items]));
+      const itemsByLease = Object.fromEntries(
+        targets.map((item) => [item.activeLease.id, getNewMonthFeeItems(item.activeLease.lease_fee_items)])
+      );
       await copyLeaseFeeItemsToPayments(insertedRows, itemsByLease);
     }
     bulkProcessingRef.current = false;
@@ -920,6 +932,9 @@ export default function useBillingAndDashboard({
           getUnitBillingSummary(u.activeLease, u.currentPayment, currentYearMonth).totalAmount
         ),
         isPartial: Boolean(getPartialPaymentInfo(u.currentPayment)),
+        // '전체 선택' 대상: 납부일이 지났거나 오늘인 호실만 (납부일 전은 개별 체크)
+        isDue: status?.key === 'overdue' || status?.scheduleInfo?.dueDateStr === todayStr,
+        pendingFeeNames: u.pendingFeeNames,
       };
     });
     setBulkPaidPreview({
@@ -1354,7 +1369,7 @@ export default function useBillingAndDashboard({
         .single());
       if (!error && insertedRow) {
         const lease = selectedInvoiceItem.activeLease;
-        await copyLeaseFeeItemsToPayments([insertedRow], { [lease?.id]: lease?.lease_fee_items });
+        await copyLeaseFeeItemsToPayments([insertedRow], { [lease?.id]: getNewMonthFeeItems(lease?.lease_fee_items) });
       }
       if (error) {
         // 그 사이 다른 기기·일괄 생성으로 같은 달 행이 먼저 생긴 경우(유일 제약): 덮어쓰지 않고 최신 기록을 다시 불러옴
@@ -1441,6 +1456,7 @@ export default function useBillingAndDashboard({
   }, [selectedInvoiceItem, canEditData, fetchDashboardData, showToast]);
 
   return {
+    ensurePaymentRecord,
     currentUserId,
     buildings,
     memberships,

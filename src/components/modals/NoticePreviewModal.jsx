@@ -32,11 +32,12 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
   const [saving, setSaving] = useState(false);
   const [copying, setCopying] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [omitUnits, setOmitUnits] = useState(false); // 대상 호실 목록 빼기 (창을 열 때마다 꺼짐, 저장 안 함)
+  // 대상 호실 목록 넣기: 다른 입주사 상호가 실수로 나가지 않게 창을 열 때마다 꺼짐 (저장 안 함)
+  const [includeUnits, setIncludeUnits] = useState(false);
   const [confirmingClose, setConfirmingClose] = useState(false);
 
   const dirty = canEdit && draft !== baseline;
-  const rendered = useMemo(() => renderNoticeTemplate(draft, { ...preview, omitUnits }), [draft, preview, omitUnits]);
+  const rendered = useMemo(() => renderNoticeTemplate(draft, { ...preview, omitUnits: !includeUnits }), [draft, preview, includeUnits]);
   // '• 일시: ' 처럼 비어 있는 항목 → 복사 전 주의 안내
   const emptyFields = useMemo(() => findEmptyNoticeFields(rendered), [rendered]);
   // '{계좌}'처럼 자동으로 채워지지 않는 낱말 → 그대로 복사되지 않게 안내
@@ -217,11 +218,11 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
               <label className="mt-1.5 min-h-[44px] flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer shrink-0">
                 <input
                   type="checkbox"
-                  checked={omitUnits}
-                  onChange={(e) => setOmitUnits(e.target.checked)}
+                  checked={includeUnits}
+                  onChange={(e) => setIncludeUnits(e.target.checked)}
                   className="w-5 h-5 accent-blue-600 shrink-0"
                 />
-                <span className="break-keep">대상 호실 목록 빼기 (다른 입주사 상호가 보이지 않게)</span>
+                <span className="break-keep">대상 호실 목록 넣기 (단톡방용 · 다른 입주사 상호가 보여요)</span>
               </label>
             )}
             {renderFillWarning('preview')}

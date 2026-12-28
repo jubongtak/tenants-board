@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import ModalNightHeader from './ModalNightHeader';
+import PendingFeeNotice from '../PendingFeeNotice';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { Copy, Check, Send } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
@@ -57,6 +58,8 @@ export default function SmsModal({
           statusKey={statusKey}
           onClose={onClose}
         />
+
+        <PendingFeeNotice names={smsModalItem.pendingFeeNames} />
 
         <div className="flex items-center justify-between bg-slate-50 px-3.5 py-2.5 rounded-xl text-sm">
           <span className="text-slate-500">수신 연락처</span>

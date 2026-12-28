@@ -8,6 +8,9 @@ import {
   normalizeFeeItems,
   buildFeeItemsSmsLine,
   pickNoticeFeeItems,
+  getNewMonthFeeItems,
+  getLeaseFeeItemsForMonth,
+  getPendingFeeNames,
 } from '../src/utils/feeItems.js';
 
 test('합계는 금액을 더하고, 빈 값·음수는 0으로 본다', () => {
@@ -86,4 +89,48 @@ test('문자 항목: 그 달 복사본이 있으면 입금완료 달도 그 복�
   const lease = { notice_fee_items: true, lease_fee_items: [{ name: '현재', amount: 1 }] };
   const payment = { is_paid: true, maintenance_fee: 2, payment_fee_items: [{ name: '그달', amount: 2 }] };
   assert.deepEqual(pickNoticeFeeItems(lease, payment).map((i) => i.name), ['그달']);
+});
+
+const variableLease = {
+  monthly_rent: 1000000,
+  maintenance_fee: 82000,
+  vat_mode: 'separate',
+  notice_fee_items: true,
+  lease_fee_items: [
+    { name: '전기', amount: 32000, is_variable: true, sort_order: 1 },
+    { name: '공용관리비', amount: 50000, is_variable: false, sort_order: 0 },
+  ],
+};
+const amounts = (items) => items.map((i) => [i.name, i.amount]);
+
+test("'달마다 변동': 새 달은 이름만 넘기고 0원, 계약 항목 원본은 그대로", () => {
+  assert.deepEqual(amounts(getNewMonthFeeItems(variableLease.lease_fee_items)), [['공용관리비', 50000], ['전기', 0]]);
+  assert.equal(variableLease.lease_fee_items[0].amount, 32000);
+  assert.deepEqual(getPendingFeeNames(variableLease, null), ['전기']);
+  assert.deepEqual(amounts(pickNoticeFeeItems(variableLease, null)), [['공용관리비', 50000], ['전기', 0]]);
+});
+
+test("'달마다 변동': 청구 전 달의 청구액에서 변동 금액만 빠지고, 이미 만든 달·변동 없는 계약은 그대로", async () => {
+  const { getUnitBillingSummary } = await import('../src/utils/leaseHelpers.js');
+  assert.equal(getUnitBillingSummary(variableLease, null, '2027-01').totalAmount, 1155000); // (100만 + 5만) × 1.1
+  const made = { maintenance_fee: 82000, supply_amount: 1082000, vat_amount: 108200, total_amount: 1190200 };
+  assert.equal(getUnitBillingSummary(variableLease, made, '2026-12').totalAmount, 1190200);
+  const fixedLease = { ...variableLease, lease_fee_items: variableLease.lease_fee_items.map((i) => ({ ...i, is_variable: false })) };
+  assert.equal(getUnitBillingSummary(fixedLease, null, '2027-01').totalAmount, 1190200);
+  assert.equal(getUnitBillingSummary({ ...variableLease, lease_fee_items: [] }, null, '2027-01').totalAmount, 1190200);
+});
+
+test("'달마다 변동': 그 달 기록 금액을 쓰고, 0원인 미입금 달만 확인 필요", () => {
+  const month = (electric, extra = {}) => ({
+    maintenance_fee: 50000 + electric,
+    payment_fee_items: [{ name: '공용관리비', amount: 50000, sort_order: 0 }, { name: '전기', amount: electric, sort_order: 1 }],
+    ...extra,
+  });
+  assert.deepEqual(amounts(getLeaseFeeItemsForMonth(variableLease, month(41000))), [['공용관리비', 50000], ['전기', 41000]]);
+  assert.deepEqual(getPendingFeeNames(variableLease, month(41000)), []);
+  assert.deepEqual(getPendingFeeNames(variableLease, month(0)), ['전기']);
+  assert.deepEqual(getPendingFeeNames(variableLease, month(0, { is_paid: true })), []);
+  // 내역 복사가 안 된 달: 청구액이 변동 항목을 뺀 합계면 확인 필요, 예전처럼 합계 전체면 그대로
+  assert.deepEqual(getPendingFeeNames(variableLease, { maintenance_fee: 50000 }), ['전기']);
+  assert.deepEqual(getPendingFeeNames(variableLease, { maintenance_fee: 82000 }), []);
 });

@@ -1,5 +1,6 @@
 import React, { useMemo, useRef } from 'react';
 import ModalNightHeader from './ModalNightHeader';
+import PendingFeeNotice from '../PendingFeeNotice';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { RotateCcw, CalendarCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
@@ -131,6 +132,8 @@ export default function PaymentModal({
             </p>
           )}
         </ModalNightHeader>
+
+        <PendingFeeNotice names={paymentModalItem.pendingFeeNames} />
 
         <div className="space-y-3 text-[15px]">
           <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-3 space-y-2">

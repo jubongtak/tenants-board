@@ -231,6 +231,15 @@ export default function UnitListRow({
               {partialText}
             </span>
           )}
+          {item.pendingFeeNames?.length > 0 && (
+            <span
+              data-testid="unit-pending-fee"
+              title={`${item.pendingFeeNames.join('·')} 금액이 0원입니다`}
+              className={`${BADGE_BASE} bg-amber-50 text-amber-800 border border-amber-200`}
+            >
+              관리비 확인 필요
+            </span>
+          )}
           {lease?.next_rent_agreed && (
             <span className={`${BADGE_BASE} bg-blue-50 text-blue-700`}>
               {isScheduledRentActive ? '인상적용중' : '인상예정'}

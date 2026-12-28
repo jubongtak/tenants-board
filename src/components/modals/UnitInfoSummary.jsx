@@ -53,7 +53,7 @@ export default function UnitInfoSummary({ detailUnit, editForm, canEditData, tod
   const maintText = editForm.direct_maintenance_fee
     ? '임차인 직접 납부 (0원)'
     : feeItems.length > 0
-      ? [`${won(sumFeeItems(feeItems))} (항목 ${feeItems.length}개)`, ...feeItems.map((f) => `· ${f.name} ${won(f.amount)}`)].join('\n')
+      ? [`${won(sumFeeItems(feeItems))} (항목 ${feeItems.length}개)`, ...feeItems.map((f) => `· ${f.name} ${won(f.amount)}${detailUnit.pendingFeeNames?.includes(f.name) ? ' (확인\u00a0필요)' : ''}`)].join('\n')
       : won(editForm.maintenance_fee);
   // 인상 적용 여부는 청구 계산과 같은 기준으로, 오늘이 속한 달로 판정 (상세는 '지금' 계약 상태)
   const { isScheduledRentActive, displayedRent } = getUnitBillingSummary(lease, null, todayStr.slice(0, 7));

@@ -2,7 +2,7 @@
 // - 실제 임차인·건물 정보가 아닌 순수 가상 명칭/번호만 사용합니다.
 // - 체험을 시작한 시점의 "이번 달" 기준으로 날짜를 만들어, 언제 열어도 비슷한 상태 구성이 보이게 합니다.
 // - 4층 12개 호실 (청구 행은 이번 달에만 있음 → 지난 달은 '기록 없음', 다음 달 이후는 미생성 그대로)
-//   1층 101 입금완료(갱신 1차) · 102 입금대기(선청구 발행) · 103 입금대기(인상적용중) · 104 공실(부동산 기록)
+//   1층 101 입금완료(갱신 1차) · 102 입금대기(선청구 발행) · 103 입금대기(인상적용중, '달마다 변동' 관리비) · 104 공실(부동산 기록)
 //   2층 201 납부일 경과 · 202 납부일 경과 + 일부 입금 · 203 입금완료(선청구)
 //   3층 301 청구예정(선청구 발행 전) · 302 입금완료 · 계산서 발행필요 · 303 입금대기(2년 계약 → 묵시적 갱신 1년 단위)
 //   4층 401 공실 · 402 입금완료
@@ -404,13 +404,35 @@ export function createDemoTables(baseDate = new Date()) {
     },
   ];
 
+  // 103호: '달마다 변동' 관리비 예시 (합계는 계약의 관리비 120,000원과 같음)
+  const feeItems = [
+    { name: '공용관리비', amount: 80000, is_variable: false, sort_order: 0 },
+    { name: '전기', amount: 40000, is_variable: true, sort_order: 1 },
+  ];
+  const lease_fee_items = feeItems.map((f) => ({
+    ...f,
+    id: `demo-lease-fee-103-${f.sort_order}`,
+    lease_id: 'demo-lease-103',
+    user_id: DEMO_USER_ID,
+  }));
+  const payment_fee_items = feeItems.map(({ name, amount, sort_order }) => ({
+    id: `demo-pay-fee-103-${sort_order}`,
+    payment_id: 'demo-pay-103',
+    user_id: DEMO_USER_ID,
+    name,
+    amount,
+    sort_order,
+  }));
+
   return {
     buildings,
     building_members: [],
     units,
     tenants,
     leases,
+    lease_fee_items,
     rent_invoices_payments,
+    payment_fee_items,
     unit_inspections,
     broker_listings,
     profiles: [],

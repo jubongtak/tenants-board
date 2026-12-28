@@ -23,7 +23,7 @@ export function getNoticeTemplate(saved) {
   return saved && saved.trim() ? saved : DEFAULT_NOTICE_TEMPLATE;
 }
 
-// '대상 호실 목록 빼기': 목록만 있는 줄은 줄째 빼고, 다른 문구와 섞인 줄은 목록만 뺌
+// 대상 호실 목록을 뺄 때(공지 창 기본값): 목록만 있는 줄은 줄째 빼고, 다른 문구와 섞인 줄은 목록만 뺌
 function removeUnitsList(template) {
   return template
     .split('\n')

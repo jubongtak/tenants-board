@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { db } from '../lib/dataClient';
-import { sumFeeItems, validateFeeItems } from '../utils/feeItems';
+import { getLeaseFeeItemsForMonth, sumFeeItems, validateFeeItems } from '../utils/feeItems';
 import { saveLeaseFeeItems, savePaymentFeeItems } from '../utils/feeItemsDb';
 import { showNotice, showConfirm } from '../utils/appDialog';
 import {
@@ -76,6 +76,7 @@ export default function useUnitDetailModal({
   todayStr,
   currentYearMonth,
   fetchDashboardData,
+  ensurePaymentRecord,
   showToast,
 }) {
   const [detailUnit, setDetailUnit] = useState(null);
@@ -142,7 +143,13 @@ export default function useUnitDetailModal({
       setInfoEditing(edit);
       setEditingInspection(null);
       setEditInspForm(INITIAL_EDIT_INSP_FORM);
-      const currentMaint = Number(item.activeLease?.maintenance_fee || 0);
+      // '달마다 변동' 항목은 지금 보고 있는 달의 금액으로 채움 (지난달 금액이 저장으로 섞이지 않게)
+      const feeItems = getLeaseFeeItemsForMonth(item.activeLease, item.currentPayment).map(
+        ({ name, amount, is_variable }) => ({ name, amount: Number(amount || 0), is_variable: Boolean(is_variable) })
+      );
+      const currentMaint = feeItems.length
+        ? sumFeeItems(feeItems)
+        : Number(item.activeLease?.maintenance_fee || 0);
       const nextForm = {
         company_name: item.tenant?.company_name || '',
         tenant_name: item.tenant?.tenant_name || '',
@@ -154,11 +161,9 @@ export default function useUnitDetailModal({
         deposit: item.activeLease?.deposit || 0,
         monthly_rent: item.activeLease?.monthly_rent || 0,
         maintenance_fee: currentMaint,
-        direct_maintenance_fee: currentMaint === 0,
+        direct_maintenance_fee: currentMaint === 0 && feeItems.length === 0,
         // 관리비 항목별 내역 (있으면 총액은 항목 합계로 자동 계산)
-        fee_items: [...(item.activeLease?.lease_fee_items || [])]
-          .sort((a, b) => Number(a.sort_order || 0) - Number(b.sort_order || 0))
-          .map(({ name, amount, is_variable }) => ({ name, amount: Number(amount || 0), is_variable: Boolean(is_variable) })),
+        fee_items: feeItems,
         notice_fee_items: Boolean(item.activeLease?.notice_fee_items),
         vat_mode: item.activeLease?.vat_mode || 'separate',
         invoice_timing: item.activeLease?.invoice_timing || 'after_payment',
@@ -218,6 +223,7 @@ export default function useUnitDetailModal({
         JSON.stringify(feeItems) !== JSON.stringify(editFormBaseline?.fee_items || []);
 
       setSavingDetail(true);
+      let variableNotBilled = false;
 
       try {
         const { error: unitErr } = await db
@@ -307,9 +313,16 @@ export default function useUnitDetailModal({
             }
           }
 
-          if (detailUnit.currentPayment && !detailUnit.currentPayment.is_paid) {
+          // 청구 전인 달에 '달마다 변동' 금액을 넣었으면 그 달 청구를 만들어 반영 (안 만들면 입력한 금액이 사라짐)
+          let monthPayment = detailUnit.currentPayment;
+          if (!monthPayment && feeItemsChanged && feeItems.some((f) => f.is_variable && Number(f.amount) > 0)) {
+            monthPayment = await ensurePaymentRecord(detailUnit);
+            variableNotBilled = !monthPayment;
+          }
+
+          if (monthPayment && !monthPayment.is_paid) {
             // 인상 적용 월이면 인상 금액 기준으로 청구액을 다시 계산
-            const billingYearMonth = detailUnit.currentPayment.year_month || currentYearMonth;
+            const billingYearMonth = monthPayment.year_month || currentYearMonth;
             // 이번 저장에서 인상 합의를 해제한 경우: 이번 달 이후 미납 청구만 기본 임대료로 되돌림
             const isReleasingScheduledRent =
               Boolean(detailUnit.activeLease.next_rent_agreed) &&
@@ -336,7 +349,7 @@ export default function useUnitDetailModal({
                 maintenance_fee: newMaint,
                 total_amount: billed.totalAmount,
               })
-              .eq('id', detailUnit.currentPayment.id);
+              .eq('id', monthPayment.id);
             if (payErr) {
               showNotice('청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
               return false;
@@ -344,8 +357,8 @@ export default function useUnitDetailModal({
             // 이번 달(미납) 고지 내역도 같은 항목으로 맞춤
             if (feeItemsChanged) {
               const { error: payFeeErr } = await savePaymentFeeItems(
-                detailUnit.currentPayment.id,
-                detailUnit.currentPayment.user_id || detailUnit.user_id || detailUnit.buildings?.user_id,
+                monthPayment.id,
+                monthPayment.user_id || detailUnit.user_id || detailUnit.buildings?.user_id,
                 feeItems
               );
               if (payFeeErr) {
@@ -363,13 +376,20 @@ export default function useUnitDetailModal({
         }
         setEditFormBaseline(editForm);
         setInfoEditing(false);
-        showToast(`${detailUnit.unit_no} 정보가 저장되었습니다.`);
+        if (variableNotBilled) {
+          showToast(
+            `${detailUnit.unit_no} 정보는 저장했지만, 이 달 청구 기록이 없어 '달마다 변동' 금액은 청구에 반영되지 않았습니다.`,
+            { tone: 'warning' }
+          );
+        } else {
+          showToast(`${detailUnit.unit_no} 정보가 저장되었습니다.`);
+        }
         return true;
       } finally {
         setSavingDetail(false);
       }
     },
-    [detailUnit, canEditData, editForm, editFormBaseline, currentYearMonth, todayStr, fetchDashboardData, showToast]
+    [detailUnit, canEditData, editForm, editFormBaseline, currentYearMonth, todayStr, fetchDashboardData, ensurePaymentRecord, showToast]
   );
 
   const handleEndLeaseToVacant = useCallback(async () => {

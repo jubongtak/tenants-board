@@ -38,6 +38,39 @@ function sortItems(items) {
   return [...(items || [])].sort((a, b) => Number(a?.sort_order || 0) - Number(b?.sort_order || 0));
 }
 
+// 새로 만드는 달의 항목: '달마다 변동' 항목은 이름만 넘기고 금액은 0원 (지난달 금액이 그대로 청구되지 않게)
+export function getNewMonthFeeItems(leaseItems) {
+  return sortItems(leaseItems).map((item) => (item?.is_variable ? { ...item, amount: 0 } : item));
+}
+
+// 계약 항목을 그 달 기준으로: 고정 항목은 계약 금액, 변동 항목은 그 달 기록 금액 (청구 전이면 0원)
+export function getLeaseFeeItemsForMonth(lease, payment) {
+  const items = sortItems(lease?.lease_fee_items);
+  const carried = getNewMonthFeeItems(items);
+  if (!payment) return carried;
+  const monthItems = payment.payment_fee_items || [];
+  if (monthItems.length === 0) {
+    // 그 달 내역이 없는 기록: 청구액이 변동 항목을 뺀 합계와 같으면 아직 입력 전
+    return Number(payment.maintenance_fee || 0) === sumFeeItems(carried) ? carried : items;
+  }
+  return items.map((item) => {
+    if (!item.is_variable) return item;
+    const sameName = monthItems.filter((m) => m.name === item.name);
+    const found = sameName.find((m) => m.sort_order === item.sort_order) || sameName[0];
+    // 그 달에 없던 항목: 입금완료 달은 계약 금액을 보여 주고, 미입금 달은 청구에 안 들어갔으므로 0원
+    return { ...item, amount: found ? found.amount : payment.is_paid ? item.amount : 0 };
+  });
+}
+
+// 금액을 아직 넣지 않은 '달마다 변동' 항목 이름 (입금완료 달은 제외)
+// shortcut: DB에 '확인함' 표시가 없어 실제 사용액이 0원인 달도 확인 필요로 보임. 구분하려면 payment_fee_items 컬럼 추가 필요
+export function getPendingFeeNames(lease, payment) {
+  if (payment?.is_paid) return [];
+  return getLeaseFeeItemsForMonth(lease, payment)
+    .filter((item) => item.is_variable && toAmount(item.amount) === 0)
+    .map((item) => item.name);
+}
+
 // 안내 문자에 넣을 항목: [항목별 내역 포함]을 켠 계약만. 그 달 기록에 복사된 항목이 있으면 그것을 씀
 // 복사본이 없으면 계약의 현재 항목은 그 달 청구액과 맞을 때만 씀
 // (입금완료 달이거나, 그 달 관리비가 현재 항목 합계와 다르면 예전 금액 문자에 새 항목이 섞이므로 붙이지 않음)
@@ -45,11 +78,12 @@ export function pickNoticeFeeItems(lease, payment) {
   if (!lease?.notice_fee_items) return [];
   const monthItems = payment?.payment_fee_items;
   if (monthItems?.length) return sortItems(monthItems);
+  const items = getLeaseFeeItemsForMonth(lease, payment);
   if (payment) {
     if (payment.is_paid) return [];
-    if (Number(payment.maintenance_fee || 0) !== sumFeeItems(lease.lease_fee_items)) return [];
+    if (Number(payment.maintenance_fee || 0) !== sumFeeItems(items)) return [];
   }
-  return sortItems(lease.lease_fee_items);
+  return items;
 }
 
 const VAT_NOTE = { separate: '(부가세 별도)', inclusive: '(부가세 포함)' };
