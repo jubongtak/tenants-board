@@ -1936,6 +1936,7 @@ export default function App() {
         onAcknowledgeNotification={acknowledgeNotification}
         onAcknowledgeAllNotifications={acknowledgeAllNotifications}
         onOpenTodayTask={setTodayTaskModal}
+        isBuildingMenuOpen={isBuildingMenuOpen}
         onCloseBuildingMenu={() => setIsBuildingMenuOpen(false)}
         onGoHome={handleGoHome}
         onShiftMonth={handleShiftMonth}

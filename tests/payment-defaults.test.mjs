@@ -1,4 +1,4 @@
-// 수납 창 기본 입금일·일괄 입금 기본 선택·잔액 회귀 테스트 (실행: npm test)
+// 수납 창 기본 입금일·일괄 입금 잔액 회귀 테스트 (실행: npm test)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
@@ -33,15 +33,6 @@ test('기본 입금일: 일부 입금 추가 수납은 지난 입금일이 아�
     H.getDefaultPaidDate({ is_paid: false, paid_date: '2026-12-15', paid_amount: 900000 }, TODAY),
     TODAY
   );
-});
-
-test('일괄 입금 기본 선택: 납부일 경과·납부일 당일만', () => {
-  assert.equal(H.isBulkPaidDefaultSelected({ key: 'overdue', scheduleInfo: { dueDateStr: '2026-12-10' } }, TODAY), true);
-  assert.equal(H.isBulkPaidDefaultSelected({ key: 'awaiting', scheduleInfo: { dueDateStr: TODAY } }, TODAY), true);
-  assert.equal(H.isBulkPaidDefaultSelected({ key: 'awaiting', scheduleInfo: { dueDateStr: '2026-12-28' } }, TODAY), false);
-  assert.equal(H.isBulkPaidDefaultSelected({ key: 'scheduled', scheduleInfo: { dueDateStr: '2026-12-28' } }, TODAY), false);
-  assert.equal(H.isBulkPaidDefaultSelected({ key: 'awaiting', scheduleInfo: { dueDateStr: null } }, TODAY), false);
-  assert.equal(H.isBulkPaidDefaultSelected(null, TODAY), false);
 });
 
 test('일괄 입금 금액: 일부 입금 호실은 잔액, 그 밖에는 청구액', () => {

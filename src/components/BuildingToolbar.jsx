@@ -8,6 +8,7 @@ import {
   Plus,
 } from 'lucide-react';
 import useBackLayer from '../hooks/useBackLayer';
+import useMenuEscape from '../hooks/useMenuEscape';
 
 export default function BuildingToolbar({
   buildings,
@@ -25,6 +26,7 @@ export default function BuildingToolbar({
   onOpenAddUnitModal,
 }) {
   const buildingMenuRef = useRef(null);
+  const buildingButtonRef = useRef(null);
 
   useEffect(() => {
     function handleOutsideClick(event) {
@@ -39,6 +41,7 @@ export default function BuildingToolbar({
   }, [isBuildingMenuOpen, setIsBuildingMenuOpen]);
 
   useBackLayer(isBuildingMenuOpen, () => setIsBuildingMenuOpen(false));
+  useMenuEscape(isBuildingMenuOpen, () => setIsBuildingMenuOpen(false), buildingButtonRef);
 
   if (buildings.length === 0) {
     return (
@@ -68,6 +71,7 @@ export default function BuildingToolbar({
             {buildings.length > 1 ? (
               <>
                 <button
+                  ref={buildingButtonRef}
                   type="button"
                   onClick={() => {
                     setIsBuildingMenuOpen((prev) => !prev);
@@ -104,7 +108,7 @@ export default function BuildingToolbar({
                 </button>
 
                 {isBuildingMenuOpen && (
-                  <div data-overlay-layer="building-menu" className="absolute left-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-30 space-y-1">
+                  <div data-overlay-layer="building-menu" className="absolute left-0 top-full mt-2 w-72 sm:w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-2 z-30 space-y-1 tabular-nums">
                     <div className="px-2.5 py-1 text-[13px] font-semibold text-slate-500">
                       관리 건물 선택
                     </div>

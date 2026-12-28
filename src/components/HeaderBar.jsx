@@ -34,6 +34,7 @@ import CsvExportPanel from './CsvExportPanel';
 import { THEME_OPTIONS, setThemePreference, useThemePreference } from '../utils/theme';
 import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
 import useBackLayer from '../hooks/useBackLayer';
+import useMenuEscape from '../hooks/useMenuEscape';
 import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
 import BrandMark from './BrandMark';
@@ -130,6 +131,7 @@ export default function HeaderBar({
   onOpenTodayTask,
   onAcknowledgeNotification,
   onAcknowledgeAllNotifications,
+  isBuildingMenuOpen = false,
   onCloseBuildingMenu,
   onGoHome,
   onShiftMonth,
@@ -153,6 +155,7 @@ export default function HeaderBar({
   onChangeUnitViewMode,
 }) {
   const monthPickerRef = useRef(null);
+  const monthButtonRef = useRef(null);
   const bellMenuRef = useRef(null);
   const bellButtonRef = useRef(null);
   const bellPanelRef = useRef(null);
@@ -201,10 +204,10 @@ export default function HeaderBar({
   }, [isMonthPickerOpen, isBellOpen, setIsMonthPickerOpen]);
 
   useEffect(() => {
-    if (isMonthPickerOpen) {
+    if (isMonthPickerOpen || isBuildingMenuOpen) {
       setIsBellOpen(false);
     }
-  }, [isMonthPickerOpen]);
+  }, [isMonthPickerOpen, isBuildingMenuOpen]);
 
   useEffect(() => {
     if (!isNavDrawerOpen) return;
@@ -219,18 +222,9 @@ export default function HeaderBar({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isNavDrawerOpen]);
 
-  // 종 알림: Esc로 닫고 포커스를 종 버튼으로 되돌림
-  useEffect(() => {
-    if (!isBellOpen) return undefined;
-    function handleKeyDown(e) {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      e.preventDefault(); // 뒤에 펼쳐진 호실 카드까지 함께 닫히지 않게
-      setIsBellOpen(false);
-      bellButtonRef.current?.focus();
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isBellOpen]);
+  // 종 알림·월 선택 달력: Esc로 닫고 포커스를 연 버튼으로 되돌림
+  useMenuEscape(isBellOpen, () => setIsBellOpen(false), bellButtonRef);
+  useMenuEscape(isMonthPickerOpen, () => setIsMonthPickerOpen(false), monthButtonRef);
 
   // 휴대폰 뒤로가기: 달력·알림·메뉴 서랍만 닫음 (서랍의 설정·알림 화면에서는 첫 메뉴로)
   useBackLayer(isMonthPickerOpen, () => setIsMonthPickerOpen(false));
@@ -340,6 +334,7 @@ export default function HeaderBar({
                 </button>
 
                 <button
+                  ref={monthButtonRef}
                   type="button"
                   onClick={handleToggleMonthPicker}
                   className="inline-flex items-center min-h-11 gap-1 px-1 sm:px-2.5 whitespace-nowrap hover:bg-[#16244A] rounded-full transition cursor-pointer"
@@ -368,7 +363,7 @@ export default function HeaderBar({
               </div>
 
               {isMonthPickerOpen && (
-                <div data-overlay-layer="month-picker" className="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-lg border border-slate-200 p-3.5 z-30">
+                <div data-overlay-layer="month-picker" className="absolute left-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-lg border border-slate-200 p-3.5 z-30 tabular-nums">
                   <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
                     <button
                       type="button"
@@ -458,7 +453,7 @@ export default function HeaderBar({
                 role="group"
                 aria-label="오늘 챙길 할 일"
                 tabIndex={-1}
-                className="outline-none absolute right-0 top-full mt-2 w-80 bg-white rounded-2xl shadow-xl border border-slate-200 p-3.5 z-30 space-y-2.5"
+                className="outline-none absolute right-0 top-full mt-2 w-80 max-w-[calc(100vw-1rem)] bg-white rounded-2xl shadow-xl border border-slate-200 p-3.5 z-30 space-y-2.5"
               >
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 break-keep">
                   <div>
