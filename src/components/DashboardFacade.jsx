@@ -131,8 +131,11 @@ export default function DashboardFacade({
   const missingCount = Number(summary.missingScheduleCount || 0);
   const awaitingTotal = Number(summary.awaitingCount || 0) + Number(summary.scheduledCount || 0);
 
+  // 입금완료 금액에는 일부 입금액도 들어 있으므로, 일부 입금이 있는 달은 건수와 금액의 대상이 다름을 밝힘
+  const partialCount = Number(summary.partialCount || 0);
+
   const legend = [
-    { key: 'paid', label: '입금완료', count: summary.paidCount, amount: summary.paidAmountSum, swatch: STATUS_LIGHT.paid.fill },
+    { key: 'paid', label: '입금완료', count: summary.paidCount, amount: summary.paidAmountSum, partialCount, swatch: STATUS_LIGHT.paid.fill },
     { key: 'awaiting', label: '입금대기 · 청구예정', count: awaitingTotal, amount: summary.scheduledAmountSum, swatch: STATUS_LIGHT.awaiting.fill, swatch2: STATUS_LIGHT.scheduled.fill },
     { key: 'overdue', label: '납부일 경과', count: summary.overdueCount, amount: summary.overdueAmountSum, swatch: STATUS_LIGHT.overdue.fill },
     { key: 'vacant', label: '공실', count: summary.vacantCount, dashed: true },
@@ -239,8 +242,17 @@ export default function DashboardFacade({
             <span>
               {l.label}
               {l.count != null && <b className="ml-1 text-white">{l.count}</b>}
-              {l.amount != null && Number(l.count) > 0 && (
-                <span className="text-[#8E9DC0]"> · {formatKoreanAmountPreview(l.amount)}</span>
+              {l.partialCount > 0 ? (
+                <span data-testid="paid-with-partial" className="text-[#8E9DC0]">
+                  {' · '}
+                  <span className="whitespace-nowrap">실제 수납액 {formatKoreanAmountPreview(l.amount)}</span>{' '}
+                  <span className="whitespace-nowrap">(일부 입금 {l.partialCount}건 포함)</span>
+                </span>
+              ) : (
+                l.amount != null &&
+                Number(l.count) > 0 && (
+                  <span className="text-[#8E9DC0]"> · {formatKoreanAmountPreview(l.amount)}</span>
+                )
               )}
             </span>
           </li>

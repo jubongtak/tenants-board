@@ -424,7 +424,7 @@ export default function UnitCard({
               {taxDisplay === 'issued'
                 ? '계산서 확인'
                 : preBilling
-                ? '선청구 발행'
+                ? '발행 정보 확인'
                 : '세금계산서'}
             </span>
           </button>

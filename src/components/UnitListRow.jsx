@@ -27,7 +27,7 @@ export function UnitListHeader({ shortMonthLabel }) {
       <div className="flex-1 min-w-0">호실 · 상호 / 주요 상태</div>
       <div className="w-28 text-right">{shortMonthLabel} 합계</div>
       <div className="w-44 text-center">납부 · 계산서</div>
-      <div className="w-[300px] text-right">관리</div>
+      <div className="w-[306px] text-right">관리</div>
     </div>
   );
 }
@@ -98,7 +98,7 @@ export default function UnitListRow({
   // 문자·계산서 버튼: 카드 보기와 같은 조건·같은 처리 함수(4차 가드 포함)를 사용
   const taxDisplay = getTaxInvoiceDisplayStatus(payment);
   const taxButtonLabel =
-    taxDisplay === 'issued' ? '계산서 확인' : preBilling ? '선청구 발행' : '세금계산서';
+    taxDisplay === 'issued' ? '계산서 확인' : preBilling ? '발행 정보 확인' : '세금계산서';
   const showSms = Boolean(lease && onOpenSmsModal);
   const showTax = Boolean(lease && canEditData && onOpenTaxModal);
   const renderSecondaryActions = (compact) => (
@@ -143,7 +143,7 @@ export default function UnitListRow({
           }`}
         >
           <FileText className="w-3.5 h-3.5 shrink-0" />
-          <span>{compact ? (preBilling && taxDisplay !== 'issued' ? '선청구' : '계산서') : taxButtonLabel}</span>
+          <span>{compact ? (preBilling && taxDisplay !== 'issued' ? '발행 정보' : '계산서') : taxButtonLabel}</span>
         </button>
       )}
     </>
@@ -306,7 +306,7 @@ export default function UnitListRow({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-1.5 shrink-0 lg:w-[300px]">
+        <div className="flex items-center justify-end gap-1.5 shrink-0 lg:w-[306px]">
           {(showSms || showTax) && (
             <span className="hidden lg:inline-flex items-center gap-1.5">
               {renderSecondaryActions(false)}

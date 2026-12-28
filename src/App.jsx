@@ -2105,7 +2105,7 @@ export default function App() {
                   onClick={() => openTaxModal(preBillingDueItems[0])}
                   className="min-h-[44px] px-3 py-1.5 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer"
                 >
-                  바로 청구 발행
+                  선청구 발행 준비
                 </button>
               )}
             </div>
