@@ -31,6 +31,7 @@ import {
   detectPasswordResetFromUrl,
   getFriendlyAuthError,
   getPreBillingInfo,
+  getPreBillingSmsIssueLine,
   getTermEndDateStr,
   DEFAULT_LEASE_TERM_MONTHS,
   LEASE_TERM_OPTIONS,
@@ -1214,9 +1215,17 @@ export default function App() {
       pickNoticeFeeItems(item.activeLease, item.currentPayment),
       item.activeLease?.vat_mode || 'separate'
     );
+    const preBillingIssueLine = getPreBillingSmsIssueLine(
+      item.activeLease,
+      item.currentPayment,
+      selectedYear,
+      selectedMonth,
+      todayStr
+    );
     setSmsModalItem({
       ...item,
       feeItemsLine,
+      preBillingIssueLine,
       computedTotalAmount: totalAmount,
       partialPaidAmount,
       computedMaintenanceFee: displayedMaint,
@@ -1241,6 +1250,7 @@ export default function App() {
         partialPaidAmount,
         feeItemsLine,
         isTaxIssued,
+        preBillingIssueLine,
       })
     );
     setSmsCopied(false);
@@ -1275,6 +1285,7 @@ export default function App() {
         partialPaidAmount: smsModalItem.partialPaidAmount || 0,
         feeItemsLine: smsModalItem.feeItemsLine || null,
         isTaxIssued: smsModalItem.isTaxIssued,
+        preBillingIssueLine: smsModalItem.preBillingIssueLine,
       })
     );
     setSmsCopied(false);

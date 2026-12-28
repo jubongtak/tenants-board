@@ -1,3 +1,5 @@
+import { formatMonthDay } from './dateFormat.js';
+
 export function formatYearMonth(year, month) {
   return `${year}-${String(month).padStart(2, '0')}`;
 }
@@ -536,6 +538,7 @@ const RAW_SMS_TEMPLATES = [
       partialPaidAmount = 0,
       feeItemsLine = null,
       isTaxIssued = false,
+      preBillingIssueLine = '',
     }) => {
       const bPrefix = buildingName ? `[${buildingName}] ` : '';
       const dayText = payDay ? `매월 ${payDay}일` : '이번 달 약정일';
@@ -547,7 +550,7 @@ const RAW_SMS_TEMPLATES = [
         ...(feeItemsLine ? [feeItemsLine] : []),
         `• 약정 납부일: ${dayText}`,
         ...(bankAccount ? [`• 입금 계좌: ${bankAccount}`] : []),
-        `${isTaxIssued ? '전자세금계산서는 이미 발행해 드렸습니다.' : '입금 확인 후 전자세금계산서 바로 발행해 드리겠습니다.'} 늘 번창하세요. 감사합니다.`,
+        `${isTaxIssued ? '전자세금계산서는 이미 발행해 드렸습니다.' : preBillingIssueLine || '입금 확인 후 전자세금계산서 바로 발행해 드리겠습니다.'} 늘 번창하세요. 감사합니다.`,
       ].join('\n');
     },
   },
@@ -952,4 +955,14 @@ export function isBeforeLeaseStart(lease, yearMonth, payment = null) {
         payment.tax_invoice_status === 'issued')
   );
   return !(hasRecord && contractYm && yearMonth >= contractYm);
+}
+
+// 선청구 미발행 호실의 '청구·납부 일정 공유' 문자용 발행 안내 (선청구가 아니면 '')
+// 예정 발행일 → 지났으면 그 달 납부일 → 둘 다 지났으면 날짜 없이 (지난 날짜를 예정이라고 안내하지 않도록)
+export function getPreBillingSmsIssueLine(lease, payment, year, month, todayStr) {
+  const preBilling = getPreBillingInfo(lease, payment, year, month, todayStr);
+  if (!preBilling) return '';
+  const dueDateStr = getPaymentScheduleInfo(lease, payment, year, month, todayStr)?.dueDateStr;
+  const issueDate = [preBilling.scheduledIssueDate, dueDateStr].find((d) => d && d >= todayStr);
+  return `${issueDate ? `${formatMonthDay(issueDate)}에 ` : ''}전자세금계산서를 발행해 드릴 예정입니다.`;
 }
