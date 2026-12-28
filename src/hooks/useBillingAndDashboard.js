@@ -8,6 +8,7 @@ import {
   getMonthTaxStatus,
   formatTaxStatusText,
   isRecordlessStatusKey,
+  getNearestDates,
 } from '../utils/statusLabels';
 import {
   formatYearMonth,
@@ -552,6 +553,7 @@ export default function useBillingAndDashboard({
       expiringCount,
       paymentLeadDays,
       expiryLeadDays,
+      ...getNearestDates(buildingScopedUnits, todayStr),
       items: {
         overdue: overdueItems,
         due_soon: dueSoonItems,

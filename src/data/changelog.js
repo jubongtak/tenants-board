@@ -4,6 +4,16 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-28-overview-summary-badge-overlap',
+    date: '2026-12-28',
+    tag: '개선',
+    title: '호실을 고르기 전에도 미납·납부일·만기를 볼 수 있어요',
+    items: [
+      'PC 화면에서 호실을 고르지 않으면 오늘 기준 미납 잔액, 다음 납부일, 가까운 만기를 보여 줘요.',
+      '좁은 휴대폰 목록에서 상태 배지가 입금 기록 버튼에 가려지던 문제를 고쳤어요.',
+    ],
+  },
+  {
     id: '2026-12-28-paid-amount-label-tax-buttons',
     date: '2026-12-28',
     tag: '개선',

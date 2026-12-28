@@ -56,3 +56,31 @@ test('최근 입금 내역: 계약·기록이 없으면 빈 목록', () => {
   assert.deepEqual(S.getRecentPaymentHistory(null, '2026-12-27'), []);
   assert.deepEqual(S.getRecentPaymentHistory({ rent_invoices_payments: [] }, '2026-12-27'), []);
 });
+
+const unit = (unit_no, extra = {}, payments = []) => ({
+  unit_no,
+  status: 'leased',
+  activeLease: { status: 'active', start_date: '2026-03-01', end_date: '2027-02-28', payment_day: 10, rent_invoices_payments: payments, ...extra },
+});
+
+test('가장 가까운 납부일·만기: 지난 납부일·입금완료·입주 전·공실 제외, 같은 날은 호실 순', () => {
+  const { nextDue, nextExpiry } = S.getNearestDates(
+    [
+      unit('301호', { payment_day: 5 }), // 이번 달 납부일 지남 → 다음 달 1월 5일
+      unit('201호', { payment_day: 30, end_date: '2027-01-14' }, [row('2026-12')]),
+      unit('102호', { payment_day: 30 }, [row('2026-12', { paid_amount: 500000 })]), // 일부 입금도 남은 납부일로 봄
+      unit('101호', { payment_day: 28 }, [row('2026-12', { is_paid: true })]), // 이번 달 완납
+      unit('103호', { payment_day: 29, start_date: '2027-02-01', move_in_date: '2027-02-01' }), // 입주 전
+      { unit_no: '401호', status: 'vacant', activeLease: null },
+    ],
+    '2026-12-28'
+  );
+  assert.deepEqual(nextDue, { dateStr: '2026-12-30', unitNos: ['102호', '201호'] });
+  assert.equal(nextExpiry.unitNo, '201호');
+  assert.equal(nextExpiry.dateStr, '2027-01-14');
+});
+
+test('이번 달 납부일이 모두 지났으면 다음 달 납부일, 호실이 없으면 비움', () => {
+  assert.equal(S.getNearestDates([unit('301호', { payment_day: 5 })], '2026-12-28').nextDue.dateStr, '2027-01-05');
+  assert.deepEqual(S.getNearestDates([], '2026-12-28'), { nextDue: null, nextExpiry: null });
+});

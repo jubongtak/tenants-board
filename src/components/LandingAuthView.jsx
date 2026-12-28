@@ -89,6 +89,14 @@ const FEATURES = [
   },
 ];
 
+// 가입 버튼 아래 신뢰 문구: 실제로 적용된 내용만 (사진은 비공개 버킷 + 소유자·권한 받은 계정만 접근하는 RLS)
+const TRUST_POINTS = [
+  '카드 등록 없이 시작',
+  '계약·현장 사진 비공개 보관',
+  '회원가입 없이 샘플 체험',
+  '엑셀용 CSV 내보내기',
+];
+
 const businessInfoRows = getBusinessInfoRows();
 
 // 처음 쓰는 흐름 3단계 (실제 앱 흐름: 호실·계약 등록 → 오늘 할 일 → 입금·계산서 기록)
@@ -524,6 +532,18 @@ export default function LandingAuthView({
             <p data-testid="landing-signup-note" className="text-sm text-slate-500">
               카드 등록 없이 무료로 시작 · 베타 기간 모든 기능 무료
             </p>
+            <ul
+              data-testid="landing-trust"
+              aria-label="안심하고 시작할 수 있는 이유"
+              className="grid grid-cols-1 min-[480px]:grid-cols-[auto_auto] min-[480px]:justify-start gap-x-6 gap-y-1.5 text-[15px] font-semibold text-slate-700"
+            >
+              {TRUST_POINTS.map((point) => (
+                <li key={point} className="flex items-center gap-1.5">
+                  <Check aria-hidden="true" className="w-4 h-4 shrink-0 text-blue-600" />
+                  <span className="whitespace-nowrap">{point}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           {/* 예시 건물: 호실 창마다 이번 달 수납 상태로 불이 켜짐. 창을 누르면 그 호실 상황 표시 */}

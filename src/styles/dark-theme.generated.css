@@ -78,6 +78,7 @@ html.dark .disabled\:bg-slate-300:not(:where(.theme-keep, .theme-keep *)):disabl
 html.dark .disabled\:hover\:bg-slate-300:not(:where(.theme-keep, .theme-keep *)):hover:disabled { background-color: oklch(44.6% 0.043 257.281); }
 html.dark .disabled\:text-slate-700:not(:where(.theme-keep, .theme-keep *)):disabled { color: oklch(86.9% 0.022 252.894); }
 html.dark .divide-slate-100:not(:where(.theme-keep, .theme-keep *)) > :not(:last-child) { border-color: oklch(27.9% 0.041 260.031); }
+html.dark .divide-slate-200:not(:where(.theme-keep, .theme-keep *)) > :not(:last-child) { border-color: oklch(37.2% 0.044 257.287); }
 html.dark .file\:bg-blue-50:not(:where(.theme-keep, .theme-keep *))::file-selector-button { background-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 13%, transparent); }
 html.dark .file\:text-blue-700:not(:where(.theme-keep, .theme-keep *))::file-selector-button { color: oklch(80.9% 0.105 251.813); }
 html.dark .focus-visible\:bg-blue-50\/60:not(:where(.theme-keep, .theme-keep *)):focus-visible { background-color: color-mix(in oklab, color-mix(in oklab, oklch(62.3% 0.214 259.815) 13%, transparent) 60%, transparent); }

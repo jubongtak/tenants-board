@@ -7,6 +7,57 @@ function formatTodayLabel(todayStr) {
   return formatMonthDay(todayStr);
 }
 
+// 호실을 고르지 않은 빈 미리보기 영역의 요약. 숫자는 '오늘 할 일'과 같은 집계(todaySummary)를 그대로 표시
+function OverviewSummary({ todaySummary }) {
+  const { overdueCount, overdueAmountSum, expiringCount, expiryLeadDays, nextDue, nextExpiry } = todaySummary;
+  const rows = [
+    {
+      key: 'unpaid',
+      label: '미납 잔액',
+      value: `${overdueAmountSum.toLocaleString()}원`,
+      note: overdueCount > 0 ? `납부일 경과 ${overdueCount}건` : '납부일이 지난 미납이 없어요',
+      tone: overdueCount > 0 ? 'text-rose-700' : 'text-slate-900',
+    },
+    {
+      key: 'due',
+      label: '다음 납부일',
+      value: nextDue ? formatMonthDay(nextDue.dateStr) : '없음',
+      note: nextDue
+        ? `${nextDue.dateStr === todaySummary.todayStr ? '오늘 · ' : ''}${nextDue.unitNos[0]}${
+            nextDue.unitNos.length > 1 ? ` 외 ${nextDue.unitNos.length - 1}곳` : ''
+          }`
+        : '다음 달까지 예정된 납부일이 없어요',
+      tone: 'text-slate-900',
+    },
+    {
+      key: 'expiry',
+      label: `만기 ${expiryLeadDays}일 이내`,
+      value: `${expiringCount}건`,
+      note:
+        expiringCount > 0 && nextExpiry
+          ? `가장 가까운 만기 ${nextExpiry.unitNo} · ${formatMonthDay(nextExpiry.dateStr)} (${nextExpiry.ddayLabel})`
+          : '곧 끝나는 계약이 없어요',
+      tone: expiringCount > 0 ? 'text-orange-700' : 'text-slate-900',
+    },
+  ];
+  return (
+    <div data-testid="dash-overview" className="w-full max-w-sm text-left">
+      <p className="text-[13px] text-slate-500">
+        <span className="tabular-nums">{formatTodayLabel(todaySummary.todayStr)}</span> 기준 · 선택한 달과 무관
+      </p>
+      <dl className="mt-1 divide-y divide-slate-200">
+        {rows.map((r) => (
+          <div key={r.key} className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 py-2.5">
+            <dt className="text-sm font-semibold text-slate-600">{r.label}</dt>
+            <dd className={`text-lg font-extrabold tabular-nums whitespace-nowrap ${r.tone}`}>{r.value}</dd>
+            <dd className="col-span-2 text-[13px] text-slate-500 tabular-nums break-keep">{r.note}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 export default function SummarySection({
   summary,
   todaySummary,
@@ -195,7 +246,8 @@ export default function SummarySection({
             {renderUnitPreview(selectedUnit)}
           </div>
         ) : (
-          <div className="hidden lg:flex flex-col items-center justify-center gap-2 h-full min-h-[180px] rounded-3xl border border-dashed border-slate-300 text-center px-6 text-slate-500">
+          <div className="hidden lg:flex flex-col items-center justify-center gap-2 h-full min-h-[180px] rounded-3xl border border-dashed border-slate-300 text-center px-6 py-5 text-slate-500">
+            {todaySummary && <OverviewSummary todaySummary={todaySummary} />}
             <MousePointerClick className="w-5 h-5 text-slate-500" />
             <p className="text-sm leading-relaxed">
               왼쪽 건물의 창을 누르면

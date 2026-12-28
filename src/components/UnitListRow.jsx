@@ -277,7 +277,8 @@ export default function UnitListRow({
 
       {/* 금액 · 상태 · 버튼: 모바일은 한 줄(좌 금액·상태 / 우 버튼), PC는 열 정렬 */}
       <div className="flex items-center justify-between gap-2 lg:gap-3 lg:shrink-0">
-        <div className="flex items-center gap-2 lg:gap-3 min-w-0">
+        {/* 좁은 화면(약 376px 이하): 자리가 모자라면 상태 배지가 금액 아래로 내려가 버튼과 겹치지 않음 */}
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-0.5 lg:gap-3 min-w-0">
           <div className="lg:w-28 text-left lg:text-right text-base font-extrabold text-slate-900 tabular-nums whitespace-nowrap">
             {lease ? `${Number(totalAmount || 0).toLocaleString()}원` : '-'}
           </div>

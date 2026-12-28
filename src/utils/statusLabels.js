@@ -8,6 +8,10 @@ import {
   isFutureYearMonth,
   isBeforeLeaseStart,
   getLeaseStartYearMonth,
+  getLeaseRenewalInfo,
+  formatYearMonth,
+  shiftYearMonth,
+  compareUnitNo,
 } from './leaseHelpers';
 import { formatMonthDay } from './dateFormat';
 
@@ -163,4 +167,40 @@ export function getRecentPaymentHistory(lease, todayStr, limit = 6) {
     })
     .filter((x) => x.statusKey !== 'before_start')
     .slice(0, limit);
+}
+
+/**
+ * 호실을 고르지 않았을 때 보여 줄 가장 가까운 납부일·만기 (읽기 전용). 새 계산 없이 기존 판정 결과에서 가장 이른 날짜만 고름
+ * - nextDue: 이번 달·다음 달 미입금 호실의 납부일 중 오늘 이후 가장 빠른 날과 그 호실들
+ * - nextExpiry: 만기가 가장 가까운 호실 하나 (묵시적 갱신이면 갱신된 만기)
+ */
+export function getNearestDates(units, todayStr) {
+  const [ty, tm] = todayStr.split('-').map(Number);
+  const months = [{ year: ty, month: tm }, shiftYearMonth(ty, tm, 1)];
+  let nextDue = null;
+  let nextExpiry = null;
+  units.forEach((item) => {
+    const lease = item.activeLease;
+    if (item.status !== 'leased' || !lease) return;
+    months.forEach(({ year, month }) => {
+      const ym = formatYearMonth(year, month);
+      const payment = (lease.rent_invoices_payments || []).find((r) => r.year_month === ym) || null;
+      const st = getMonthPaymentStatus(lease, payment, ym, year, month, todayStr);
+      const due = st?.scheduleInfo?.dueDateStr;
+      if (!due || due < todayStr || (st.key !== 'awaiting' && st.key !== 'scheduled')) return;
+      if (!nextDue || due < nextDue.dateStr) nextDue = { dateStr: due, unitNos: [item.unit_no] };
+      else if (due === nextDue.dateStr) nextDue.unitNos.push(item.unit_no);
+    });
+    const renewal = getLeaseRenewalInfo(lease, todayStr);
+    if (renewal && (!nextExpiry || renewal.diffDays < nextExpiry.diffDays)) {
+      nextExpiry = {
+        unitNo: item.unit_no,
+        dateStr: renewal.effectiveEndStr,
+        ddayLabel: renewal.ddayLabel,
+        diffDays: renewal.diffDays,
+      };
+    }
+  });
+  nextDue?.unitNos.sort(compareUnitNo);
+  return { nextDue, nextExpiry };
 }
