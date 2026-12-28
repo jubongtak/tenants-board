@@ -65,6 +65,10 @@ const MAINT_STEPS = [
   { label: '-10만', delta: -100000 },
 ];
 
+// 바꿀 수 없는 칸(기존 공실의 건물·호실): 파란 포커스 대신 차분한 회색
+const LOCKED_FIELD_CLASS =
+  'border-slate-300 bg-slate-100 text-slate-700 cursor-default disabled:opacity-100 focus:ring-slate-400';
+
 export default function AddUnitModal({
   showAddUnitModal,
   buildings,
@@ -400,7 +404,7 @@ export default function AddUnitModal({
                     value={newUnitForm.building_id}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, building_id: e.target.value })}
                     disabled={isExistingUnit}
-                    className={`disabled:bg-slate-100 min-h-[44px] w-full px-3 py-2.5 text-base border ${borderClass('building_id')} rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    className={`min-h-[44px] w-full px-3 py-2.5 text-base border rounded-xl focus:outline-none focus:ring-2 ${isExistingUnit ? LOCKED_FIELD_CLASS : `${borderClass('building_id')} bg-white focus:ring-blue-500`}`}
                   >
                     {buildings.map((b) => (
                       <option key={b.id} value={b.id}>
@@ -423,8 +427,14 @@ export default function AddUnitModal({
                     value={newUnitForm.unit_no}
                     onChange={(e) => setNewUnitForm({ ...newUnitForm, unit_no: e.target.value })}
                     readOnly={isExistingUnit}
-                    className={`read-only:bg-slate-100 min-h-[44px] w-full px-3 py-2.5 text-base border ${borderClass('unit_no')} rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    aria-describedby={isExistingUnit ? 'add-unit-unit-no-locked' : errorProps('unit_no')['aria-describedby']}
+                    className={`min-h-[44px] w-full px-3 py-2.5 text-base border rounded-xl focus:outline-none focus:ring-2 ${isExistingUnit ? LOCKED_FIELD_CLASS : `${borderClass('unit_no')} focus:ring-blue-500`}`}
                   />
+                  {isExistingUnit && (
+                    <p id="add-unit-unit-no-locked" className="mt-1.5 text-[13px] text-slate-600 break-keep">
+                      기존 공실의 새 계약이라 호실 번호는 바꿀 수 없습니다.
+                    </p>
+                  )}
                   {renderError('unit_no')}
                 </div>
               </div>

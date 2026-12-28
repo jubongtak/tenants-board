@@ -4,6 +4,15 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-28-locked-unit-no-dark',
+    date: '2026-12-28',
+    tag: '개선',
+    title: '공실에 새 계약을 등록할 때 호실 번호가 또렷하게 보여요',
+    items: [
+      '어두운 화면에서 호실 번호가 빈 칸처럼 보이던 문제를 고치고, 바꿀 수 없는 칸이라는 안내를 넣었어요.',
+    ],
+  },
+  {
     id: '2026-12-28-wording-status-summary',
     date: '2026-12-28',
     tag: '개선',

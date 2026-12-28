@@ -153,5 +153,11 @@ for (const [media, set] of rules) {
   if (!media) continue;
   out += `@media ${media} {\n  ${[...set].sort().join('\n  ')}\n}\n`;
 }
+// --check: 파일을 쓰지 않고, 새 색 클래스가 빠져 있으면 실패 (npm test 에서 사용)
+if (process.argv.includes('--check')) {
+  const stale = readFileSync(OUT, 'utf8').replace(/\r\n/g, '\n') !== out;
+  if (stale) console.error('다크모드 색 규칙이 최신이 아닙니다. `npm run gen:dark` 를 실행하세요.');
+  process.exit(stale ? 1 : 0);
+}
 writeFileSync(OUT, out);
 console.log(`dark theme: ${[...rules.values()].reduce((n, s) => n + s.size, 0)} rules → ${OUT.replace(ROOT + '/', '')}`);
