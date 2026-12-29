@@ -4,6 +4,13 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-29-signup-modal-scroll',
+    date: '2026-12-29',
+    tag: '개선',
+    title: '휴대폰에서 회원가입 창을 끝까지 내릴 수 있어요',
+    items: ['화면이 작거나 카카오톡 같은 앱 안의 브라우저에서 가입 버튼이 잘려 누를 수 없던 문제를 고쳤어요.'],
+  },
+  {
     id: '2026-12-29-due-soon-labels-overdue-order',
     date: '2026-12-29',
     tag: '개선',

@@ -721,7 +721,7 @@ export default function LandingAuthView({
 
       {isAuthOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex overflow-y-auto overscroll-contain p-4 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-4"
           onMouseDown={(e) => {
             backdropDownRef.current = e.target === e.currentTarget;
           }}
@@ -732,6 +732,7 @@ export default function LandingAuthView({
             backdropDownRef.current = false;
           }}
         >
+          {/* 창이 화면보다 길면 바깥 래퍼가 스크롤됨. 가운데 정렬은 창의 m-auto로 (items-center는 위·아래가 잘림) */}
           {/* Esc 닫기·Tab 순환·포커스 복귀 (공통). 열리면 이메일 입력칸으로 포커스 */}
           <DialogKeyboard
             dialogRef={authDialogRef}
@@ -756,7 +757,7 @@ export default function LandingAuthView({
                 backdropDownRef.current = false;
               }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
+              className="m-auto w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
                 <div className="inline-flex items-center gap-1.5 text-[15px] font-extrabold text-blue-600">
@@ -833,7 +834,7 @@ export default function LandingAuthView({
                 backdropDownRef.current = false;
               }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
+              className="m-auto w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
             >
               <div className="flex items-center justify-between">
                 <div className="inline-flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-slate-900">
