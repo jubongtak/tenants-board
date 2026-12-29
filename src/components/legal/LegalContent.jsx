@@ -4,8 +4,10 @@ import { BUSINESS_INFO } from '../../data/businessInfo';
 
 // 이용약관·개인정보 처리방침 본문 (창과 /terms·/privacy 페이지가 함께 사용)
 // 근거: 개인정보 보호법 제30조①(처리방침 필수 항목), 제28조의8(국외 이전), 제26조(위탁·재위탁), 제24조의2(주민등록번호)
-export const LEGAL_EFFECTIVE_DATE = '2026년 12월 25일';
-const PREVIOUS_EFFECTIVE_DATE = '2026년 12월 17일';
+export const LEGAL_DATES = {
+  terms: { effective: '2026년 12월 25일', previous: '2026년 12월 17일' },
+  privacy: { effective: '2027년 1월 1일', previous: '2026년 12월 25일' },
+};
 
 const H = ({ children }) => <h3 className="font-extrabold text-slate-900 text-[15px]">{children}</h3>;
 const Section = ({ children }) => <section className="space-y-1.5">{children}</section>;
@@ -91,7 +93,7 @@ function TermsContent() {
       <Section>
         <H>부칙</H>
         <p>
-          이 약관은 {LEGAL_EFFECTIVE_DATE}부터 시행합니다. (이전 시행일: {PREVIOUS_EFFECTIVE_DATE})
+          이 약관은 {LEGAL_DATES.terms.effective}부터 시행합니다. (이전 시행일: {LEGAL_DATES.terms.previous})
         </p>
       </Section>
     </>
@@ -235,7 +237,7 @@ function PrivacyContent() {
       <Section>
         <H>12. 개인정보 처리방침의 변경</H>
         <p>
-          이 개인정보 처리방침은 {LEGAL_EFFECTIVE_DATE}부터 적용되며, 내용이 바뀌는 경우 시행 전에 화면 또는 공지를 통해 알립니다. (이전 시행일: {PREVIOUS_EFFECTIVE_DATE})
+          이 개인정보 처리방침은 {LEGAL_DATES.privacy.effective}부터 적용되며, 내용이 바뀌는 경우 시행 전에 화면 또는 공지를 통해 알립니다. (이전 시행일: {LEGAL_DATES.privacy.previous})
         </p>
       </Section>
     </>

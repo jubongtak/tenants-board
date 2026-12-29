@@ -6,7 +6,8 @@
 
 ## 최종 갱신
 - 2026-12-29 / 클라우드 세션 / 개발 본부
-  - `claude/festive-cerf-p5wpit`: 베타 지표용 이벤트 전송 코드. Preview QA(`6df6372`) PASS, 처리방침 문구 추가. **main 미병합, 병합 승인 대기** (다음 할 일 27번)
+  - `claude/privacy-notice`: 처리방침 변경(기능 이용 기록)·새 시행일 2027년 1월 1일·업데이트 소식 안내. **main 미병합, QA 검수 대기** (다음 할 일 28번)
+  - `claude/festive-cerf-p5wpit`: 베타 지표 이벤트 전송. **2027년 1월 1일 전에는 main 병합 금지** (다음 할 일 27번)
 - 2026-12-29 / 클라우드 세션 / 개발 본부
   - `claude/handoff-security-record`: 보안 P0·P1 기록을 실제 상태로 정정(문서만). 운영 DB에는 이미 적용돼 있었으나 그 기록이 미병합 브랜치 `claude/relaxed-ride-vjxnjj`(`47b9cc6`·`b1989f0`)에만 있었음 (다음 할 일 14번)
 - 2026-12-29 / 클라우드 세션 / 개발 본부
@@ -53,7 +54,13 @@
 ---
 
 ## 다음 할 일
-27. **[Preview QA PASS · 병합 승인 대기 · main 미병합] 베타 지표용 이벤트 전송** (2026-12-29, `claude/festive-cerf-p5wpit`, 기준 `95bb09a`, DB·RLS 변경 없음)
+28. **[QA 검수 대기 · main 미병합] 처리방침 변경 사전 안내** (2026-12-29, `claude/privacy-notice`, 기준 `95bb09a`, DB·앱 로직 변경 없음)
+   - Preview: `https://tenants-board-3uus4g907-jubongtak.vercel.app` (`0e57b98`, 이후 커밋은 문서만)
+   - 사용자 결정(2026-12-29): 안내를 먼저 배포하고 이벤트 전송은 시행일에 따로 병합. 새 시행일은 2027년 1월 1일
+   - 처리방침 2항(기능 이용 기록)·10항(하루 1회 표시용 localStorage) 한 줄씩 추가, 업데이트 소식(`CHANGELOG_HIGHLIGHTS`) 한 건
+   - 시행일을 약관과 처리방침으로 분리(`LEGAL_DATES`). 약관은 2026년 12월 25일 그대로
+   - **시행일 전에 main에 병합되어야 함**. 늦어지면 시행일과 소식 제목의 날짜를 함께 미룰 것
+27. **[Preview QA PASS · 시행일 대기 · main 미병합] 베타 지표용 이벤트 전송** (2026-12-29, `claude/festive-cerf-p5wpit`, 기준 `95bb09a`, DB·RLS 변경 없음)
    - Preview: `https://tenants-board-bfaewtqa4-jubongtak.vercel.app` (`6df6372`, 이후 커밋은 문서만)
    - 헬퍼 `src/lib/trackEvent.js`: `usage_events`에 `event_name` 하나만 INSERT. `.select()` 금지(SELECT 권한 없음). 체험 모드·비로그인 요청 0건, 실패는 조용히 무시
    - `app_open`은 서울 날짜로 계정별 하루 1회(localStorage `imdaecheck_app_open_date_v1:<계정 id>`)
@@ -65,8 +72,7 @@
    - Preview QA(`6df6372`, 2026-12-29 사용자 전달): 문자 복사·개별 입금·계산서 복사와 발행 기록·일괄 입금·CSV·호실 등록 6가지와 체험 모드 Supabase 0건 PASS
      - 메모(경미): 입금·계산서 창을 닫은 뒤 원래 버튼이 상태 변화로 바뀌면 포커스가 ☰로 감
    - 집계 제외 기준은 지금 그대로 유지(PM 추천)
-   - 처리방침 2항(기능 이용 기록)·10항(하루 1회 표시용 localStorage)에 한 줄씩 추가(PM 추천). 이 문구는 QA 뒤에 추가되어 Preview 확인 전
-   - **병합 전 결정 필요**: 처리방침 시행일(현재 2026년 12월 25일, 약관과 같은 값을 씀)과 사전 안내 방법. 12항에 '내용이 바뀌는 경우 시행 전에 화면 또는 공지로 알린다'고 적혀 있음
+   - **2027년 1월 1일 전에는 main 병합 금지**. 28번이 main에 병합된 뒤, 시행일 이후 사용자 승인으로 병합. 28번 내용은 이 브랜치에 이미 합쳐 둠
 26. **[main 병합 `de9b025` · 사후 확인 필요] 외부 평가 통합 P0·P1, 확정 정책 3건** (2026-12-29, `claude/jolly-mendel-hv5ewu`, DB·계산식 변경 없음)
    - Preview: `https://tenants-board-gpg6wa0fw-jubongtak.vercel.app`
    - ①A 지난 달 일괄 생성: 대상 호실 수·총액·납부일 미리보기, 소급 사유 필수. 사유를 남길 컬럼이 없어 **저장하지 않으며** 창에도 그렇게 안내
