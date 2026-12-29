@@ -50,7 +50,7 @@ import {
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
 import { readOAuthReturnError, clearOAuthPending, markOAuthPending } from './utils/oauth';
-import { buildPolicyConsent, needsPolicyConsent } from './utils/policyConsent';
+import { buildPolicyConsent, isNewAccount, needsPolicyConsent } from './utils/policyConsent';
 import { LEGAL_DATES } from './components/legal/LegalContent';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUserSettings, { formatBankAccountText } from './hooks/useUserSettings';
@@ -148,9 +148,11 @@ export default function App() {
   const [oauthReturnError] = useState(readOAuthReturnError);
   const [openAuthOnLanding, setOpenAuthOnLanding] = useState(Boolean(oauthReturnError));
   // 데이터 훅에는 데모 중에만 가상 세션을 전달. 인증·프로필·계정 기능은 실제 session만 사용
-  // 필수 동의 전인 새 계정은 데이터 조회·저장이 없도록 로그인 전과 같게 둠
+  // 필수 동의 전인 새 계정은 데이터 조회·저장이 없도록 로그인 전과 같게 둠.
+  // 기존 계정은 동의하지 않아도 백업·탈퇴를 할 수 있도록 조회만 함
   const isConsentPending = needsPolicyConsent(session?.user);
-  const dataSession = isDemoMode ? DEMO_SESSION : isConsentPending ? null : session;
+  const isNewConsentPending = isConsentPending && isNewAccount(session.user);
+  const dataSession = isDemoMode ? DEMO_SESSION : isNewConsentPending ? null : session;
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -627,7 +629,7 @@ export default function App() {
       setLoading(false);
       return;
     }
-    if (session?.user?.id && !isConsentPending) {
+    if (session?.user?.id && !isNewConsentPending) {
       fetchProfile(session.user.id);
       fetchDashboardData();
     } else {
@@ -638,7 +640,7 @@ export default function App() {
     isDemoMode,
     isPasswordResetLanding,
     session?.user?.id,
-    isConsentPending,
+    isNewConsentPending,
     fetchProfile,
     fetchDashboardData,
     resetAccountScopedState,
@@ -1993,8 +1995,53 @@ export default function App() {
     );
   }
 
+  // 동의 화면과 대시보드가 함께 쓰는 탈퇴 창·알림
+  const dataStatus = loading ? 'loading' : loadFailed ? 'failed' : 'ready';
+  const deleteAccountDialog = deleteDialog && session?.user && (
+    <DeleteAccountModal
+      ownedBuildingsCount={ownedBuildings.length}
+      dataStatus={dataStatus}
+      onReload={fetchDashboardData}
+      methods={getReauthMethods(session.user)}
+      socialVerified={deleteDialog.socialVerified}
+      isConsentPending={isConsentPending}
+      onExportCsv={handleExportBackupCsv}
+      onSocialReauth={handleDeleteSocialReauth}
+      onDelete={handleConfirmDeleteAccount}
+      onClose={() => setDeleteDialog(null)}
+    />
+  );
+  const toast = toastMessage && (
+    <div
+      role="status"
+      className="pointer-events-none fixed bottom-4 right-4 z-[70] max-w-[min(24rem,calc(100vw-2rem))] bg-slate-900 text-white text-[15px] break-keep font-semibold rounded-2xl px-4 py-3 shadow-xl border border-slate-700/80 flex items-center gap-2.5"
+    >
+      {toastTone === 'warning' ? (
+        <AlertTriangle data-testid="toast-icon-warning" aria-hidden="true" className="w-4 h-4 text-amber-400 shrink-0" />
+      ) : (
+        <CheckCircle2 data-testid="toast-icon-success" aria-hidden="true" className="w-4 h-4 text-emerald-400 shrink-0" />
+      )}
+      <span>{toastMessage}</span>
+    </div>
+  );
+
   if (isConsentPending && !isDemoMode) {
-    return <PolicyConsentGate key={session.user.id} accountEmail={session.user.email || ''} />;
+    return (
+      <>
+        <PolicyConsentGate
+          key={session.user.id}
+          accountEmail={session.user.email || ''}
+          isNew={isNewConsentPending}
+          dataStatus={dataStatus}
+          ownsBuildings={ownedBuildings.length > 0}
+          onReload={fetchDashboardData}
+          onExportCsv={handleExportBackupCsv}
+          onDeleteAccount={handleDeleteAccount}
+        />
+        {deleteAccountDialog}
+        {toast}
+      </>
+    );
   }
 
   if (session && !hasLoadedOnce && loading) {
@@ -2532,19 +2579,7 @@ export default function App() {
         onDeleteAccount={handleDeleteAccount}
       />
 
-      {deleteDialog && session?.user && (
-        <DeleteAccountModal
-          ownedBuildingsCount={ownedBuildings.length}
-          dataStatus={loading ? 'loading' : loadFailed ? 'failed' : 'ready'}
-          onReload={fetchDashboardData}
-          methods={getReauthMethods(session.user)}
-          socialVerified={deleteDialog.socialVerified}
-          onExportCsv={handleExportBackupCsv}
-          onSocialReauth={handleDeleteSocialReauth}
-          onDelete={handleConfirmDeleteAccount}
-          onClose={() => setDeleteDialog(null)}
-        />
-      )}
+      {deleteAccountDialog}
 
       <MembersModal
         showMembersModal={showMembersModal}
@@ -2705,19 +2740,7 @@ export default function App() {
       />
       )}
 
-      {toastMessage && (
-        <div
-          role="status"
-          className="pointer-events-none fixed bottom-4 right-4 z-[70] max-w-[min(24rem,calc(100vw-2rem))] bg-slate-900 text-white text-[15px] break-keep font-semibold rounded-2xl px-4 py-3 shadow-xl border border-slate-700/80 flex items-center gap-2.5"
-        >
-          {toastTone === 'warning' ? (
-            <AlertTriangle data-testid="toast-icon-warning" aria-hidden="true" className="w-4 h-4 text-amber-400 shrink-0" />
-          ) : (
-            <CheckCircle2 data-testid="toast-icon-success" aria-hidden="true" className="w-4 h-4 text-emerald-400 shrink-0" />
-          )}
-          <span>{toastMessage}</span>
-        </div>
-      )}
+      {toast}
     </div>
   );
 }

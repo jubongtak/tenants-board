@@ -7,9 +7,19 @@ import { LEGAL_DATES } from './legal/LegalContent';
 import BrandMark from './BrandMark';
 import PolicyModal from './modals/PolicyModal';
 
-// 간편 로그인으로 처음 가입한 계정의 필수 동의 화면 (대시보드 진입 전 1회)
+// 동의 기록이 없는 계정의 필수 동의 화면 (대시보드 진입 전 1회)
+// - 새 계정(isNew): 간편 로그인으로 방금 가입. 자료가 없음
+// - 기존 계정: 동의하지 않아도 수납 내역 백업과 회원탈퇴를 할 수 있음
 // 동의가 저장되면 세션이 갱신되어(USER_UPDATED) App 이 대시보드로 넘어감
-export default function PolicyConsentGate({ accountEmail }) {
+export default function PolicyConsentGate({
+  accountEmail,
+  isNew,
+  dataStatus, // 'loading' | 'failed' | 'ready'
+  ownsBuildings,
+  onReload,
+  onExportCsv,
+  onDeleteAccount,
+}) {
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(''); // 'save' | 'logout' | ''
   const [error, setError] = useState('');
@@ -57,9 +67,11 @@ export default function PolicyConsentGate({ accountEmail }) {
           </div>
 
           <div className="space-y-1.5 break-keep">
-            <h1 id="policy-consent-title" className="text-lg font-extrabold">약관에 동의하면 시작할 수 있어요</h1>
+            <h1 id="policy-consent-title" className="text-lg font-extrabold">{isNew ? '약관에 동의하면 시작할 수 있어요' : '약관 동의를 한 번 확인해 주세요'}</h1>
             <p className="text-sm text-slate-600 leading-relaxed">
-              처음 이용하는 계정이라 필수 동의가 필요합니다. 동의는 한 번만 받습니다.
+              {isNew
+                ? '처음 이용하는 계정이라 필수 동의가 필요합니다. 동의는 한 번만 받습니다.'
+                : '이 계정에는 동의 기록이 없어 한 번만 확인합니다. 동의하면 기존 자료 그대로 이어서 이용할 수 있습니다.'}
             </p>
             {accountEmail && <p className="text-[13px] text-slate-500 break-all">로그인한 계정: {accountEmail}</p>}
           </div>
@@ -109,7 +121,7 @@ export default function PolicyConsentGate({ accountEmail }) {
             disabled={!agreed || Boolean(busy)}
             className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white text-[15px] font-semibold rounded-xl transition cursor-pointer disabled:cursor-not-allowed"
           >
-            {busy === 'save' ? '저장 중...' : '동의하고 시작하기'}
+            {busy === 'save' ? '저장 중...' : isNew ? '동의하고 시작하기' : '동의하고 계속하기'}
           </button>
 
           <div className="pt-3 border-t border-slate-100 space-y-1">
@@ -121,13 +133,48 @@ export default function PolicyConsentGate({ accountEmail }) {
             >
               {busy === 'logout' ? '로그아웃 중...' : '동의하지 않고 로그아웃'}
             </button>
-            <p className="text-[13px] text-slate-500 leading-relaxed break-keep">
-              로그아웃해도 방금 만들어진 계정은 남습니다. 계정 삭제를 원하시면{' '}
-              <a href={`mailto:${BUSINESS_INFO.email}`} className="inline-block underline underline-offset-2">
-                {BUSINESS_INFO.email}
-              </a>
-              으로 알려 주세요.
-            </p>
+            {isNew ? (
+              <p className="text-[13px] text-slate-500 leading-relaxed break-keep">
+                로그아웃해도 방금 만들어진 계정은 남습니다. 계정 삭제를 원하시면{' '}
+                <a href={`mailto:${BUSINESS_INFO.email}`} className="inline-block underline underline-offset-2">
+                  {BUSINESS_INFO.email}
+                </a>
+                으로 알려 주세요.
+              </p>
+            ) : (
+              <div className="space-y-2 break-keep">
+                <p className="text-[13px] text-slate-500 leading-relaxed">
+                  로그아웃해도 계정과 자료는 그대로 남습니다. 동의하지 않아도 아래 기능은 이용할 수 있습니다.
+                </p>
+                {dataStatus === 'failed' ? (
+                  <>
+                    <p role="alert" className="text-sm text-red-600">건물 정보를 불러오지 못했습니다.</p>
+                    <button type="button" onClick={onReload} disabled={Boolean(busy)} className="w-full min-h-[44px] px-3 py-2.5 bg-white hover:bg-slate-100 disabled:opacity-60 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl transition cursor-pointer disabled:cursor-not-allowed">
+                      다시 불러오기
+                    </button>
+                  </>
+                ) : (
+                  (dataStatus === 'loading' || ownsBuildings) && (
+                    <button
+                      type="button"
+                      onClick={onExportCsv}
+                      disabled={Boolean(busy) || dataStatus === 'loading'}
+                      className="w-full min-h-[44px] px-3 py-2.5 bg-white hover:bg-slate-100 disabled:opacity-60 border border-slate-300 text-slate-800 text-sm font-semibold rounded-xl transition cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      {dataStatus === 'loading' ? '자료를 불러오는 중...' : <>최근 24개월 수납 내역 받기 <span className="whitespace-nowrap">(CSV)</span></>}
+                    </button>
+                  )
+                )}
+                <button
+                  type="button"
+                  onClick={onDeleteAccount}
+                  disabled={Boolean(busy)}
+                  className="w-full min-h-[44px] text-sm font-semibold text-rose-700 underline underline-offset-2 disabled:opacity-60 cursor-pointer"
+                >
+                  회원탈퇴
+                </button>
+              </div>
+            )}
           </div>
         </form>
       </main>

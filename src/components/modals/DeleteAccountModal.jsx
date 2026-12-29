@@ -23,6 +23,7 @@ export default function DeleteAccountModal({
   onReload,
   methods,
   socialVerified,
+  isConsentPending, // 약관 동의 화면에서 연 경우: 호실 화면·메뉴를 쓸 수 없어 안내가 다름
   onExportCsv,
   onSocialReauth,
   onDelete,
@@ -142,9 +143,10 @@ export default function DeleteAccountModal({
               최근 24개월 수납 내역 받기 (CSV)
             </button>
             <p className="text-[13px] text-slate-500">
-              현재 계약 기준이라 끝난 계약의 기록은 담기지 않습니다. 계약서와 현장 사진도 호실 화면에서 따로 저장해
-              주세요. 더 이전 기간은 ☰ 메뉴의
-              데이터 내보내기에서 받을 수 있습니다.
+              현재 계약 기준이라 끝난 계약의 기록은 담기지 않습니다.{' '}
+              {isConsentPending
+                ? '계약서와 현장 사진, 더 이전 기간은 약관에 동의한 뒤 호실 화면과 ☰ 메뉴에서 받을 수 있습니다.'
+                : '계약서와 현장 사진도 호실 화면에서 따로 저장해 주세요. 더 이전 기간은 ☰ 메뉴의 데이터 내보내기에서 받을 수 있습니다.'}
             </p>
           </div>
         )}
