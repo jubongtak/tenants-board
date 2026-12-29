@@ -241,12 +241,14 @@ export default function DashboardFacade({
             </span>
             <span>
               {l.label}
-              {l.count != null && <b className="ml-1 text-white">{l.count}</b>}
+              {l.count != null && !(l.partialCount > 0) && <b className="ml-1 text-white">{l.count}</b>}
               {l.partialCount > 0 ? (
                 <span data-testid="paid-with-partial" className="text-[#8E9DC0]">
                   {' · '}
                   <span className="whitespace-nowrap">실제 수납액 {formatKoreanAmountPreview(l.amount)}</span>{' '}
-                  <span className="whitespace-nowrap">(일부 입금 {l.partialCount}건 포함)</span>
+                  <span className="whitespace-nowrap">
+                    (완납 <b className="text-white">{l.count}</b> + 일부 <b className="text-white">{l.partialCount}</b>)
+                  </span>
                 </span>
               ) : (
                 l.amount != null &&
@@ -286,6 +288,12 @@ export default function DashboardFacade({
             showMeta ? 'flex' : 'hidden sm:flex'
           }`}
         >
+          {noRecordCount > 0 && (
+            <>
+              <span data-testid="reference-amount-note">참고 금액 (기록 없음 {noRecordCount}건은 현재 계약 기준)</span>
+              <span>·</span>
+            </>
+          )}
           <span>
             {currentMonthLabel} 월세 {formatKoreanAmountPreview(summary.currentTotalRent)}
           </span>

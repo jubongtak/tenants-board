@@ -46,6 +46,7 @@ export default function UnitCard({
   onSyncScheduledRent,
   onRegisterLease,
   highlighted = false,
+  selected = false,
   isPreview = false,
 }) {
   const lease = item.activeLease;
@@ -63,6 +64,8 @@ export default function UnitCard({
   );
   // 기록 없음·입주 전 달은 같은 중립 표시 (납부일·선청구 정보 숨김, 입금확인·계산서 창 차단)
   const isNoRecord = isRecordlessStatusKey(status?.key);
+  // 청구 기록이 없는 달의 금액은 실제 청구가 아니라 현재 계약으로 계산한 참고 금액
+  const isReferenceAmount = isNoRecord && !payment;
   const isOverdue = status?.key === 'overdue';
   const scheduleInfo = isNoRecord ? null : status?.scheduleInfo;
   const preBilling = isNoRecord
@@ -122,8 +125,9 @@ export default function UnitCard({
       tabIndex={-1}
       aria-label={`${item.unit_no} ${item.tenant?.company_name || '공실'}`}
       data-status={lampKey}
+      aria-current={selected || undefined}
       className={`relative overflow-hidden bg-white rounded-3xl border p-4 pl-5 shadow-xs flex flex-col justify-between gap-3.5 scroll-mt-24 focus:outline-none transition-[background-color,border-color,box-shadow] duration-500 ${
-        highlighted ? 'border-blue-400 ring-2 ring-blue-400 bg-blue-50/40' : 'border-slate-200'
+        highlighted ? 'border-blue-400 ring-2 ring-blue-400 bg-blue-50/40' : selected ? 'border-blue-400 ring-1 ring-blue-400' : 'border-slate-200'
       }`}
     >
       {/* 왼쪽 세로 띠: 대시보드 건물 정면의 그 호실 창 색 */}
@@ -278,7 +282,7 @@ export default function UnitCard({
             <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-slate-500">
-                {shortMonthLabel} 합계 (VAT 포함)
+                {shortMonthLabel} {isReferenceAmount ? '참고 금액' : '합계'} (VAT 포함)
               </div>
               <div className="text-lg font-extrabold text-slate-900 mt-0.5 tabular-nums whitespace-nowrap">
                 {Number(displayedTotalWithVat || 0).toLocaleString()}원

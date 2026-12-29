@@ -9,6 +9,8 @@ import {
   formatTaxStatusText,
   isRecordlessStatusKey,
   getNearestDates,
+  getUpcomingDues,
+  compareOverdueItems,
 } from '../utils/statusLabels';
 import {
   formatYearMonth,
@@ -18,6 +20,7 @@ import {
   extractPhoneCandidate,
   getLeaseRenewalInfo,
   getPreBillingInfo,
+  getPaymentScheduleInfo,
   getActiveTaxEventsForDate,
   isTaxInvoicePending,
   isPastMonthWithoutRecord,
@@ -450,12 +453,10 @@ export default function useBillingAndDashboard({
 
     let overdueCount = 0;
     let overdueAmountSum = 0;
-    let dueSoonCount = 0;
     let taxNeededCount = 0;
     let expiringCount = 0;
     // 건수를 눌렀을 때 보여 줄 대상 목록 [호실 / 월 / 상태] (건수와 같은 조건에서 함께 수집)
     const overdueItems = [];
-    const dueSoonItems = [];
     const taxNeededItems = [];
     const expiringItems = [];
 
@@ -489,26 +490,12 @@ export default function useBillingAndDashboard({
           overdueItems.push({
             ...base,
             yearMonth: ym,
+            overdueDays: st.overdueDays,
             statusLabel: `${
               st.overdueDays > 0 ? `납부일 경과 ${st.overdueDays}일` : '납부일 경과'
             }${partialText}`,
             // 일부 입금은 상태 글자에 잔액이 이미 들어 있어 금액을 따로 표시하지 않음
             amount: partial ? null : amount,
-          });
-        }
-        const due = st.scheduleInfo?.dueDateStr;
-        if (
-          ym === todayYm &&
-          (st.key === 'awaiting' || st.key === 'scheduled') &&
-          due &&
-          due >= todayStr &&
-          due <= dueLimitStr
-        ) {
-          dueSoonCount += 1;
-          dueSoonItems.push({
-            ...base,
-            yearMonth: ym,
-            statusLabel: `${st.label} · 납부일 ${formatMonthDay(due)}${partialText}`,
           });
         }
         const taxStatus = getMonthTaxStatus(lease, payment, st.key, st.preBilling);
@@ -535,20 +522,37 @@ export default function useBillingAndDashboard({
       }
     });
 
+    // 납부일 N일 이내: '다음 납부일' 요약과 같은 목록에서 기한 안의 것만 (월말에는 다음 달 초 납부일 포함)
+    const dueSoonItems = getUpcomingDues(buildingScopedUnits, todayStr)
+      .filter((d) => d.dueDateStr <= dueLimitStr)
+      .map(({ item, yearMonth, payment, status, dueDateStr }) => {
+        const partial = getPartialPaymentInfo(payment);
+        return {
+          unitId: item.id,
+          unitNo: item.unit_no,
+          companyName: item.tenant?.company_name || '',
+          yearMonth,
+          statusLabel: `${status.label} · 납부일 ${formatMonthDay(dueDateStr)}${
+            partial ? ` · ${formatPartialBalanceText(partial)}` : ''
+          }`,
+        };
+      });
+
     const byMonthThenUnit = (a, b) =>
       a.yearMonth === b.yearMonth
         ? compareUnitNo(a.unitNo, b.unitNo)
         : a.yearMonth < b.yearMonth
           ? -1
           : 1;
-    [overdueItems, dueSoonItems, taxNeededItems].forEach((list) => list.sort(byMonthThenUnit));
+    overdueItems.sort(compareOverdueItems);
+    taxNeededItems.sort(byMonthThenUnit);
     expiringItems.sort((a, b) => compareUnitNo(a.unitNo, b.unitNo));
 
     return {
       todayStr,
       overdueCount,
       overdueAmountSum,
-      dueSoonCount,
+      dueSoonCount: dueSoonItems.length,
       taxNeededCount,
       expiringCount,
       paymentLeadDays,
@@ -598,7 +602,7 @@ export default function useBillingAndDashboard({
             todaySummary.paymentLeadDays > 0
               ? `납부일 ${todaySummary.paymentLeadDays}일 이내`
               : '오늘 납부일',
-          subtitle: '이번 달 입금 전 호실',
+          subtitle: '입금 전 호실 · 월말에는 다음 달 초 납부일 포함',
           count: todaySummary.dueSoonCount,
         },
         {
@@ -819,12 +823,44 @@ export default function useBillingAndDashboard({
     let created = false;
     // 지난 달 소급 생성: 만든 청구는 미납이면 '납부일 경과'·'계산서 발행필요'로 집계·오늘 할 일에 바로 잡힘
     const isPastMonth = currentYearMonth < String(todayStr || '').slice(0, 7);
+    // 지난 달은 생성 전에 대상·총액·납부일을 보여 주고 소급 사유를 받음
+    const previewRows = isPastMonth
+      ? targets.map((item) => {
+          const dueDateStr = getPaymentScheduleInfo(item.activeLease, null, selectedYear, selectedMonth, todayStr)?.dueDateStr;
+          const pendingFees = getPendingFeeNames(item.activeLease, null);
+          return {
+            key: item.id,
+            label: item.unit_no,
+            note: [
+              dueDateStr ? `납부일 ${formatMonthDay(dueDateStr)}` : '납부일 미지정',
+              pendingFees.length > 0 ? `${pendingFees.join('·')} 0원, 생성 후 입력` : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
+            amount: getUnitBillingSummary(item.activeLease, null, currentYearMonth).totalAmount,
+          };
+        })
+      : null;
     await showConfirm({
       title: isPastMonth ? '지난 달 청구 스케줄 소급 생성' : '청구 스케줄 일괄 생성',
       message: isPastMonth
-        ? `${currentMonthLabel}은(는) 이미 지난 달입니다. 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 소급해서 생성할까요?\n\n⚠ 생성된 청구는 수납률 등 집계와 오늘 할 일에 바로 반영됩니다. 입금 기록이 없으면 '납부일 경과'로 표시되니, 실제로 받은 달이라면 생성 후 입금 기록도 함께 남겨 주세요.`
+        ? `${currentMonthLabel}은(는) 이미 지난 달입니다. 청구 항목이 없는 ${targets.length}개 임대 호실의 월세\u2060·\u2060관리비 스케줄을 소급해서 생성할까요?\n\n⚠ 생성된 청구는 수납률 등 집계와 오늘 할 일에 바로 반영됩니다. 입금 기록이 없으면 '납부일 경과'로 표시되니, 실제로 받은 달이라면 생성 후 입금 기록도 함께 남겨 주세요.`
         : `${currentMonthLabel} 기준으로 청구 항목이 없는 ${targets.length}개 임대 호실의 월세·관리비 스케줄을 한 번에 생성할까요?`,
       confirmLabel: `${targets.length}건 생성`,
+      preview: previewRows && {
+        summary: `대상 ${previewRows.length}개 호실 · 총 ${previewRows
+          .reduce((sum, row) => sum + row.amount, 0)
+          .toLocaleString()}원 (VAT 포함)`,
+        rows: previewRows,
+      },
+      // shortcut: 사유를 남길 DB 컬럼이 없어 생성 전 확인용으로만 받음. 영구 저장하려면 컬럼 추가 승인 필요
+      requireReason: isPastMonth
+        ? {
+            label: '소급 사유 (필수)',
+            placeholder: '예: 11월 청구를 앱에 늦게 등록',
+            hint: '생성 전 확인용이며, 사유는 아직 기록으로 저장되지 않습니다.',
+          }
+        : null,
       action: async () => {
         created = await runBulkGenerate(targets);
         return created;
@@ -839,6 +875,8 @@ export default function useBillingAndDashboard({
     buildingScopedUnits,
     currentMonthLabel,
     currentYearMonth,
+    selectedYear,
+    selectedMonth,
     todayStr,
     runBulkGenerate,
     fetchDashboardData,
@@ -1113,7 +1151,13 @@ export default function useBillingAndDashboard({
         monthLabel: currentMonthLabel,
       });
       setEditableTaxEmail(item.tenant?.tax_email || '');
-      setIssuedDateInput(getInitialIssuedDateInput(payment, todayStr));
+      setIssuedDateInput(
+        getInitialIssuedDateInput(
+          payment,
+          todayStr,
+          isFutureYearMonth(currentYearMonth, todayStr) ? preBilling?.scheduledIssueDate : ''
+        )
+      );
       setCopiedField('');
     },
     [selectedYear, selectedMonth, todayStr, currentYearMonth, currentMonthLabel]

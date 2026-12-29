@@ -8,14 +8,18 @@ function formatTodayLabel(todayStr) {
 }
 
 // 호실을 고르지 않은 빈 미리보기 영역의 요약. 숫자는 '오늘 할 일'과 같은 집계(todaySummary)를 그대로 표시
-function OverviewSummary({ todaySummary }) {
+function OverviewSummary({ todaySummary, onOpenTodayTask }) {
   const { overdueCount, overdueAmountSum, expiringCount, expiryLeadDays, nextDue, nextExpiry } = todaySummary;
   const rows = [
     {
       key: 'unpaid',
-      label: '미납 잔액',
+      label: '누적 미납 잔액',
       value: `${overdueAmountSum.toLocaleString()}원`,
-      note: overdueCount > 0 ? `납부일 경과 ${overdueCount}건` : '납부일이 지난 미납이 없어요',
+      note: overdueCount > 0 ? `지난 달 포함 · 납부일 경과 ${overdueCount}건` : '납부일이 지난 미납이 없어요',
+      onOpen:
+        overdueCount > 0 && onOpenTodayTask
+          ? () => onOpenTodayTask({ key: 'overdue', label: '납부일 경과' })
+          : null,
       tone: overdueCount > 0 ? 'text-rose-700' : 'text-slate-900',
     },
     {
@@ -47,10 +51,28 @@ function OverviewSummary({ todaySummary }) {
       </p>
       <dl className="mt-1 divide-y divide-slate-200">
         {rows.map((r) => (
-          <div key={r.key} className="grid grid-cols-[1fr_auto] items-baseline gap-x-3 py-2.5">
+          <div
+            key={r.key}
+            className={`relative grid grid-cols-[1fr_auto] items-baseline gap-x-3 py-2.5 ${
+              r.onOpen ? 'rounded-lg hover:bg-slate-100' : ''
+            }`}
+          >
             <dt className="text-sm font-semibold text-slate-600">{r.label}</dt>
             <dd className={`text-lg font-extrabold tabular-nums whitespace-nowrap ${r.tone}`}>{r.value}</dd>
-            <dd className="col-span-2 text-[13px] text-slate-500 tabular-nums break-keep">{r.note}</dd>
+            <dd className="col-span-2 text-[13px] text-slate-500 tabular-nums break-keep">
+              {r.note}
+              {r.onOpen && (
+                // 버튼 영역을 줄 전체로 넓혀 어디를 눌러도 대상 목록이 열림
+                <button
+                  type="button"
+                  data-testid="overview-overdue-open"
+                  onClick={r.onOpen}
+                  className="ml-1.5 font-bold text-blue-700 underline underline-offset-2 whitespace-nowrap cursor-pointer after:absolute after:inset-0 after:content-['']"
+                >
+                  대상 보기
+                </button>
+              )}
+            </dd>
           </div>
         ))}
       </dl>
@@ -71,6 +93,7 @@ export default function SummarySection({
   todayStr,
   showBuildingGroups = false,
   renderUnitPreview,
+  onSelectedUnitChange,
 }) {
   // 건물 정면에서 고른 호실 (같은 창을 다시 누르면 닫힘). 달·건물이 바뀌어 목록에 없으면 표시하지 않음
   const [selectedUnitId, setSelectedUnitId] = useState(null);
@@ -87,6 +110,7 @@ export default function SummarySection({
   const closePreview = (returnFocus = true) => {
     const id = selectedUnitId;
     setSelectedUnitId(null);
+    onSelectedUnitChange?.(null);
     if (!returnFocus || id == null) return;
     requestAnimationFrame(() => {
       const btn = document.querySelector(`[data-unit-window="${CSS.escape(String(id))}"]`);
@@ -225,7 +249,11 @@ export default function SummarySection({
           shortMonthLabel={shortMonthLabel}
           showBuildingGroups={showBuildingGroups}
           selectedUnitId={selectedUnit ? selectedUnitId : null}
-          onSelectUnit={(id) => setSelectedUnitId((cur) => (cur === id ? null : id))}
+          onSelectUnit={(id) => {
+            const next = selectedUnitId === id ? null : id;
+            setSelectedUnitId(next);
+            onSelectedUnitChange?.(next);
+          }}
         />
         {selectedUnit && renderUnitPreview ? (
           <div ref={previewRef} data-testid="dash-unit-preview" aria-live="polite" className="scroll-mt-24">
@@ -247,7 +275,7 @@ export default function SummarySection({
           </div>
         ) : (
           <div className="hidden lg:flex flex-col items-center justify-center gap-2 h-full min-h-[180px] rounded-3xl border border-dashed border-slate-300 text-center px-6 py-5 text-slate-500">
-            {todaySummary && <OverviewSummary todaySummary={todaySummary} />}
+            {todaySummary && <OverviewSummary todaySummary={todaySummary} onOpenTodayTask={onOpenTodayTask} />}
             <MousePointerClick className="w-5 h-5 text-slate-500" />
             <p className="text-sm leading-relaxed">
               왼쪽 건물의 창을 누르면

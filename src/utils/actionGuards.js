@@ -12,7 +12,7 @@ export function getRecordlessMonthBlockMessage(statusKey, { monthLabel = '', sta
     return `${monthLabel ? `${monthLabel}은(는) ` : ''}입주 전 달입니다${startText}. 입주한 달부터 입금·계산서를 기록할 수 있습니다.`;
   }
   if (statusKey === 'no_record') {
-    return `${monthLabel ? `${monthLabel}은(는) ` : ''}청구 기록이 없는 지난 달이라 입금·계산서를 기록할 수 없습니다. (기록 없는 달에 청구가 새로 생기지 않도록 막아 두었습니다)`;
+    return `${monthLabel ? `${monthLabel}은(는) ` : ''}청구 기록이 없는 지난 달이라 입금·계산서를 기록할 수 없습니다. (기록 없는 달에 청구가 저절로 생기지 않도록 막아 두었습니다) 이 달 청구가 필요하면 [일괄 생성]에서 소급 사유를 적고 먼저 만들어 주세요.`;
   }
   return '';
 }
@@ -35,10 +35,10 @@ export function getRecordlessSmsBlockMessage(statusKey, { monthLabel = '', start
 // - paid_tax('정상 입금 확인되었습니다'): 입금완료 호실에서만
 // - pre_billing("'청구' 발행해 드렸습니다"): 세금계산서 발행완료 호실에서만
 const SMS_TEMPLATE_BLOCK_RULES = {
-  paid_tax: ({ isPaid }) =>
+  paid_tax: ({ isPaid, isPartial }) =>
     isPaid
       ? ''
-      : "입금 전 호실입니다. '정상 입금 확인되었습니다' 문구는 입금완료 처리 후에 보낼 수 있습니다.",
+      : `${isPartial ? '완납' : '입금'} 전 호실입니다. '정상 입금 확인되었습니다' 문구는 입금완료 처리 후에 보낼 수 있습니다.`,
   pre_billing: ({ isTaxIssued }) =>
     isTaxIssued
       ? ''
@@ -46,9 +46,14 @@ const SMS_TEMPLATE_BLOCK_RULES = {
 };
 
 // 사용할 수 없으면 사유 문자열, 사용할 수 있으면 ''
-export function getSmsTemplateBlockReason(templateKey, { isPaid = false, isTaxIssued = false } = {}) {
+export function getSmsTemplateBlockReason(templateKey, { isPaid = false, isPartial = false, isTaxIssued = false } = {}) {
   const rule = SMS_TEMPLATE_BLOCK_RULES[templateKey];
-  return rule ? rule({ isPaid, isTaxIssued }) : '';
+  return rule ? rule({ isPaid, isPartial, isTaxIssued }) : '';
+}
+
+// '달마다 변동' 관리비가 아직 0원인 호실의 문자: 금액이 들어가는 템플릿은 예정 금액임을 확인한 뒤에만 복사·발송
+export function needsPendingFeeSmsAck(templateKey, pendingFeeNames) {
+  return Boolean(pendingFeeNames?.length) && templateKey !== 'notice';
 }
 
 // '입금 확인 후 발행' 호실의 세금계산서 발행완료 기록 가드 (선청구 호실·이미 발행한 달은 해당 없음)
@@ -85,6 +90,14 @@ export function buildTaxRevertFields(payment, isPreBilling) {
 
 // 계산서 창 '계산서 발행 완료일' 입력 초기값: 기록된 발행일 → (선청구) 청구일 → 오늘
 // 발행일을 수정한 뒤 다시 열 때 예전 청구일이 보이지 않도록 발행일을 먼저 씀
-export function getInitialIssuedDateInput(payment, todayStr) {
-  return payment?.tax_invoice_issued_date || payment?.tax_invoice_billed_date || todayStr;
+// 미래 달 선청구는 오늘 대신 예정 발행일(futureIssueDate)
+export function getInitialIssuedDateInput(payment, todayStr, futureIssueDate = '') {
+  return payment?.tax_invoice_issued_date || payment?.tax_invoice_billed_date || futureIssueDate || todayStr;
+}
+
+// 미래 달 선청구(미발행)의 발행일이 예정 발행일과 다르면(오늘로 바꾼 경우 등) 복사·기록 전에 확인 체크 필요
+// 빈 칸은 저장할 때 오늘로 기록되므로 오늘과 같게 봄
+export function needsIssuedDateAck({ isFutureMonth, alreadyIssued, scheduledIssueDate, issuedDate, todayStr }) {
+  if (!isFutureMonth || alreadyIssued || !scheduledIssueDate) return false;
+  return (issuedDate || todayStr) !== scheduledIssueDate;
 }

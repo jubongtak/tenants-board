@@ -5,7 +5,7 @@ import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { Copy, Check, Send } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import { SMS_TEMPLATES, formatPhoneDisplay } from '../../utils/leaseHelpers';
-import { getSmsTemplateBlockReason } from '../../utils/actionGuards';
+import { getSmsTemplateBlockReason, needsPendingFeeSmsAck } from '../../utils/actionGuards';
 import { findEmptyNoticeFields } from '../../utils/noticeTemplate';
 
 export default function SmsModal({
@@ -24,12 +24,18 @@ export default function SmsModal({
   // Esc 닫기·Tab 순환·포커스 복귀 (위에 확인창이 뜨면 확인창만 반응)
   // 직접 고친 문구가 있을 때만 뒤로가기에서 확인 (템플릿을 고르기만 한 경우는 묻지 않음)
   const [editedBody, setEditedBody] = useState(null);
+  // 관리비 미입력 호실: 예정 금액임을 확인해야 복사·발송 (창을 열 때마다 새로 확인)
+  const [pendingFeeAcked, setPendingFeeAcked] = useState(false);
   useDialogKeyboard(dialogRef, { onEscape: onClose, dirty: editedBody !== null && editedBody === smsBody });
 
   if (!smsModalItem) return null;
 
   // 완료형 템플릿 가드: 입금 전 '입금 확인' 문구, 미발행 '발행해 드렸습니다' 문구는 선택·복사·발송 불가
-  const guardState = { isPaid: smsModalItem.isPaid, isTaxIssued: smsModalItem.isTaxIssued };
+  const guardState = {
+    isPaid: smsModalItem.isPaid,
+    isPartial: smsModalItem.partialPaidAmount > 0,
+    isTaxIssued: smsModalItem.isTaxIssued,
+  };
   const blockedTemplates = SMS_TEMPLATES.map((t) => ({
     ...t,
     reason: getSmsTemplateBlockReason(t.key, guardState),
@@ -37,7 +43,12 @@ export default function SmsModal({
   const activeBlockReason = getSmsTemplateBlockReason(smsTemplateKey, guardState);
   // 입주 전·기록 없음 달: 어떤 템플릿이든 복사·발송 불가
   const monthBlockReason = smsModalItem.recordlessBlockReason || '';
-  const sendBlocked = Boolean(activeBlockReason || monthBlockReason);
+  const showPendingFeeAck =
+    !activeBlockReason && !monthBlockReason && needsPendingFeeSmsAck(smsTemplateKey, smsModalItem.pendingFeeNames);
+  const pendingFeeBlockReason =
+    showPendingFeeAck && !pendingFeeAcked ? '예정 금액(관리비 미입력) 확인란을 체크하면 보낼 수 있습니다.' : '';
+  const blockTitle = monthBlockReason || activeBlockReason || pendingFeeBlockReason;
+  const sendBlocked = Boolean(blockTitle);
 
   return (
     <div
@@ -163,12 +174,30 @@ export default function SmsModal({
           </p>
         </div>
 
+        {showPendingFeeAck && (
+          <label
+            data-testid="sms-pending-fee-ack"
+            className="min-h-[44px] flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-sm font-semibold text-amber-800 cursor-pointer"
+          >
+            <input
+              type="checkbox"
+              checked={pendingFeeAcked}
+              onChange={(e) => setPendingFeeAcked(e.target.checked)}
+              className="w-5 h-5 accent-blue-600 shrink-0"
+            />
+            <span className="break-keep">
+              문자 속 금액은 관리비 {smsModalItem.pendingFeeNames.join('·')} 금액이 빠진{' '}
+              <span className="whitespace-nowrap">예정 금액(관리비 미입력)입니다.</span> 확인했고 이대로 보냅니다.
+            </span>
+          </label>
+        )}
+
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={onCopyBody}
             disabled={sendBlocked}
-            title={monthBlockReason || activeBlockReason || undefined}
+            title={blockTitle || undefined}
             className="min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {smsCopied ? (
@@ -188,7 +217,7 @@ export default function SmsModal({
             <button
               type="button"
               disabled
-              title={monthBlockReason || activeBlockReason}
+              title={blockTitle}
               className="min-h-[44px] py-2.5 bg-slate-300 text-slate-700 text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-not-allowed"
             >
               <Send className="w-4 h-4" />

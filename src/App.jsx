@@ -175,6 +175,8 @@ export default function App() {
   // 오늘 할 일 목록에서 줄을 눌러 이동할 호실 { unitId, yearMonth, waitLoad, startedAt }
   const [jumpTarget, setJumpTarget] = useState(null);
   const [highlightUnitId, setHighlightUnitId] = useState(null);
+  // 마지막으로 고른 호실(건물 창·오늘 할 일·목록에서 선택): 목록 행을 계속 강조
+  const [selectedRowId, setSelectedRowId] = useState(null);
   const jumpLoadSeenRef = useRef(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [showSettingsModal, setShowSettingsModal] = useState(false);
@@ -1746,6 +1748,11 @@ export default function App() {
     setOnboardingRefresh((n) => n + 1);
   }
 
+  function openDetailFromList(item, tab) {
+    setSelectedRowId(item.id);
+    openDetailModal(item, tab);
+  }
+
   // 공지 문구 창: 저장된 틀(계정)을 지금 건물·월·대상 호실로 채워 보여 줌. 작성·저장·선택·복사
   function handleCopyAllNoticeList() {
     // 입주 전 달(입주일, 없으면 계약 시작일이 속한 월 이전)인 호실은 그 달 공지 대상에서 제외
@@ -1761,6 +1768,8 @@ export default function App() {
       monthLabel: currentMonthLabel,
       unitsText: targets.map((u) => `${u.unit_no}(${u.tenant?.company_name || ''})`).join(', '),
       count: targets.length,
+      isCurrentMonth: currentYearMonth === todayStr.slice(0, 7),
+      isPastMonth: currentYearMonth < todayStr.slice(0, 7),
     });
   }
 
@@ -2154,6 +2163,7 @@ export default function App() {
               currentMonthLabel={currentMonthLabel}
               shortMonthLabel={shortMonthLabel}
               onOpenTodayTask={setTodayTaskModal}
+              onSelectedUnitChange={setSelectedRowId}
               units={buildingScopedUnits}
               currentYearMonth={currentYearMonth}
               selectedYear={selectedYear}
@@ -2263,11 +2273,12 @@ export default function App() {
                       selectedMonth={selectedMonth}
                       todayStr={todayStr}
                       canEditData={canEditData}
-                      onOpenDetailModal={openDetailModal}
+                      onOpenDetailModal={openDetailFromList}
                       onOpenPaymentModal={guardedOpenPaymentModal}
                       onOpenSmsModal={openSmsModal}
                       onOpenTaxModal={openTaxModal}
                       highlighted={highlightUnitId === item.id}
+                      selected={selectedRowId === item.id}
                     />
                   ))}
                 </div>
@@ -2287,13 +2298,14 @@ export default function App() {
                     todayStr={todayStr}
                     shortMonthLabel={shortMonthLabel}
                     canEditData={canEditData}
-                    onOpenDetailModal={openDetailModal}
+                    onOpenDetailModal={openDetailFromList}
                     onOpenSmsModal={openSmsModal}
                     onOpenPaymentModal={guardedOpenPaymentModal}
                     onOpenTaxModal={openTaxModal}
                     onSyncScheduledRent={guardedSyncScheduledRent}
                     onRegisterLease={openRegisterLeaseModal}
                     highlighted={highlightUnitId === item.id}
+                    selected={selectedRowId === item.id}
                   />
                 ))}
               </div>
@@ -2382,6 +2394,7 @@ export default function App() {
           setPickerYear(y);
           setFilter(TODAY_TASK_FILTER[todayTaskModal?.key] || 'all');
           setTodayTaskModal(null);
+          setSelectedRowId(row.unitId);
           // 닫힌 뒤 그 호실로 스크롤 (월이 바뀌면 새 달 데이터를 다 불러온 뒤)
           jumpLoadSeenRef.current = false;
           setJumpTarget({
@@ -2551,6 +2564,7 @@ export default function App() {
 
 
       <TaxInvoiceModal
+        todayStr={todayStr}
         selectedInvoiceItem={selectedInvoiceItem}
         statusKey={getModalStatusKey(selectedInvoiceItem)}
         currentMonthLabel={currentMonthLabel}

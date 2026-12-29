@@ -1,10 +1,11 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import ModalNightHeader from './ModalNightHeader';
 import PendingFeeNotice from '../PendingFeeNotice';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { Copy, Check, AlertCircle } from 'lucide-react';
 import { formatDateLong } from '../../utils/dateFormat';
 import { TERM_HINTS } from '../../data/termHints';
+import { needsIssuedDateAck } from '../../utils/actionGuards';
 
 export default function TaxInvoiceModal(props) {
   if (!props.selectedInvoiceItem) return null;
@@ -13,6 +14,7 @@ export default function TaxInvoiceModal(props) {
 
 function TaxInvoiceDialog({
   statusKey = null,
+  todayStr,
   selectedInvoiceItem,
   currentMonthLabel,
   editableTaxEmail,
@@ -33,6 +35,18 @@ function TaxInvoiceDialog({
   // 아직 오지 않은 달: '입금 후 발행' 호실은 기록과 같이 복사도 잠금, 선청구 호실은 미리 준비할 수 있게 복사 허용
   const isFutureUnissued = selectedInvoiceItem.isFutureMonth && !isIssued;
   const isCopyBlocked = isFutureUnissued && !selectedInvoiceItem.preBillingInfo;
+  // 미래 달 선청구: 예정 발행일과 다른 날짜면 확인 체크 전까지 복사·기록 잠금. 날짜를 다시 바꾸면 체크도 풀림
+  const [ackedDate, setAckedDate] = useState(null);
+  const scheduledIssueDate = selectedInvoiceItem.preBillingInfo?.scheduledIssueDate;
+  const effectiveIssuedDate = issuedDateInput || todayStr;
+  const showDateAck = needsIssuedDateAck({
+    isFutureMonth: selectedInvoiceItem.isFutureMonth,
+    alreadyIssued: isIssued,
+    scheduledIssueDate,
+    issuedDate: issuedDateInput,
+    todayStr,
+  });
+  const isDateUnconfirmed = showDateAck && ackedDate !== effectiveIssuedDate;
   const dialogRef = useRef(null);
   // Esc 닫기(기록 중 제외)·Tab 순환·닫힐 때 포커스 복귀 (다른 창과 같은 방식)
   useDialogKeyboard(dialogRef, {
@@ -145,6 +159,24 @@ function TaxInvoiceDialog({
                   아직 오지 않은 달입니다. 기록하기 전에 예정 발행일과 한 번 더 확인합니다.
                 </p>
               )}
+            {showDateAck && (
+              <label
+                data-testid="tax-date-ack"
+                className="min-h-[44px] flex items-start gap-2 px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-sm font-semibold text-amber-800 cursor-pointer"
+              >
+                <input
+                  type="checkbox"
+                  checked={!isDateUnconfirmed}
+                  onChange={(e) => setAckedDate(e.target.checked ? effectiveIssuedDate : null)}
+                  className="w-5 h-5 accent-blue-600 shrink-0"
+                />
+                <span className="break-keep tabular-nums">
+                  {effectiveIssuedDate === todayStr ? '오늘은' : '입력한 날짜는'}{' '}
+                  <span className="whitespace-nowrap">{formatDateLong(effectiveIssuedDate)}</span>, 예정 발행일은{' '}
+                  <span className="whitespace-nowrap">{formatDateLong(scheduledIssueDate)}입니다.</span> 이 날짜로 발행하는 것이 맞는지 확인했습니다.
+                </span>
+              </label>
+            )}
           </div>
 
           <div className="border-t border-slate-200 pt-2 space-y-1">
@@ -184,10 +216,15 @@ function TaxInvoiceDialog({
                   : '아직 오지 않은 달입니다 · 복사는 가능하며, 홈택스에서 작성일자를 꼭 확인하세요.'}
             </p>
           )}
+          {isDateUnconfirmed && (
+            <p role="status" data-testid="tax-date-ack-hint" className="text-[13px] font-semibold text-amber-800 break-keep">
+              위 발행일 확인란을 체크하면 복사·기록할 수 있습니다.
+            </p>
+          )}
           <button
             type="button"
             onClick={() => onCopyAllPayload(selectedInvoiceItem)}
-            disabled={isCopyBlocked}
+            disabled={isCopyBlocked || isDateUnconfirmed}
             aria-describedby={selectedInvoiceItem.isFutureMonth ? 'tax-copy-future-hint' : undefined}
             data-testid="tax-copy-all"
             className="w-full min-h-[44px] py-2.5 bg-slate-100 hover:bg-slate-200 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-slate-800 text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 transition"
@@ -229,8 +266,8 @@ function TaxInvoiceDialog({
             <button
               type="button"
               onClick={onConfirmTaxIssued}
-              disabled={submitting || Boolean(selectedInvoiceItem.issueBlockReason)}
-              aria-disabled={submitting || Boolean(selectedInvoiceItem.issueBlockReason)}
+              disabled={submitting || isDateUnconfirmed || Boolean(selectedInvoiceItem.issueBlockReason)}
+              aria-disabled={submitting || isDateUnconfirmed || Boolean(selectedInvoiceItem.issueBlockReason)}
               className="w-full min-h-[44px] py-3 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 disabled:cursor-not-allowed text-white text-[15px] font-bold rounded-xl transition"
             >
               {submitting ? '저장 중...' : isIssued ? '발행일 수정 저장' : '세금계산서 발행 완료로 기록하기'}

@@ -60,6 +60,11 @@ export function getPaymentStatus(lease, payment, yearMonth, year, month, todaySt
   };
 }
 
+// '오늘 할 일' 납부일 경과 목록 순서: 오래 밀린 순, 같으면 호실 순
+export function compareOverdueItems(a, b) {
+  return Number(b.overdueDays || 0) - Number(a.overdueDays || 0) || compareUnitNo(a.unitNo, b.unitNo);
+}
+
 /**
  * 세금계산서 상태 (발행 기준 함께 표기).
  * - 일반 계약: 입금 확인 후 발행 → 미입금이면 '발행 예정일 전', 입금 후 미발행이면 '발행필요'
@@ -170,27 +175,51 @@ export function getRecentPaymentHistory(lease, todayStr, limit = 6) {
 }
 
 /**
+ * 오늘 이후 납부일이 남은 미입금 청구 (이번 달·다음 달), 납부일 → 호실 순.
+ * '오늘 할 일'의 납부일 N일 이내와 '다음 납부일' 요약이 함께 쓰는 단일 기준 (월말에 다음 달 초 납부일이 한쪽에서만 빠지지 않도록)
+ */
+export function getUpcomingDues(units, todayStr) {
+  const [ty, tm] = todayStr.split('-').map(Number);
+  const months = [{ year: ty, month: tm }, shiftYearMonth(ty, tm, 1)];
+  const dues = [];
+  units.forEach((item) => {
+    const lease = item.activeLease;
+    if (item.status !== 'leased' || !lease) return;
+    months.forEach(({ year, month }) => {
+      const yearMonth = formatYearMonth(year, month);
+      const payment = (lease.rent_invoices_payments || []).find((r) => r.year_month === yearMonth) || null;
+      const status = getMonthPaymentStatus(lease, payment, yearMonth, year, month, todayStr);
+      const dueDateStr = status?.scheduleInfo?.dueDateStr;
+      if (!dueDateStr || dueDateStr < todayStr || (status.key !== 'awaiting' && status.key !== 'scheduled')) return;
+      dues.push({ item, yearMonth, payment, status, dueDateStr });
+    });
+  });
+  return dues.sort((a, b) =>
+    a.dueDateStr === b.dueDateStr
+      ? compareUnitNo(a.item.unit_no, b.item.unit_no)
+      : a.dueDateStr < b.dueDateStr
+        ? -1
+        : 1
+  );
+}
+
+/**
  * 호실을 고르지 않았을 때 보여 줄 가장 가까운 납부일·만기 (읽기 전용). 새 계산 없이 기존 판정 결과에서 가장 이른 날짜만 고름
  * - nextDue: 이번 달·다음 달 미입금 호실의 납부일 중 오늘 이후 가장 빠른 날과 그 호실들
  * - nextExpiry: 만기가 가장 가까운 호실 하나 (묵시적 갱신이면 갱신된 만기)
  */
 export function getNearestDates(units, todayStr) {
-  const [ty, tm] = todayStr.split('-').map(Number);
-  const months = [{ year: ty, month: tm }, shiftYearMonth(ty, tm, 1)];
-  let nextDue = null;
+  const dues = getUpcomingDues(units, todayStr);
+  const nextDue = dues.length
+    ? {
+        dateStr: dues[0].dueDateStr,
+        unitNos: dues.filter((d) => d.dueDateStr === dues[0].dueDateStr).map((d) => d.item.unit_no),
+      }
+    : null;
   let nextExpiry = null;
   units.forEach((item) => {
     const lease = item.activeLease;
     if (item.status !== 'leased' || !lease) return;
-    months.forEach(({ year, month }) => {
-      const ym = formatYearMonth(year, month);
-      const payment = (lease.rent_invoices_payments || []).find((r) => r.year_month === ym) || null;
-      const st = getMonthPaymentStatus(lease, payment, ym, year, month, todayStr);
-      const due = st?.scheduleInfo?.dueDateStr;
-      if (!due || due < todayStr || (st.key !== 'awaiting' && st.key !== 'scheduled')) return;
-      if (!nextDue || due < nextDue.dateStr) nextDue = { dateStr: due, unitNos: [item.unit_no] };
-      else if (due === nextDue.dateStr) nextDue.unitNos.push(item.unit_no);
-    });
     const renewal = getLeaseRenewalInfo(lease, todayStr);
     if (renewal && (!nextExpiry || renewal.diffDays < nextExpiry.diffDays)) {
       nextExpiry = {
@@ -201,6 +230,5 @@ export function getNearestDates(units, todayStr) {
       };
     }
   });
-  nextDue?.unitNos.sort(compareUnitNo);
   return { nextDue, nextExpiry };
 }

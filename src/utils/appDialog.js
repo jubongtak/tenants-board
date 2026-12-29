@@ -30,6 +30,8 @@ export function connectAppDialogHost(nextListener) {
  * - confirmLabel(기본 '확인'), cancelLabel(기본 '취소'), tone: 'default' | 'danger'
  * - requireText: 이 문자열을 정확히 입력해야 확인 버튼 활성 (기존 prompt 대체)
  * - requireTextLabel: 입력칸 안내 문구
+ * - preview: { summary, rows: [{ key, label, note, amount }] } 본문 아래 대상 미리보기 목록
+ * - requireReason: { label, placeholder, hint } 사유를 적어야 확인 버튼 활성 (공백만은 불가)
  * - action: async 함수. 지정하면 확인 버튼을 누른 뒤 이 작업이 끝날 때까지 모달을 유지하고
  *   버튼을 비활성화(중복 클릭 방지)한 다음 닫힘. action이 false를 반환하면 결과도 false.
  */

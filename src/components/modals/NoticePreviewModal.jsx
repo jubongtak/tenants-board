@@ -173,6 +173,20 @@ function NoticeTemplateDialog({ preview, savedTemplate, canEdit, onSave, onCopy,
           </button>
         </div>
 
+        <p
+          role="note"
+          data-testid="notice-month-scope"
+          className={`text-[13px] font-semibold rounded-lg px-3 py-2 break-keep tabular-nums shrink-0 ${
+            preview.isCurrentMonth
+              ? 'text-blue-700 bg-blue-50'
+              : 'text-amber-800 bg-amber-50 border border-amber-200'
+          }`}
+        >
+          {preview.isCurrentMonth
+            ? `현재 달 공지 · ${preview.monthLabel}`
+            : `현재 달 공지가 아닙니다. ${preview.isPastMonth ? '지난 달인' : '아직 오지 않은'} ${preview.monthLabel} 기준 문구이니 달을 확인한 뒤 복사해 주세요.`}
+        </p>
+
         <div role="tablist" aria-label="공지 문구 보기" className="flex gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
           <button type="button" role="tab" aria-selected={tab === 'preview'} onClick={() => setTab('preview')} className={tabClass('preview')}>
             <Eye className="w-3.5 h-3.5" />

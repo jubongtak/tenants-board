@@ -48,6 +48,7 @@ export default function UnitListRow({
   onOpenSmsModal,
   onOpenTaxModal,
   highlighted = false,
+  selected = false,
 }) {
   const lease = item.activeLease;
   const tenant = item.tenant;
@@ -66,6 +67,8 @@ export default function UnitListRow({
   const lampKey = lease ? status?.key || 'scheduled' : 'vacant';
   // 기록 없음·입주 전 달은 같은 중립 표시 (납부일·선청구 정보 숨김, 입금확인·계산서 창 차단)
   const isNoRecord = isRecordlessStatusKey(status?.key);
+  // 청구 기록이 없는 달의 금액은 실제 청구가 아니라 현재 계약으로 계산한 참고 금액
+  const isReferenceAmount = isNoRecord && !payment;
   const isOverdue = status?.key === 'overdue';
   const preBilling = isNoRecord
     ? null
@@ -169,8 +172,13 @@ export default function UnitListRow({
       aria-label={`${item.unit_no} ${tenant?.company_name || '공실'} 상세 열기`}
       data-unit-id={item.id}
       data-status={lampKey}
+      aria-current={selected || undefined}
       className={`relative flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-3 pl-4 pr-3 py-2.5 hover:bg-slate-50 focus:outline-none focus-visible:bg-blue-50/60 cursor-pointer transition-[background-color,box-shadow] duration-500 scroll-mt-24 ${
-        highlighted ? 'bg-blue-50 ring-2 ring-inset ring-blue-400' : ''
+        highlighted
+          ? 'bg-blue-50 ring-2 ring-inset ring-blue-400'
+          : selected
+          ? 'bg-blue-50 ring-1 ring-inset ring-blue-400'
+          : ''
       }`}
     >
       {/* 왼쪽 세로 띠: 대시보드 건물 정면의 그 호실 창 색 */}
@@ -281,6 +289,11 @@ export default function UnitListRow({
         <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-0.5 lg:gap-3 min-w-0">
           <div className="lg:w-28 text-left lg:text-right text-base font-extrabold text-slate-900 tabular-nums whitespace-nowrap">
             {lease ? `${Number(totalAmount || 0).toLocaleString()}원` : '-'}
+            {isReferenceAmount && (
+              <span data-testid="unit-reference-amount" className="block text-[13px] font-semibold text-slate-500">
+                참고 금액
+              </span>
+            )}
           </div>
           <div className="lg:w-44 flex flex-col items-start lg:items-center gap-0.5 min-w-0">
             {lease ? (

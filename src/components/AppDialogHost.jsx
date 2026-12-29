@@ -53,16 +53,20 @@ function ConfirmDialog({ request, onDone }) {
     tone = 'default',
     requireText = '',
     requireTextLabel = '',
+    preview = null,
+    requireReason = null,
     action = null,
   } = options;
   const [typed, setTyped] = useState('');
+  const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const dialogRef = useRef(null);
   const firstFieldRef = useRef(null);
   const busyRef = useRef(false);
 
   const textMatches = !requireText || typed.trim() === String(requireText).trim();
-  const canConfirm = textMatches && !busy;
+  const inputReady = textMatches && (!requireReason || Boolean(reason.trim()));
+  const canConfirm = inputReady && !busy;
 
   const cancel = useCallback(() => {
     if (busyRef.current) return;
@@ -70,7 +74,7 @@ function ConfirmDialog({ request, onDone }) {
   }, [onDone]);
 
   const confirm = useCallback(async () => {
-    if (busyRef.current || !textMatches) return;
+    if (busyRef.current || !inputReady) return;
     if (!action) {
       onDone(true);
       return;
@@ -85,7 +89,7 @@ function ConfirmDialog({ request, onDone }) {
       busyRef.current = false;
       onDone(result);
     }
-  }, [action, onDone, textMatches]);
+  }, [action, onDone, inputReady]);
 
   // Esc·휴대폰 뒤로가기(포커스 위치 무관, 처리 중 제외)·Tab 순환·첫 포커스(입력칸 또는 취소)·닫힐 때 포커스 복귀
   useDialogKeyboard(dialogRef, { onEscape: cancel, busy, initialFocusRef: firstFieldRef });
@@ -127,9 +131,58 @@ function ConfirmDialog({ request, onDone }) {
             {title}
           </h2>
         </div>
-        <p id={descId} className="text-[15px] leading-relaxed text-slate-700 whitespace-pre-line">
+        <p id={descId} className={`text-[15px] leading-relaxed text-slate-700 whitespace-pre-line ${preview ? 'break-keep' : ''}`}>
           {message}
         </p>
+
+        {preview && (
+          <div data-testid="confirm-preview" className="border border-slate-200 rounded-2xl overflow-hidden">
+            <p className="px-3.5 py-2.5 bg-slate-50 text-[15px] font-bold text-slate-900 tabular-nums break-keep">
+              {preview.summary}
+            </p>
+            <ul
+              tabIndex={0}
+              aria-label="대상 미리보기"
+              className="max-h-36 overflow-y-auto divide-y divide-slate-100 border-t border-slate-200"
+            >
+              {preview.rows.map((row) => (
+                <li key={row.key} className="px-3.5 py-2 flex items-baseline justify-between gap-3 tabular-nums">
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-bold text-slate-900">{row.label}</span>
+                    <span className="block text-[13px] text-slate-500 break-keep">{row.note}</span>
+                  </span>
+                  <span className="shrink-0 text-[15px] font-semibold text-slate-900 whitespace-nowrap">
+                    {row.amount.toLocaleString()}원
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {requireReason && (
+          <div className="space-y-1.5">
+            <label htmlFor={`${titleId}-reason`} className="block text-sm font-semibold text-slate-700">
+              {requireReason.label}
+            </label>
+            <textarea
+              id={`${titleId}-reason`}
+              data-testid="confirm-reason"
+              rows={2}
+              maxLength={200}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              disabled={busy}
+              required
+              aria-describedby={`${titleId}-reason-hint`}
+              placeholder={requireReason.placeholder}
+              className="min-h-[44px] w-full px-3 py-2.5 border border-slate-300 rounded-xl text-base focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-slate-100"
+            />
+            <p id={`${titleId}-reason-hint`} className="text-[13px] text-slate-500 break-keep">
+              {requireReason.hint}
+            </p>
+          </div>
+        )}
 
         {requireText && (
           <div className="space-y-1.5">

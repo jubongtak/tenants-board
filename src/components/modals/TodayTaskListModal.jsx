@@ -69,8 +69,9 @@ function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
           </p>
         ) : (
           <>
-            <p className="text-[13px] text-slate-500 shrink-0">
+            <p className="text-[13px] text-slate-500 break-keep shrink-0">
               줄을 누르면 해당 월로 이동해 대상 호실만 보여 줍니다.
+              {task.key === 'overdue' && ' 오래 밀린 순서입니다.'}
             </p>
             <ul
               aria-label={`${task.label} 대상 목록`}
@@ -96,7 +97,7 @@ function TodayTaskListDialog({ task, items, todayStr, onClose, onSelectItem }) {
                           <span className="text-[13px] text-slate-500 truncate">{row.companyName}</span>
                         )}
                       </div>
-                      <div className="text-[13px] text-slate-600 break-keep">
+                      <div className="text-[13px] text-slate-600 break-keep tabular-nums">
                         {row.statusLabel}
                         {row.amount != null ? ` · ${Number(row.amount).toLocaleString()}원` : ''}
                       </div>
