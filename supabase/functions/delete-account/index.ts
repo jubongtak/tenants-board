@@ -44,6 +44,8 @@ Deno.serve(async (req) => {
   if (userError || !userId) return json({ error: 'unauthorized' }, 401);
 
   const { error: rpcError } = await asUser.rpc('delete_my_account');
+  // 최근에 본인 확인(실제 로그인)을 하지 않은 요청은 DB 함수가 거부 → 화면이 다시 확인을 안내
+  if (rpcError?.message === 'reauth_required') return json({ error: 'reauth_required' }, 403);
   if (rpcError) return json({ error: 'delete_failed' }, 500);
 
   // 여기부터는 탈퇴가 끝난 상태: 파일 정리에 실패해도 탈퇴는 성공으로 응답 (남은 건수만 기록)

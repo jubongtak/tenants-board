@@ -8,9 +8,18 @@ import {
   LayoutGrid,
   List,
 } from 'lucide-react';
-import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
+import { supabase, createReauthClient, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import { db, enableDemoMode, disableDemoMode } from './lib/dataClient';
 import { deleteMyAccount } from './utils/accountDeletion';
+import {
+  clearDeleteReauth,
+  deleteWithPassword,
+  getReauthMethods,
+  getReauthQueryParams,
+  markDeleteReauth,
+  takeDeleteReauth,
+  toDeleteErrorCode,
+} from './utils/accountReauth';
 import { DEMO_SESSION } from './demo/demoSampleData';
 import {
   formatYearMonth,
@@ -40,7 +49,7 @@ import {
   isFutureYearMonth,
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
-import { readOAuthReturnError, clearOAuthPending } from './utils/oauth';
+import { readOAuthReturnError, clearOAuthPending, markOAuthPending } from './utils/oauth';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUserSettings, { formatBankAccountText } from './hooks/useUserSettings';
 import useUnitDetailModal from './hooks/useUnitDetailModal';
@@ -63,6 +72,7 @@ import BulkPaidConfirmModal from './components/modals/BulkPaidConfirmModal';
 import { getSmsTemplateBlockReason, getRecordlessSmsBlockMessage } from './utils/actionGuards';
 import { showNotice, showConfirm } from './utils/appDialog';
 import MyPageModal from './components/modals/MyPageModal';
+import DeleteAccountModal from './components/modals/DeleteAccountModal';
 import SettingsModal from './components/modals/SettingsModal';
 import MembersModal from './components/modals/MembersModal';
 import BuildingModal from './components/modals/BuildingModal';
@@ -155,6 +165,7 @@ export default function App() {
   const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
 
   const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState(null); // 회원탈퇴 창: null | { socialVerified }
   const [accountMessage, setAccountMessage] = useState({ type: '', text: '' });
 
   const [notificationSettings, setNotificationSettings] = useState(() => loadNotificationSettings());
@@ -445,6 +456,22 @@ export default function App() {
   useEffect(() => {
     // 소셜 로그인 성공(세션 생성) 시 진행 표시 정리
     if (session?.user?.id) clearOAuthPending();
+  }, [session?.user?.id]);
+
+  useEffect(() => {
+    setDeleteDialog(null); // 로그아웃·계정 변경 시 탈퇴 창을 이어서 열지 않음
+    if (!session?.user) return;
+    // 탈퇴 본인 확인으로 소셜 로그인을 다녀온 경우: 같은 계정으로 다시 로그인했을 때만 탈퇴 창을 이어서 엶
+    const result = takeDeleteReauth(session.user);
+    if (result === 'verified') {
+      setDeleteDialog({ socialVerified: true });
+    } else if (result === 'other_account') {
+      showNotice('탈퇴하려던 계정과 다른 계정으로 로그인되었습니다. 탈퇴는 진행되지 않았습니다.', { tone: 'warning' });
+    } else if (result === 'not_verified') {
+      setOpenAuthOnLanding(false);
+      showNotice('본인 확인이 끝나지 않았습니다. 탈퇴는 진행되지 않았습니다.', { tone: 'warning' });
+    }
+    // 계정이 바뀔 때만 확인 (토큰 갱신 때는 실행하지 않음)
   }, [session?.user?.id]);
 
   useEffect(() => {
@@ -748,57 +775,67 @@ export default function App() {
     setPasswordMessage({ type: 'success', text: '비밀번호가 성공적으로 변경되었습니다.' });
   }
 
-  async function handleDeleteAccount() {
-    if (!session?.user?.id) return;
+  function handleDeleteAccount() {
+    if (!session?.user?.id || isDemoMode || deletingAccount) return;
     setAccountMessage({ type: '', text: '' });
-    const roleSummary =
-      ownedBuildings.length > 0
-        ? `현재 보유 중인 건물(${ownedBuildings.length}개)과 연결된 호실·계약·수납·사진·부동산 기록이 함께 삭제되며 복구할 수 없습니다.`
-        : '연결된 업무 대행 권한이 해제되며, 임대인의 건물·호실·수납 데이터는 그대로 유지됩니다.';
-    if (deletingAccount) return;
+    setDeleteDialog({ socialVerified: false });
+  }
 
-    // 확인 문구 입력 + 처리 완료까지 대화상자 유지(중복 실행 방지). 취소 시 아무 것도 하지 않음
-    let deleted = false;
-    await showConfirm({
-      title: '회원탈퇴',
-      message: `정말 회원탈퇴를 진행하시겠습니까?\n\n${roleSummary}`,
-      confirmLabel: '회원탈퇴',
-      tone: 'danger',
-      requireText: '회원탈퇴',
-      requireTextLabel: '탈퇴를 확정하려면 "회원탈퇴"를 정확히 입력해 주세요.',
-      action: async () => {
-        setDeletingAccount(true);
-        // 서버 기능이 DB 탈퇴 후 Storage 사진·PDF까지 정리 (체험 모드는 메모리 데모 클라이언트로만)
-        const { error } = isDemoMode ? await db.rpc('delete_my_account') : await deleteMyAccount(supabase);
-        if (error) {
-          setDeletingAccount(false);
-          setAccountMessage({
-            type: 'error',
-            text: '회원탈퇴 처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.',
-          });
-          // 메뉴(설정)에서 바로 탈퇴를 누른 경우: 마이페이지가 닫혀 있으므로 안내를 따로 띄움
-          if (!showMyPageModal) {
-            showNotice('회원탈퇴 처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'warning' });
-          }
-          return false;
-        }
-        deleted = true;
-        return true;
+  // 소셜 계정 본인 확인: 소셜 로그인 화면으로 이동. 돌아오면 위 useEffect가 탈퇴 창을 이어서 엶
+  async function handleDeleteSocialReauth(provider) {
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: window.location.origin,
+        skipBrowserRedirect: true,
+        queryParams: getReauthQueryParams(provider, session.user.email),
       },
     });
-    if (!deleted) return;
+    if (error || !data?.url) return false;
+    markOAuthPending(provider);
+    markDeleteReauth(session.user);
+    window.location.assign(data.url);
+    return true;
+  }
+
+  // 반환: '' (완료) 또는 오류 코드. 처리 중에는 탈퇴 창을 유지(중복 실행 방지)
+  async function handleConfirmDeleteAccount(password) {
+    if (!session?.user?.id || isDemoMode || deletingAccount) return 'failed';
+    setDeletingAccount(true);
+    let code;
+    try {
+      // 서버 기능이 DB 탈퇴 후 Storage 사진·PDF까지 정리
+      code = deleteDialog?.socialVerified
+        ? toDeleteErrorCode((await deleteMyAccount(supabase)).error)
+        : await deleteWithPassword(createReauthClient, {
+            email: session.user.email,
+            userId: session.user.id,
+            password,
+          });
+    } catch {
+      code = 'failed';
+    }
+    if (code) {
+      setDeletingAccount(false);
+      if (code === 'reauth_required') setDeleteDialog({ socialVerified: false });
+      return code;
+    }
+    clearDeleteReauth();
     await supabase.auth.signOut();
     setDeletingAccount(false);
+    setDeleteDialog(null);
     setShowMyPageModal(false);
     showNotice('회원탈퇴가 완료되었습니다.', { tone: 'success' });
     setSession(null);
+    return '';
   }
 
   // 데이터 내보내기(CSV): 건물 소유자(임대인)만. 대행 중인 남의 건물 호실은 빼고, 내가 소유한 건물 호실만 담음.
   // 체험 모드는 메모리의 샘플 데이터만 사용(Supabase 호출 없음)하고 파일 이름에 '샘플_'을 붙임
   // period: { startYm, endYm } ('YYYY-MM'). 없으면 지금 고른 달 한 달
-  function handleExportPaymentCsv(period) {
-    if (currentRole !== 'owner') {
+  // allOwned: 화면에서 고른 건물과 상관없이 내가 소유한 모든 건물 (탈퇴 전 백업)
+  function handleExportPaymentCsv(period, { allOwned = false } = {}) {
+    if (allOwned ? ownedBuildings.length === 0 : currentRole !== 'owner') {
       showNotice('데이터 내보내기는 건물 소유자(임대인) 계정만 할 수 있습니다.', { tone: 'warning' });
       return false;
     }
@@ -814,14 +851,15 @@ export default function App() {
       return false;
     }
     const ownedIds = new Set(ownedBuildings.map((b) => b.id));
-    const units = buildingScopedUnits.filter((u) => ownedIds.has(u.building_id));
-    const skipped = buildingScopedUnits.length - units.length;
+    const sourceUnits = allOwned ? unitsData : buildingScopedUnits;
+    const units = sourceUnits.filter((u) => ownedIds.has(u.building_id));
+    const skipped = sourceUnits.length - units.length;
     if (units.length === 0) {
       showToast('내보낼 호실이 없습니다.', { tone: 'warning' });
       return false;
     }
     const rows = buildPaymentCsvRows({ units, yearMonths, todayStr });
-    const scopeName = selectedBuildingId === 'all' ? '전체' : activeBuilding?.name || '건물';
+    const scopeName = allOwned || selectedBuildingId === 'all' ? '전체' : activeBuilding?.name || '건물';
     const filename = buildPaymentCsvFilename({ scopeName, startYm, endYm, isSample: isDemoMode });
     try {
       downloadCsvFile(filename, toCsv(rows));
@@ -839,6 +877,15 @@ export default function App() {
       }`
     );
     return true;
+  }
+
+  // 탈퇴 전 백업: 이번 달까지 최근 24개월 (한 번에 내보낼 수 있는 최대 기간)
+  function handleExportBackupCsv() {
+    const start = shiftYearMonth(todayYear, todayMonth, 1 - CSV_MAX_MONTHS);
+    handleExportPaymentCsv(
+      { startYm: formatYearMonth(start.year, start.month), endYm: formatYearMonth(todayYear, todayMonth) },
+      { allOwned: true }
+    );
   }
 
   function handleShiftMonth(delta) {
@@ -2472,6 +2519,18 @@ export default function App() {
         onChangePassword={handleChangePassword}
         onDeleteAccount={handleDeleteAccount}
       />
+
+      {deleteDialog && session?.user && (
+        <DeleteAccountModal
+          ownedBuildingsCount={ownedBuildings.length}
+          methods={getReauthMethods(session.user)}
+          socialVerified={deleteDialog.socialVerified}
+          onExportCsv={handleExportBackupCsv}
+          onSocialReauth={handleDeleteSocialReauth}
+          onDelete={handleConfirmDeleteAccount}
+          onClose={() => setDeleteDialog(null)}
+        />
+      )}
 
       <MembersModal
         showMembersModal={showMembersModal}
