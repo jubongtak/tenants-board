@@ -4,8 +4,10 @@ import { BUSINESS_INFO } from '../../data/businessInfo';
 
 // 이용약관·개인정보 처리방침 본문 (창과 /terms·/privacy 페이지가 함께 사용)
 // 근거: 개인정보 보호법 제30조①(처리방침 필수 항목), 제28조의8(국외 이전), 제26조(위탁·재위탁), 제24조의2(주민등록번호)
-export const LEGAL_EFFECTIVE_DATE = '2026년 12월 25일';
-const PREVIOUS_EFFECTIVE_DATE = '2026년 12월 17일';
+export const LEGAL_DATES = {
+  terms: { effective: '2026년 12월 25일', previous: '2026년 12월 17일' },
+  privacy: { effective: '2027년 1월 1일', previous: '2026년 12월 25일' },
+};
 
 const H = ({ children }) => <h3 className="font-extrabold text-slate-900 text-[15px]">{children}</h3>;
 const Section = ({ children }) => <section className="space-y-1.5">{children}</section>;
@@ -91,7 +93,7 @@ function TermsContent() {
       <Section>
         <H>부칙</H>
         <p>
-          이 약관은 {LEGAL_EFFECTIVE_DATE}부터 시행합니다. (이전 시행일: {PREVIOUS_EFFECTIVE_DATE})
+          이 약관은 {LEGAL_DATES.terms.effective}부터 시행합니다. (이전 시행일: {LEGAL_DATES.terms.previous})
         </p>
       </Section>
     </>
@@ -131,6 +133,9 @@ function PrivacyContent() {
           </li>
           <li>
             <strong>서비스 이용 과정에서 생성되는 정보:</strong> 접속·인증 기록, 대리인 연결 정보
+          </li>
+          <li>
+            <strong>기능 이용 기록:</strong> 앱 열기, 호실 등록, 입금 기록 등 사용한 기능의 이름과 사용 시각을 계정 식별값과 함께 기록합니다. 금액, 임차인 정보, 문자 내용은 이 기록에 담지 않습니다.
           </li>
           <li>
             서비스는 <strong>주민등록번호를 수집하지 않으며</strong> 입력란도 두지 않습니다. 계약서 사진에 주민등록번호가 보이면 가린 뒤 올려 주세요.
@@ -215,6 +220,7 @@ function PrivacyContent() {
         <ul className="list-disc pl-5 space-y-1">
           <li>서비스는 광고·방문 분석용 쿠키를 사용하지 않습니다.</li>
           <li>로그인 유지와 화면 설정(테마, 보기 방식, 알림 설정, 마지막 활동 시각, 읽은 업데이트 소식, 소셜 로그인 진행 상태)을 위해 브라우저 저장소(localStorage)를 사용합니다.</li>
+          <li>앱 열기 기록을 하루 한 번만 남기기 위해, 마지막으로 기록한 날짜를 브라우저 저장소(localStorage)에 계정별로 저장합니다.</li>
           <li>거부 방법: 브라우저 설정에서 이 사이트의 저장 데이터를 지울 수 있습니다. 이 경우 로그인이 풀리고 화면 설정이 초기화됩니다.</li>
         </ul>
       </Section>
@@ -231,7 +237,7 @@ function PrivacyContent() {
       <Section>
         <H>12. 개인정보 처리방침의 변경</H>
         <p>
-          이 개인정보 처리방침은 {LEGAL_EFFECTIVE_DATE}부터 적용되며, 내용이 바뀌는 경우 시행 전에 화면 또는 공지를 통해 알립니다. (이전 시행일: {PREVIOUS_EFFECTIVE_DATE})
+          이 개인정보 처리방침은 {LEGAL_DATES.privacy.effective}부터 적용되며, 내용이 바뀌는 경우 시행 전에 화면 또는 공지를 통해 알립니다. (이전 시행일: {LEGAL_DATES.privacy.previous})
         </p>
       </Section>
     </>
