@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { APP_NAME } from '../lib/supabase';
 import { db } from '../lib/dataClient';
+import { EVENTS, trackEvent } from '../lib/trackEvent';
 import useNotificationAcks from './useNotificationAcks';
 import { showNotice, showConfirm } from '../utils/appDialog';
 import {
@@ -1020,16 +1021,20 @@ export default function useBillingAndDashboard({
 
     setBulkProcessing(true);
     let doneCount = 0;
+    let savedAny = false;
     for (const item of unpaidItems) {
       const payment = await ensurePaymentRecord(item);
       if (payment) {
-        const { error } = await db
+        // count: 조회 전용 건물은 오류 없이 0건 저장되므로, 이벤트는 실제로 바뀐 행이 있을 때만 보냄
+        const { error, count } = await db
           .from('rent_invoices_payments')
-          .update({ is_paid: true, paid_date: todayStr, paid_amount: payment.total_amount })
+          .update({ is_paid: true, paid_date: todayStr, paid_amount: payment.total_amount }, { count: 'exact' })
           .eq('id', payment.id);
         if (!error) doneCount += 1;
+        if (!error && count > 0) savedAny = true;
       }
     }
+    if (savedAny) trackEvent(EVENTS.PAYMENT_RECORDED);
     setBulkProcessing(false);
     setBulkPaidPreview(null);
     await fetchDashboardData();
@@ -1251,12 +1256,14 @@ export default function useBillingAndDashboard({
       const targetUnitId = paymentModalItem.id;
       const targetUnitNo = paymentModalItem.unit_no;
 
-      const { error } = await db
+      const { error, count } = await db
         .from('rent_invoices_payments')
-        .update({ is_paid: isFullyPaid, paid_date: paidDateInput, paid_amount: finalPaidAmount })
+        .update({ is_paid: isFullyPaid, paid_date: paidDateInput, paid_amount: finalPaidAmount }, { count: 'exact' })
         .eq('id', currentPayment.id);
 
       setSavingPayment(false);
+      // 이미 입금완료인 기록의 '수정 저장'은 새 입금 기록이 아니므로 제외
+      if (!error && count > 0 && !currentPayment.is_paid) trackEvent(EVENTS.PAYMENT_RECORDED);
       if (!error) {
         setPaymentModalItem(null);
         const refreshedUnits = await fetchDashboardData();
@@ -1302,7 +1309,9 @@ export default function useBillingAndDashboard({
   const copyText = useCallback(
     (label, text) => {
       if (!text) return;
-      navigator.clipboard.writeText(String(text));
+      const copied = navigator.clipboard.writeText(String(text));
+      // 발행 정보 전체 복사만 집계 (사업자등록번호만 복사한 경우는 제외)
+      if (label === 'all') copied.then(() => trackEvent(EVENTS.INVOICE_INFO_COPIED));
       setCopiedField(label);
       if (label !== 'all') {
         showToast('클립보드에 복사되었습니다.');
@@ -1402,6 +1411,7 @@ export default function useBillingAndDashboard({
     };
 
     let error = null;
+    let savedCount = 0;
     if (selectedInvoiceItem.currentPayment.isDraft) {
       // 미래 달 임시 청구값: 저장을 확정한 지금 처음으로 행 생성 (발행 정보 포함, INSERT 1회)
       const draftRow = { ...selectedInvoiceItem.currentPayment };
@@ -1414,6 +1424,7 @@ export default function useBillingAndDashboard({
         .select()
         .single());
       if (!error && insertedRow) {
+        savedCount = 1;
         const lease = selectedInvoiceItem.activeLease;
         await copyLeaseFeeItemsToPayments([insertedRow], { [lease?.id]: getNewMonthFeeItems(lease?.lease_fee_items) });
       }
@@ -1439,13 +1450,15 @@ export default function useBillingAndDashboard({
         return;
       }
     } else {
-      ({ error } = await db
+      ({ error, count: savedCount } = await db
         .from('rent_invoices_payments')
-        .update(issuedFields)
+        .update(issuedFields, { count: 'exact' })
         .eq('id', selectedInvoiceItem.currentPayment.id));
     }
 
     setSubmitting(false);
+    // '발행일 수정 저장'은 새 발행 기록이 아니므로 제외
+    if (!error && savedCount > 0 && !alreadyIssued) trackEvent(EVENTS.INVOICE_MARKED_ISSUED);
     if (!error) {
       setSelectedInvoiceItem(null);
       await fetchDashboardData();

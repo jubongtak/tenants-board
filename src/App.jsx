@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import { db, enableDemoMode, disableDemoMode } from './lib/dataClient';
+import { EVENTS, trackEvent, trackAppOpen } from './lib/trackEvent';
 import { deleteMyAccount } from './utils/accountDeletion';
 import { DEMO_SESSION } from './demo/demoSampleData';
 import {
@@ -574,6 +575,12 @@ export default function App() {
     };
   }, [session?.user?.id]);
 
+  // 베타 지표: 로그인 상태로 앱 진입 (하루 1회). 비밀번호 재설정·자동 로그아웃 중인 진입은 제외
+  useEffect(() => {
+    if (isDemoMode || isPasswordResetLanding || isLoggingOutIdleRef.current) return;
+    trackAppOpen(session?.user?.id);
+  }, [isDemoMode, isPasswordResetLanding, session?.user?.id]);
+
   const fetchProfile = useCallback(async (userId) => {
     if (!userId) return;
     const { data } = await db
@@ -829,6 +836,7 @@ export default function App() {
       showNotice('파일을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.', { tone: 'warning' });
       return false;
     }
+    trackEvent(EVENTS.CSV_EXPORTED);
     const periodLabel =
       yearMonths.length === 1
         ? formatYearMonthLabel(startYm)
@@ -1306,7 +1314,7 @@ export default function App() {
     ) {
       return;
     }
-    navigator.clipboard.writeText(smsBody);
+    navigator.clipboard.writeText(smsBody).then(() => trackEvent(EVENTS.SMS_COPIED));
     setSmsCopied(true);
     showToast(`${smsModalItem?.unit_no || ''} 안내 문구가 복사되었습니다.`);
     setTimeout(() => setSmsCopied(false), 1600);
@@ -1516,6 +1524,8 @@ export default function App() {
       }
     }
 
+    // 이미 있는 공실에 계약만 붙인 경우는 호실 등록이 아니므로 제외
+    if (!existingUnitId) trackEvent(EVENTS.UNIT_CREATED);
     setSavingNewUnit(false);
     setShowAddUnitModal(false);
     setIsOnboardingUnitFlow(false);
