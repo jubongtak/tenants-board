@@ -55,6 +55,7 @@
 
 ## 다음 할 일
 28. **[QA 검수 대기 · main 미병합] 처리방침 변경 사전 안내** (2026-12-29, `claude/privacy-notice`, 기준 `95bb09a`, DB·앱 로직 변경 없음)
+   - Preview: `https://tenants-board-3uus4g907-jubongtak.vercel.app` (`0e57b98`, 이후 커밋은 문서만)
    - 사용자 결정(2026-12-29): 안내를 먼저 배포하고 이벤트 전송은 시행일에 따로 병합. 새 시행일은 2027년 1월 1일
    - 처리방침 2항(기능 이용 기록)·10항(하루 1회 표시용 localStorage) 한 줄씩 추가, 업데이트 소식(`CHANGELOG_HIGHLIGHTS`) 한 건
    - 시행일을 약관과 처리방침으로 분리(`LEGAL_DATES`). 약관은 2026년 12월 25일 그대로
