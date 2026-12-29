@@ -6,7 +6,7 @@
 
 ## 최종 갱신
 - 2026-12-29 / 클라우드 세션 / 개발 본부
-  - `claude/adoring-lamport-8p9fqy`(`claude/delete-account-reauth` `4532249` 포함 + 결함 보완): 회원탈퇴 재인증·백업 안내(P1). **main 미병합, QA 검수 대기. 서버 기능·SQL은 미배포(승인 필요)** (다음 할 일 30번)
+  - `claude/adoring-lamport-8p9fqy`(`claude/delete-account-reauth` `4532249` 포함 + 결함 보완): 회원탈퇴 재인증·백업 안내(P1). **QA 조건부 병합 가능(`2542b66`), main 미병합. 병합·서버 기능 배포·SQL은 승인 대기** (다음 할 일 30번)
 - 2026-12-29 / 클라우드 세션 / 개발 본부
   - `claude/handoff-security-record`: 보안 P0·P1 기록을 실제 상태로 정정(문서만). 운영 DB에는 이미 적용돼 있었으나 그 기록이 미병합 브랜치 `claude/relaxed-ride-vjxnjj`(`47b9cc6`·`b1989f0`)에만 있었음 (다음 할 일 14번)
 - 2026-12-29 / 클라우드 세션 / 개발 본부
@@ -53,8 +53,13 @@
 ---
 
 ## 다음 할 일
-30. **[QA 검수 대기 · main 미병합 · 서버 적용 승인 필요] 회원탈퇴 재인증·백업 안내(P1)** (2026-12-29, `claude/adoring-lamport-8p9fqy`, 기준 `95bb09a`)
+30. **[QA 조건부 병합 가능 · main 미병합 · 병합과 서버 적용 승인 대기] 회원탈퇴 재인증·백업 안내(P1)** (2026-12-29, `claude/adoring-lamport-8p9fqy`, 기준 `95bb09a`)
    - **QA·병합 대상은 `claude/adoring-lamport-8p9fqy` 하나.** `claude/delete-account-reauth`(`4532249`)는 그 안에 모두 들어 있어 따로 병합하지 않음
+   - QA 판정(`2542b66`, Preview `https://tenants-board-652j8hodg-jubongtak.vercel.app`): 체험 모드 범위 PASS(Supabase 0건), 조건부 병합 가능
+   - PM 결정: Google 강제 재인증 불가 한계는 베타 단계에서 수용(다시 묻지 않음)
+   - 병합 순서(PM): ① `claude/privacy-notice`(2027-01-01 전 필수) → ② `claude/signup-modal-scroll`(P0) → ③ 이 브랜치 → ④ `claude/festive-cerf-p5wpit`(2027-01-01 이후). 각각 승인 후 진행
+   - 병합 주의: 이 순서로 합친 모의본은 단계마다 빌드 성공, 마지막에 테스트 110개 통과. 충돌은 `HANDOFF.md`(②③④)와 `changelog.js`(③④)뿐. `changelog.js`는 양쪽을 그대로 이어 붙이면 문법이 깨져 빌드가 실패하므로 항목마다 `{ }`를 나눠 모두 남길 것
+   - QA 미확인 항목 중 개발 본부 로컬 확인(가짜 서버 응답): 320·390·768px, 콘솔 오류(체험 모드 0건), 비밀번호 오입력·5회 잠금, 소셜 왕복, 서버 403·500. **실계정·실기기로는 여전히 미확인**
    - 보완: ① 건물 불러오기에 실패하면 소유자에게도 "임대인 데이터는 유지"로 잘못 안내한 채 탈퇴할 수 있던 문제 → 탈퇴 차단, 다시 불러오기 ② 소셜 재로그인 판정을 마지막 로그인 시각에서 토큰의 `session_id` 변경으로 교체(다른 기기 로그인으로 잘못 통과하는 경우 방지) ③ CSV에 끝난 계약이 없다는 안내 ④ tabular-nums
    - 가짜 서버 응답 브라우저 점검 38개 통과(이메일·소셜 3종 성공·실패, 서버 403·500, 체험 모드 0건, 320~1280px)
    - 이전 상태: 로그인된 기기에서 '회원탈퇴' 문구만 입력하면 탈퇴됨. 서버(`delete-account`, `delete_my_account()`)도 로그인 토큰만 확인
