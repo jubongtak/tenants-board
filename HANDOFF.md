@@ -54,6 +54,7 @@
 
 ## 다음 할 일
 27. **[QA 검수 대기 · main 미병합] 베타 지표용 이벤트 전송** (2026-12-29, `claude/festive-cerf-p5wpit`, 기준 `95bb09a`, DB·RLS 변경 없음)
+   - Preview: `https://tenants-board-bfaewtqa4-jubongtak.vercel.app` (`6df6372`, 이후 커밋은 문서만)
    - 헬퍼 `src/lib/trackEvent.js`: `usage_events`에 `event_name` 하나만 INSERT. `.select()` 금지(SELECT 권한 없음). 체험 모드·비로그인 요청 0건, 실패는 조용히 무시
    - `app_open`은 서울 날짜로 계정별 하루 1회(localStorage `imdaecheck_app_open_date_v1:<계정 id>`)
    - `payment_recorded`·`invoice_marked_issued`는 실제로 바뀐 행이 1건 이상일 때만 보냄(조회 전용 건물은 오류 없이 0건 저장되므로 UPDATE에 `count: 'exact'` 추가)
