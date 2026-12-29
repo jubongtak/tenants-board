@@ -62,6 +62,7 @@ export default function useBillingAndDashboard({
   const [unitsData, setUnitsData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false); // 건물·호실을 못 불러옴 (건물이 없는 것과 구분)
 
   const [bulkProcessing, setBulkProcessing] = useState(false);
   const [bulkPaidPreview, setBulkPaidPreview] = useState(null);
@@ -219,6 +220,7 @@ export default function useBillingAndDashboard({
       setUnitsData(formatted);
     }
 
+    setLoadFailed(Boolean(buildingsRes.error || unitsRes.error));
     setHasLoadedOnce(true);
     setLoading(false);
     return formatted;
@@ -1512,6 +1514,7 @@ export default function useBillingAndDashboard({
     loading,
     setLoading,
     hasLoadedOnce,
+    loadFailed,
     fetchDashboardData,
     resetDashboardState,
     activeBuilding,

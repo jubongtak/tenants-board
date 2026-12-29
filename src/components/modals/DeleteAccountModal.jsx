@@ -19,6 +19,8 @@ const ERROR_TEXT = {
 // 회원탈퇴: 삭제 범위 안내 → 백업 → 본인 확인(비밀번호 또는 소셜 재로그인) → 문구 입력 → 탈퇴
 export default function DeleteAccountModal({
   ownedBuildingsCount,
+  dataStatus, // 'loading' | 'failed' | 'ready': 삭제 범위를 정확히 보여 줄 수 있을 때만 탈퇴 가능
+  onReload,
   methods,
   socialVerified,
   onExportCsv,
@@ -34,7 +36,8 @@ export default function DeleteAccountModal({
   const [error, setError] = useState('');
 
   const textMatches = typed.trim() === CONFIRM_TEXT;
-  const canDelete = !busy && textMatches && (socialVerified || (methods.password && Boolean(password)));
+  const dataReady = dataStatus === 'ready';
+  const canDelete = !busy && dataReady && textMatches && (socialVerified || (methods.password && Boolean(password)));
   const googleMayBeBlocked = methods.social.includes('google') && Boolean(detectInAppBrowser());
 
   async function handleSubmit(e) {
@@ -70,7 +73,7 @@ export default function DeleteAccountModal({
         aria-describedby="delete-account-scope"
         aria-busy={busy || undefined}
         onSubmit={handleSubmit}
-        className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] max-h-[92dvh] overflow-y-auto overscroll-contain text-[15px] text-slate-700 break-keep"
+        className="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 space-y-4 max-h-[92vh] max-h-[92dvh] overflow-y-auto overscroll-contain text-[15px] text-slate-700 break-keep tabular-nums"
       >
         <DialogKeyboard dialogRef={dialogRef} onEscape={onClose} busy={busy} initialFocusRef={titleRef} />
 
@@ -87,7 +90,23 @@ export default function DeleteAccountModal({
         </div>
 
         <div id="delete-account-scope" className="space-y-2 leading-relaxed">
-          {ownedBuildingsCount > 0 ? (
+          {dataStatus === 'failed' ? (
+            <>
+              <p role="alert">
+                건물 정보를 불러오지 못해 삭제되는 범위를 확인할 수 없습니다. 다시 불러온 뒤 탈퇴를 진행해 주세요.
+              </p>
+              <button
+                type="button"
+                onClick={onReload}
+                disabled={busy}
+                className="w-full min-h-[44px] px-3 py-2.5 bg-white hover:bg-slate-100 disabled:opacity-50 border border-slate-300 text-slate-800 font-bold rounded-xl transition"
+              >
+                다시 불러오기
+              </button>
+            </>
+          ) : !dataReady ? (
+            <p role="status">삭제되는 범위를 확인하고 있습니다.</p>
+          ) : ownedBuildingsCount > 0 ? (
             <>
               <p>
                 현재 보유 중인 건물({ownedBuildingsCount}개)과 아래 기록이 함께 삭제되며{' '}
@@ -110,7 +129,7 @@ export default function DeleteAccountModal({
           )}
         </div>
 
-        {ownedBuildingsCount > 0 && (
+        {dataReady && ownedBuildingsCount > 0 && (
           <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-2">
             <p className="font-bold text-slate-900">먼저 백업해 두세요</p>
             <button
@@ -123,7 +142,8 @@ export default function DeleteAccountModal({
               최근 24개월 수납 내역 받기 (CSV)
             </button>
             <p className="text-[13px] text-slate-500">
-              계약서와 현장 사진은 담기지 않으니 호실 화면에서 따로 저장해 주세요. 더 이전 기간은 ☰ 메뉴의
+              현재 계약 기준이라 끝난 계약의 기록은 담기지 않습니다. 계약서와 현장 사진도 호실 화면에서 따로 저장해
+              주세요. 더 이전 기간은 ☰ 메뉴의
               데이터 내보내기에서 받을 수 있습니다.
             </p>
           </div>

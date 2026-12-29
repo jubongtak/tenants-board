@@ -78,13 +78,20 @@ test('소셜 확인: 같은 계정으로 새로 로그인하고 10분 안에 돌
   const store = new Map();
   globalThis.window = { sessionStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) } };
   try {
-    const before = { id: 'u1', last_sign_in_at: 'A' };
-    const after = { id: 'u1', last_sign_in_at: 'B' };
-    const run = (user, now) => { markDeleteReauth(before); return takeDeleteReauth(user, now); };
+    // 서명은 화면에서 확인하지 않으므로 가짜 토큰으로 충분 (session_id만 읽음)
+    const login = (id, sid, extra = {}) => ({
+      user: { id },
+      access_token: `h.${Buffer.from(JSON.stringify({ session_id: sid, ...extra })).toString('base64url')}.s`,
+    });
+    const before = login('u1', 'A');
+    const after = login('u1', 'B');
+    const run = (session, now) => { markDeleteReauth(before); return takeDeleteReauth(session, now); };
     assert.equal(run(after), 'verified');
     assert.equal(takeDeleteReauth(after), '');
     assert.equal(run(before), 'not_verified');
-    assert.equal(run({ id: 'u2', last_sign_in_at: 'B' }), 'other_account');
+    assert.equal(run(login('u1', 'A', { iat: 999 })), 'not_verified'); // 토큰만 갱신됨
+    assert.equal(run({ user: { id: 'u1' }, access_token: 'broken' }), 'not_verified');
+    assert.equal(run(login('u2', 'B')), 'other_account');
     assert.equal(run(after, Date.now() + 11 * 60_000), '');
   } finally {
     delete globalThis.window;

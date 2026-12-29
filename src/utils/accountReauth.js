@@ -58,11 +58,21 @@ export function getReauthQueryParams(provider, email) {
   return { auth_type: 'reauthenticate' }; // 네이버
 }
 
-export function markDeleteReauth(user) {
+// 로그인 토큰의 session_id. 새로 로그인하면 바뀌고, 토큰이 자동 갱신될 때는 그대로임 (읽을 수 없으면 '')
+function readSessionId(session) {
+  try {
+    const payload = session.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(payload)).session_id || '';
+  } catch {
+    return '';
+  }
+}
+
+export function markDeleteReauth(session) {
   try {
     window.sessionStorage.setItem(
       PENDING_KEY,
-      JSON.stringify({ userId: user.id, lastSignInAt: user.last_sign_in_at, at: Date.now() })
+      JSON.stringify({ userId: session.user.id, sessionId: readSessionId(session), at: Date.now() })
     );
   } catch {
     // 저장 불가 환경: 돌아온 뒤 탈퇴 창이 이어서 열리지 않음 (탈퇴는 진행되지 않음)
@@ -78,7 +88,7 @@ export function clearDeleteReauth() {
 }
 
 // 소셜 로그인에서 돌아왔을 때 한 번만 읽음: 'verified' | 'other_account' | 'not_verified' | ''
-export function takeDeleteReauth(user, now = Date.now()) {
+export function takeDeleteReauth(session, now = Date.now()) {
   let pending = null;
   try {
     pending = JSON.parse(window.sessionStorage.getItem(PENDING_KEY));
@@ -87,6 +97,7 @@ export function takeDeleteReauth(user, now = Date.now()) {
   }
   clearDeleteReauth();
   if (!pending || now - pending.at > PENDING_TTL_MS) return '';
-  if (pending.userId !== user.id) return 'other_account';
-  return user.last_sign_in_at !== pending.lastSignInAt ? 'verified' : 'not_verified';
+  if (pending.userId !== session.user.id) return 'other_account';
+  const sessionId = readSessionId(session);
+  return pending.sessionId && sessionId && sessionId !== pending.sessionId ? 'verified' : 'not_verified';
 }

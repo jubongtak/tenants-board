@@ -301,6 +301,7 @@ export default function App() {
     loading,
     setLoading,
     hasLoadedOnce,
+    loadFailed,
     fetchDashboardData,
     resetDashboardState,
     activeBuilding,
@@ -462,7 +463,7 @@ export default function App() {
     setDeleteDialog(null); // 로그아웃·계정 변경 시 탈퇴 창을 이어서 열지 않음
     if (!session?.user) return;
     // 탈퇴 본인 확인으로 소셜 로그인을 다녀온 경우: 같은 계정으로 다시 로그인했을 때만 탈퇴 창을 이어서 엶
-    const result = takeDeleteReauth(session.user);
+    const result = takeDeleteReauth(session);
     if (result === 'verified') {
       setDeleteDialog({ socialVerified: true });
     } else if (result === 'other_account') {
@@ -793,7 +794,7 @@ export default function App() {
     });
     if (error || !data?.url) return false;
     markOAuthPending(provider);
-    markDeleteReauth(session.user);
+    markDeleteReauth(session);
     window.location.assign(data.url);
     return true;
   }
@@ -2523,6 +2524,8 @@ export default function App() {
       {deleteDialog && session?.user && (
         <DeleteAccountModal
           ownedBuildingsCount={ownedBuildings.length}
+          dataStatus={loading ? 'loading' : loadFailed ? 'failed' : 'ready'}
+          onReload={fetchDashboardData}
           methods={getReauthMethods(session.user)}
           socialVerified={deleteDialog.socialVerified}
           onExportCsv={handleExportBackupCsv}
