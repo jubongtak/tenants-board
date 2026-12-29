@@ -336,6 +336,14 @@
    - 그다음: 관리비 항목별 명세 DB 스키마 제안 → 초안 `supabase/drafts/20261226_maintenance_fee_items.sql`(적용 안 함, PM 결정 Q1~Q3 필요)
 4. 유료 결제 시작 전: 전자상거래법 거래 기록 보존 기간을 처리방침에 추가
 
+31. **[QA 대기 · main 미병합] 간편 로그인 신규 가입 약관 동의(P1)** `claude/social-consent-gate`
+   - 이전: 동의 시각·버전이 DB·user_metadata 어디에도 저장되지 않았음. 로그인 탭 간편 로그인은 "동의한 것으로 봅니다" 문구로 대신함
+   - 새 계정(2026-12-30 00:00 KST 이후 생성 + 동의 기록 없음)은 대시보드 전에 동의 화면 1회. 동의 전에는 데이터 조회·저장 0건
+   - 기록: `user_metadata.policy_consent`(시각·이용약관 시행일·처리방침 시행일). 이메일 가입도 같은 기록을 남김. DB 변경 없음
+   - 기존 가입자는 그대로 이용. 재동의 여부는 PM 결정 (`src/utils/policyConsent.js`의 `CONSENT_REQUIRED_FROM`)
+   - 선택: `supabase/drafts/20261230_policy_consents.sql`(서버 시각 보관, **미적용·승인 대기**). 로컬 시험 DB에서 적용 전·후·되돌림 확인
+   - `claude/festive-cerf-p5wpit` 병합 때: 앱 열기 이벤트(`trackAppOpen`)가 동의 전에 전송되지 않도록 `isConsentPending` 조건 추가 필요
+
 ## 열린 이어받기
 
 ### [핸드오프] 개발 본부 → QA 검수 (네이버 로그인 A안 · 배포 전 Preview 확인)

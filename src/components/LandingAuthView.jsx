@@ -965,7 +965,7 @@ export default function LandingAuthView({
                 </div>
                 {authMode === 'login' && (
                   <p className="text-[13px] text-slate-500 leading-snug">
-                    소셜 계정으로 처음 이용하시면 이용약관 및 개인정보 처리방침에 동의한 것으로 봅니다.
+                    처음 이용하시면 자동으로 계정이 생성됩니다.
                   </p>
                 )}
                 <div className="flex items-center gap-2 text-[13px] text-slate-500">

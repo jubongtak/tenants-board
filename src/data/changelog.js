@@ -4,6 +4,13 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-29-social-consent-gate',
+    date: '2026-12-29',
+    tag: '개선',
+    title: '간편 로그인으로 처음 시작할 때 약관 동의를 받아요',
+    items: ['구글·네이버·카카오로 처음 가입하면 이용약관과 개인정보 처리방침을 확인하고 동의한 뒤 시작해요.'],
+  },
+  {
     id: '2026-12-29-delete-account-reauth',
     date: '2026-12-29',
     tag: '개선',

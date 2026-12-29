@@ -50,12 +50,15 @@ import {
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
 import { readOAuthReturnError, clearOAuthPending, markOAuthPending } from './utils/oauth';
+import { buildPolicyConsent, needsPolicyConsent } from './utils/policyConsent';
+import { LEGAL_DATES } from './components/legal/LegalContent';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUserSettings, { formatBankAccountText } from './hooks/useUserSettings';
 import useUnitDetailModal from './hooks/useUnitDetailModal';
 import LandingAuthView from './components/LandingAuthView';
 import PasswordInput from './components/PasswordInput';
 import useBackLayer from './hooks/useBackLayer';
+import PolicyConsentGate from './components/PolicyConsentGate';
 import LoginLoadingScreen from './components/LoginLoadingScreen';
 import HeaderBar from './components/HeaderBar';
 import BuildingToolbar from './components/BuildingToolbar';
@@ -145,7 +148,9 @@ export default function App() {
   const [oauthReturnError] = useState(readOAuthReturnError);
   const [openAuthOnLanding, setOpenAuthOnLanding] = useState(Boolean(oauthReturnError));
   // 데이터 훅에는 데모 중에만 가상 세션을 전달. 인증·프로필·계정 기능은 실제 session만 사용
-  const dataSession = isDemoMode ? DEMO_SESSION : session;
+  // 필수 동의 전인 새 계정은 데이터 조회·저장이 없도록 로그인 전과 같게 둠
+  const isConsentPending = needsPolicyConsent(session?.user);
+  const dataSession = isDemoMode ? DEMO_SESSION : isConsentPending ? null : session;
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -622,7 +627,7 @@ export default function App() {
       setLoading(false);
       return;
     }
-    if (session?.user?.id) {
+    if (session?.user?.id && !isConsentPending) {
       fetchProfile(session.user.id);
       fetchDashboardData();
     } else {
@@ -633,6 +638,7 @@ export default function App() {
     isDemoMode,
     isPasswordResetLanding,
     session?.user?.id,
+    isConsentPending,
     fetchProfile,
     fetchDashboardData,
     resetAccountScopedState,
@@ -952,7 +958,8 @@ export default function App() {
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo },
+        // 가입 창의 필수 동의 칸(required)을 체크해야 제출되므로 동의 기록을 함께 저장
+        options: { emailRedirectTo, data: buildPolicyConsent(LEGAL_DATES) },
       });
       setAuthSubmitting(false);
       if (error) {
@@ -1984,6 +1991,10 @@ export default function App() {
         onSubmit={handleAuthSubmit}
       />
     );
+  }
+
+  if (isConsentPending && !isDemoMode) {
+    return <PolicyConsentGate key={session.user.id} accountEmail={session.user.email || ''} />;
   }
 
   if (session && !hasLoadedOnce && loading) {
