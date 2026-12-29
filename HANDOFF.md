@@ -6,7 +6,7 @@
 
 ## 최종 갱신
 - 2026-12-29 / 클라우드 세션 / 개발 본부
-  - `claude/festive-cerf-p5wpit`: 베타 지표용 이벤트 전송 코드. **main 미병합, QA 검수 대기** (다음 할 일 27번)
+  - `claude/festive-cerf-p5wpit`: 베타 지표용 이벤트 전송 코드. Preview QA(`6df6372`) PASS, 처리방침 문구 추가. **main 미병합, 병합 승인 대기** (다음 할 일 27번)
 - 2026-12-29 / 클라우드 세션 / 개발 본부
   - `claude/handoff-security-record`: 보안 P0·P1 기록을 실제 상태로 정정(문서만). 운영 DB에는 이미 적용돼 있었으나 그 기록이 미병합 브랜치 `claude/relaxed-ride-vjxnjj`(`47b9cc6`·`b1989f0`)에만 있었음 (다음 할 일 14번)
 - 2026-12-29 / 클라우드 세션 / 개발 본부
@@ -53,7 +53,7 @@
 ---
 
 ## 다음 할 일
-27. **[QA 검수 대기 · main 미병합] 베타 지표용 이벤트 전송** (2026-12-29, `claude/festive-cerf-p5wpit`, 기준 `95bb09a`, DB·RLS 변경 없음)
+27. **[Preview QA PASS · 병합 승인 대기 · main 미병합] 베타 지표용 이벤트 전송** (2026-12-29, `claude/festive-cerf-p5wpit`, 기준 `95bb09a`, DB·RLS 변경 없음)
    - Preview: `https://tenants-board-bfaewtqa4-jubongtak.vercel.app` (`6df6372`, 이후 커밋은 문서만)
    - 헬퍼 `src/lib/trackEvent.js`: `usage_events`에 `event_name` 하나만 INSERT. `.select()` 금지(SELECT 권한 없음). 체험 모드·비로그인 요청 0건, 실패는 조용히 무시
    - `app_open`은 서울 날짜로 계정별 하루 1회(localStorage `imdaecheck_app_open_date_v1:<계정 id>`)
@@ -62,7 +62,11 @@
    - `feedback_opened`는 이름만 예약. 설문 링크가 정해지면 버튼 추가
    - 자체 검증: 빌드·테스트 102개 통과(95 → 102), lint 오류 0. 로컬 브라우저에서 체험 모드 Supabase 0건, 가짜 서버 로그인 상태로 이벤트 8종 전송 확인
    - 미확인: 운영 DB에 실제로 쌓이는지(실계정), 실기기 문자 앱, 실제 조회 전용 계정
-   - **병합 전 결정 필요**: 처리방침 '서비스 이용 과정에서 생성되는 정보'(접속·인증 기록, 대리인 연결 정보)와 자동 수집 항목에 기능 이용 기록이 없음. 문구 추가 여부는 사용자 결정
+   - Preview QA(`6df6372`, 2026-12-29 사용자 전달): 문자 복사·개별 입금·계산서 복사와 발행 기록·일괄 입금·CSV·호실 등록 6가지와 체험 모드 Supabase 0건 PASS
+     - 메모(경미): 입금·계산서 창을 닫은 뒤 원래 버튼이 상태 변화로 바뀌면 포커스가 ☰로 감
+   - 집계 제외 기준은 지금 그대로 유지(PM 추천)
+   - 처리방침 2항(기능 이용 기록)·10항(하루 1회 표시용 localStorage)에 한 줄씩 추가(PM 추천). 이 문구는 QA 뒤에 추가되어 Preview 확인 전
+   - **병합 전 결정 필요**: 처리방침 시행일(현재 2026년 12월 25일, 약관과 같은 값을 씀)과 사전 안내 방법. 12항에 '내용이 바뀌는 경우 시행 전에 화면 또는 공지로 알린다'고 적혀 있음
 26. **[main 병합 `de9b025` · 사후 확인 필요] 외부 평가 통합 P0·P1, 확정 정책 3건** (2026-12-29, `claude/jolly-mendel-hv5ewu`, DB·계산식 변경 없음)
    - Preview: `https://tenants-board-gpg6wa0fw-jubongtak.vercel.app`
    - ①A 지난 달 일괄 생성: 대상 호실 수·총액·납부일 미리보기, 소급 사유 필수. 사유를 남길 컬럼이 없어 **저장하지 않으며** 창에도 그렇게 안내
