@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, FileText, Shield } from 'lucide-react';
 import { APP_NAME } from '../../lib/appName';
 import useBackLayer from '../../hooks/useBackLayer';
-import LegalContent, { LEGAL_EFFECTIVE_DATE } from '../legal/LegalContent';
+import LegalContent, { LEGAL_DATES } from '../legal/LegalContent';
 
 export default function PolicyModal({
   isOpen,
@@ -48,7 +48,7 @@ export default function PolicyModal({
             <h2 className="text-lg font-extrabold text-slate-900">
               {activeTab === 'terms' ? '이용약관' : '개인정보 처리방침'}
             </h2>
-            <p className="text-[13px] text-slate-500 mt-0.5">시행일: {LEGAL_EFFECTIVE_DATE}</p>
+            <p className="text-[13px] text-slate-500 mt-0.5">시행일: {(LEGAL_DATES[activeTab] || LEGAL_DATES.terms).effective}</p>
           </div>
           <button
             type="button"

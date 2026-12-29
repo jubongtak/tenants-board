@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { FileText, Shield, ArrowLeft } from 'lucide-react';
 import { APP_NAME } from '../../lib/appName';
 import { getBusinessInfoRows } from '../../data/businessInfo';
-import LegalContent, { LEGAL_EFFECTIVE_DATE } from './LegalContent';
+import LegalContent, { LEGAL_DATES } from './LegalContent';
 
 // /terms·/privacy 주소로 바로 여는 약관 페이지 (로그인 없이 열람, 결제 대행사 심사용)
 const TABS = [
@@ -39,7 +39,7 @@ export default function LegalPage({ tab }) {
         <div className="max-w-3xl mx-auto bg-white border border-slate-200 rounded-2xl p-5 sm:p-8 space-y-5">
           <div>
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">{current.label}</h1>
-            <p className="text-[13px] text-slate-500 mt-1">시행일: {LEGAL_EFFECTIVE_DATE}</p>
+            <p className="text-[13px] text-slate-500 mt-1">시행일: {LEGAL_DATES[current.key].effective}</p>
           </div>
 
           <nav aria-label="약관 종류" className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl text-sm font-bold">

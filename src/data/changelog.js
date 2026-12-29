@@ -624,6 +624,16 @@ export const CHANGELOG = [
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
   {
+    id: 'highlight-2026-12-29-privacy-feature-usage',
+    date: '2026-12-29',
+    tag: '안내',
+    title: '개인정보 처리방침이 2027년 1월 1일부터 바뀌어요',
+    items: [
+      '서비스 개선을 위해 앱 열기, 입금 기록, 문자 복사처럼 사용한 기능의 이름과 시각을 계정별로 기록해요.',
+      '금액, 임차인 정보, 문자 내용은 기록하지 않고, 체험 모드에서는 아무것도 기록하지 않아요.',
+    ],
+  },
+  {
     id: 'highlight-2026-12-29-confirm-before-send',
     date: '2026-12-29',
     tag: '개선',
