@@ -49,7 +49,7 @@ import {
   isFutureYearMonth,
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
-import { readOAuthReturnError, clearOAuthPending, markOAuthPending } from './utils/oauth';
+import { readOAuthReturnError, clearOAuthPending, markOAuthPending, getLoginMethodLabels } from './utils/oauth';
 import { buildPolicyConsent, isNewAccount, needsPolicyConsent } from './utils/policyConsent';
 import { LEGAL_DATES } from './components/legal/LegalContent';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
@@ -782,6 +782,37 @@ export default function App() {
     setNewPassword('');
     setNewPasswordConfirm('');
     setPasswordMessage({ type: 'success', text: '비밀번호가 성공적으로 변경되었습니다.' });
+  }
+
+  // 이 기기를 포함한 모든 기기의 로그인 세션 끊기. 실패하면 이 기기 로그인도 그대로 남음
+  async function handleSignOutAllDevices() {
+    if (!session?.user?.id || isDemoMode) return;
+    let failed = false;
+    const done = await showConfirm({
+      title: '모든 기기에서 로그아웃할까요?',
+      message: (
+        <span className="break-keep">
+          {'지금 쓰는 이 기기도 함께 로그아웃됩니다. 계속 쓰려면 다시 로그인해 주세요.\n\n다른 기기에 열려 있던 화면은 바로 닫히지 않고 한동안 더 쓸 수 있습니다. '}
+          <span className="whitespace-nowrap">Google·네이버·카카오</span>
+          {' 자체의 로그인은 그대로 남습니다.'}
+        </span>
+      ),
+      confirmLabel: '모두 로그아웃',
+      tone: 'danger',
+      action: async () => {
+        try {
+          failed = Boolean((await supabase.auth.signOut({ scope: 'global' })).error);
+        } catch {
+          failed = true;
+        }
+        return !failed;
+      },
+    });
+    if (failed) {
+      showNotice('모든 기기에서 로그아웃하지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.');
+    } else if (done) {
+      showNotice('모든 기기에서 로그아웃했습니다.', { tone: 'success' });
+    }
   }
 
   function handleDeleteAccount() {
@@ -2120,6 +2151,8 @@ export default function App() {
             : handleOpenMyPage
         }
         onSignOut={isDemoMode ? () => handleExitDemo() : () => supabase.auth.signOut()}
+        onSignOutAllDevices={handleSignOutAllDevices}
+        loginMethods={isDemoMode ? [] : getLoginMethodLabels(session?.user)}
         onDeleteAccount={
           isDemoMode
             ? () => showToast('체험 모드에서는 회원탈퇴를 할 수 없습니다. [나가기]로 체험을 끝낼 수 있습니다.', { tone: 'warning' })

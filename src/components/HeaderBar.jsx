@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import CsvExportPanel from './CsvExportPanel';
 import PolicyConsentRecord from './PolicyConsentRecord';
+import LoginMethodsCard from './LoginMethodsCard';
 import { FEEDBACK_URL } from '../data/feedback';
 import { THEME_OPTIONS, setThemePreference, useThemePreference } from '../utils/theme';
 import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
@@ -147,6 +148,8 @@ export default function HeaderBar({
   onOpenChangelog,
   hasNewChangelog = false,
   onSignOut,
+  onSignOutAllDevices,
+  loginMethods = [],
   onDeleteAccount,
   onExportCsv,
   canExportCsv = false,
@@ -1018,6 +1021,15 @@ export default function HeaderBar({
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                   </button>
+
+                  <LoginMethodsCard
+                    isDemoMode={isDemoMode}
+                    methods={loginMethods}
+                    onSignOutAllDevices={() => {
+                      closeDrawer();
+                      onSignOutAllDevices?.();
+                    }}
+                  />
 
                   <PolicyConsentRecord isDemoMode={isDemoMode} />
                 </div>
