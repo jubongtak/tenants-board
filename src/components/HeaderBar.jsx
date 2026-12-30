@@ -29,8 +29,12 @@ import {
   UserX,
   LayoutGrid,
   List,
+  MessageSquareWarning,
+  ExternalLink,
 } from 'lucide-react';
 import CsvExportPanel from './CsvExportPanel';
+import PolicyConsentRecord from './PolicyConsentRecord';
+import { FEEDBACK_URL } from '../data/feedback';
 import { THEME_OPTIONS, setThemePreference, useThemePreference } from '../utils/theme';
 import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
 import useBackLayer from '../hooks/useBackLayer';
@@ -1014,6 +1018,8 @@ export default function HeaderBar({
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                   </button>
+
+                  <PolicyConsentRecord isDemoMode={isDemoMode} />
                 </div>
 
                 <div className="space-y-2" data-testid="settings-group-help">
@@ -1058,6 +1064,27 @@ export default function HeaderBar({
                       </span>
                       <ChevronRight className="w-4 h-4 text-slate-500" />
                     </button>
+                  )}
+                  {/* 주소가 정해지기 전에는 표시하지 않음. feedback_opened 연결 지점: 이벤트 전송 병합 뒤 이 링크의 onClick */}
+                  {FEEDBACK_URL && (
+                    <a
+                      href={FEEDBACK_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid="feedback-link"
+                      className="min-h-[44px] w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                    >
+                      <span className="inline-flex items-center gap-2.5 min-w-0">
+                        <MessageSquareWarning className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" />
+                        <span className="min-w-0 break-keep">
+                          의견·오류 제보
+                          <span className="block text-[13px] font-medium text-slate-500">
+                            새 창으로 열려요. 임차인 정보나 계약 내용은 적지 말아 주세요.
+                          </span>
+                        </span>
+                      </span>
+                      <ExternalLink className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
+                    </a>
                   )}
                 </div>
               </div>

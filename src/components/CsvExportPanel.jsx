@@ -216,6 +216,26 @@ export default function CsvExportPanel({
             )}
           </p>
 
+          <dl
+            data-testid="export-csv-scope"
+            className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2 text-[13px] text-slate-600 leading-snug break-keep tabular-nums"
+          >
+            <div>
+              <dt className="font-bold text-slate-800">담기는 내용</dt>
+              <dd>
+                현재 계약의 임차인, 계약 기간, 금액과 달마다 수납 상태, 세금계산서 상태. 한 번에 최대 {CSV_MAX_MONTHS}개월까지
+                받을 수 있습니다.
+              </dd>
+            </div>
+            <div>
+              <dt className="font-bold text-slate-800">담기지 않는 내용</dt>
+              <dd>
+                끝난 계약의 기록, 계약서와 현장 사진, 임차인 연락처, 메모, 업무 대행 중인 건물. 지금 공실인 호실은 지난달도{' '}
+                <span className="whitespace-nowrap">&lsquo;공실&rsquo;로</span> 나옵니다.
+              </dd>
+            </div>
+          </dl>
+
           <button
             type="button"
             disabled={Boolean(rangeError)}
