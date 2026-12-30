@@ -67,6 +67,7 @@
    - Preview: `https://tenants-board-kbcpxpz57-jubongtak.vercel.app`
    - `src/data/feedback.js`의 `FEEDBACK_URL`에 확정 주소만 넣음. `HeaderBar.jsx`는 수정 없음(새 탭·안내 문구·`feedback_opened` 연결 지점 주석 그대로)
    - 로컬 체험 모드 확인: 320~440px 2px 간격 61개 폭, 새 탭 주소 일치·파라미터 없음, Esc 닫기·포커스 복귀, Supabase 요청 0건
+   - 폼 공개 상태 확인: 로그인 없이 열림(200). 참고: 질문 제목 2개에 '(설명)' 글자가 남아 있고, 답변용 이메일을 선택으로 받음 (폼 소유자·PM 확인)
 32. **[main 병합 `cc57b9b` · 사후 확인 필요] 설정 메뉴 P0** (2026-12-30, `claude/festive-knuth-kqb0e0`, 기준 `f27cd6f`, DB 변경 없음)
    - Preview: `https://tenants-board-nlc6d2ab9-jubongtak.vercel.app`
    - 내 약관 동의 기록(`PolicyConsentRecord.jsx`): 펼칠 때만 `policy_consents`의 본인 마지막 기록 1건 조회, 한국 시각 표시. 시행일은 현재 문서가 아니라 동의 당시 기록값. 체험 모드는 조회 없음
