@@ -6,6 +6,8 @@
 
 ## 최종 갱신
 - 2026-12-30 / 클라우드 세션 / 개발 본부
+  - `claude/festive-knuth-kqb0e0`: 설정 메뉴 P0(약관 동의 기록, CSV 포함 범위 안내, 제보 링크 자리). `cc57b9b`, 이후는 문서만. **QA 대기 · main 미병합** (다음 할 일 32번)
+- 2026-12-30 / 클라우드 세션 / 개발 본부
   - `claude/social-consent-gate`: 기존 가입자 1회 약관 동의, 미동의 시 CSV·직접 탈퇴 제공. SQL 운영 적용, QA 조건부 통과(`a91cfb3`, 이후는 문서만), 사용자 승인으로 main 병합. 기존 계정·실기기 사후 확인 필요 (다음 할 일 31번)
 - 2026-12-29 / 클라우드 세션 / 개발 본부
   - `claude/adoring-lamport-8p9fqy`(`claude/delete-account-reauth` `4532249` 포함 + 결함 보완): 회원탈퇴 재인증·백업 안내(P1). QA 조건부 통과(`2542b66`, 이후는 main 합치기와 문서만), 사용자 승인으로 main 병합. **`delete-account` 서버 기능 배포와 SQL은 미적용(각각 승인 대기)** (다음 할 일 30번)
@@ -58,6 +60,15 @@
 ---
 
 ## 다음 할 일
+32. **[QA 대기 `cc57b9b` · main 미병합] 설정 메뉴 P0** (2026-12-30, `claude/festive-knuth-kqb0e0`, 기준 `f27cd6f`, DB 변경 없음)
+   - Preview: `https://tenants-board-nlc6d2ab9-jubongtak.vercel.app`
+   - 내 약관 동의 기록(`PolicyConsentRecord.jsx`): 펼칠 때만 `policy_consents`의 본인 마지막 기록 1건 조회, 한국 시각 표시. 시행일은 현재 문서가 아니라 동의 당시 기록값. 체험 모드는 조회 없음
+   - CSV 안내(`CsvExportPanel.jsx`): PM 문구의 '최근 24개월'은 탈퇴·동의 화면 백업에만 맞아 '한 번에 최대 24개월'로 적음. 끝난 계약·사진 제외는 코드와 일치
+   - **의견·오류 제보: 주소 미정이라 화면에 없음.** `src/data/feedback.js`의 `FEEDBACK_URL`에 https 주소를 넣으면 표시됨 (질문: 제보 주소는?)
+   - `feedback_opened`: 27번 병합 뒤 `HeaderBar.jsx`의 제보 링크 `onClick`에서 `trackEvent(EVENTS.FEEDBACK_OPENED)` 호출. 이름은 그 브랜치와 운영 DB 허용 목록에 이미 있음
+   - 27번과 함께 합칠 때 충돌은 `HANDOFF.md`·`changelog.js`뿐(모의 확인, 이 브랜치가 없어도 같은 두 파일)
+   - 전체 기간 CSV/JSON 검토: DB 변경 없이 가능(끝난 계약과 수납 기록을 이미 불러옴). 청구 기록 기준으로 행을 만드는 규칙이 새로 필요. 사진·계약서는 별도 작업
+   - 미확인: 실계정 동의 기록 표시, 실기기
 30. **[main 병합 `2542b66` · 서버 기능 배포와 SQL 승인 대기 · 실계정 사후 확인 필요] 회원탈퇴 재인증·백업 안내(P1)** (2026-12-29, `claude/adoring-lamport-8p9fqy`, 기준 `95bb09a`)
    - **QA·병합 대상은 `claude/adoring-lamport-8p9fqy` 하나.** `claude/delete-account-reauth`(`4532249`)는 그 안에 모두 들어 있어 따로 병합하지 않음
    - QA 판정(`2542b66`, Preview `https://tenants-board-652j8hodg-jubongtak.vercel.app`): 체험 모드 범위 PASS(Supabase 0건), 조건부 병합 가능
@@ -367,6 +378,12 @@
    - **`claude/festive-cerf-p5wpit`(27번, PM 문서의 '4번')을 2027년 1월 1일 이후 병합할 때**: 동의 완료 전에는 `app_open` 등 모든 이벤트가 전송되지 않도록 `isConsentPending` 조건을 추가하고 요청 0건을 확인할 것. 기존 계정은 동의 전에도 데이터를 조회하므로 '데이터를 불러왔는지'로 판단하면 안 됨
 
 ## 열린 이어받기
+
+### [핸드오프] 개발 본부 → QA 검수 (설정 메뉴 P0)
+- **목표**: 설정 · 도움말의 약관 동의 기록과 CSV 포함 범위 안내 확인
+- **확정된 사실·조건**: Preview `https://tenants-board-nlc6d2ab9-jubongtak.vercel.app`, 커밋 `cc57b9b`(이후 문서만), DB 변경 없음, 제보 버튼은 주소 미정이라 안 보이는 것이 정상
+- **건드리면 안 되는 제약**: 체험 모드 Supabase 0건, `imdaecheck_theme_v1`, 320~440px 스크롤, main 병합·DB 변경 금지, `claude/festive-cerf-p5wpit` 보류
+- **요청 산출물·완료 기준**: 체험 모드·실계정 동의 기록·실기기 항목별 PASS/FAIL
 
 ### [핸드오프] 개발 본부 → QA 검수 (네이버 로그인 A안 · 배포 전 Preview 확인)
 - **목표**
