@@ -4,6 +4,13 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2026-12-30-feedback-link',
+    date: '2026-12-30',
+    tag: '개선',
+    title: '설정에서 의견과 오류를 바로 보낼 수 있어요',
+    items: ['☰ 메뉴 → 설정 · 도움말의 의견·오류 제보를 누르면 제보 양식이 새 창으로 열려요.'],
+  },
+  {
     id: '2026-12-30-settings-consent-csv-scope',
     date: '2026-12-30',
     tag: '개선',
