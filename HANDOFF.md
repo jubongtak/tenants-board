@@ -6,6 +6,8 @@
 
 ## 최종 갱신
 - 2026-12-30 / 클라우드 세션 / 개발 본부
+  - `claude/gallant-lovelace-c6q1bb`: 의견·오류 제보 버튼에 구글 폼 주소 연결(`d6c32cf`, 이후 커밋은 문서만). QA 대기, main 미병합 (다음 할 일 33번)
+- 2026-12-30 / 클라우드 세션 / 개발 본부
   - `claude/festive-knuth-kqb0e0`: 설정 메뉴 P0(약관 동의 기록, CSV 포함 범위 안내, 제보 링크 자리). Preview QA 체험 모드 범위 전체 PASS(`cc57b9b`, 이후 커밋은 문서만), 사용자 승인으로 main 병합. 실계정·모바일 320~440px 사후 확인 필요 (다음 할 일 32번)
   - `claude/festive-cerf-p5wpit`: 2027년 1월 1일 이후까지 보류 유지. 그 전에는 병합·수정 금지 (다음 할 일 27번)
 - 2026-12-30 / 클라우드 세션 / 개발 본부
@@ -61,11 +63,15 @@
 ---
 
 ## 다음 할 일
+33. **[QA 대기 · main 미병합] 의견·오류 제보 버튼 구글 폼 연결** (2026-12-30, `claude/gallant-lovelace-c6q1bb`, 기준 `008c766`, 커밋 `d6c32cf`, DB 변경 없음)
+   - Preview: `https://tenants-board-kbcpxpz57-jubongtak.vercel.app`
+   - `src/data/feedback.js`의 `FEEDBACK_URL`에 확정 주소만 넣음. `HeaderBar.jsx`는 수정 없음(새 탭·안내 문구·`feedback_opened` 연결 지점 주석 그대로)
+   - 로컬 체험 모드 확인: 320~440px 2px 간격 61개 폭, 새 탭 주소 일치·파라미터 없음, Esc 닫기·포커스 복귀, Supabase 요청 0건
 32. **[main 병합 `cc57b9b` · 사후 확인 필요] 설정 메뉴 P0** (2026-12-30, `claude/festive-knuth-kqb0e0`, 기준 `f27cd6f`, DB 변경 없음)
    - Preview: `https://tenants-board-nlc6d2ab9-jubongtak.vercel.app`
    - 내 약관 동의 기록(`PolicyConsentRecord.jsx`): 펼칠 때만 `policy_consents`의 본인 마지막 기록 1건 조회, 한국 시각 표시. 시행일은 현재 문서가 아니라 동의 당시 기록값. 체험 모드는 조회 없음
    - CSV 안내(`CsvExportPanel.jsx`): PM 문구의 '최근 24개월'은 탈퇴·동의 화면 백업에만 맞아 '한 번에 최대 24개월'로 적음. 끝난 계약·사진 제외는 코드와 일치
-   - **의견·오류 제보: 주소 미정이라 화면에 없음.** `src/data/feedback.js`의 `FEEDBACK_URL`에 https 주소를 넣으면 표시됨 (질문: 제보 주소는?)
+   - **의견·오류 제보: 주소 미정이라 화면에 없음.** `src/data/feedback.js`의 `FEEDBACK_URL`에 https 주소를 넣으면 표시됨 → 주소 확정, 33번에서 연결
    - `feedback_opened`: 27번 병합 뒤 `HeaderBar.jsx`의 제보 링크 `onClick`에서 `trackEvent(EVENTS.FEEDBACK_OPENED)` 호출. 이름은 그 브랜치와 운영 DB 허용 목록에 이미 있음
    - 27번과 함께 합칠 때 충돌은 `HANDOFF.md`·`changelog.js`뿐(모의 확인, 이 브랜치가 없어도 같은 두 파일)
    - 전체 기간 CSV/JSON 검토: DB 변경 없이 가능(끝난 계약과 수납 기록을 이미 불러옴). 청구 기록 기준으로 행을 만드는 규칙이 새로 필요. 사진·계약서는 별도 작업
@@ -382,6 +388,12 @@
    - **`claude/festive-cerf-p5wpit`(27번, PM 문서의 '4번')을 2027년 1월 1일 이후 병합할 때**: 동의 완료 전에는 `app_open` 등 모든 이벤트가 전송되지 않도록 `isConsentPending` 조건을 추가하고 요청 0건을 확인할 것. 기존 계정은 동의 전에도 데이터를 조회하므로 '데이터를 불러왔는지'로 판단하면 안 됨
 
 ## 열린 이어받기
+
+### [핸드오프] 개발 본부 → QA 검수 (제보 버튼 구글 폼 연결)
+- **목표**: 설정 · 도움말의 의견·오류 제보 버튼이 확정된 구글 폼을 새 탭으로 여는지 확인
+- **확정된 사실·조건**: Preview `https://tenants-board-kbcpxpz57-jubongtak.vercel.app`, 커밋 `d6c32cf`(이후 문서만), DB 변경 없음
+- **건드리면 안 되는 제약**: 주소에 파라미터 추가 금지, 체험 모드 Supabase 0건, `imdaecheck_theme_v1`, 320~440px 서랍 스크롤, Esc 닫기·포커스 복귀, `claude/festive-cerf-p5wpit` 보류, 승인 전 main 병합·DB 변경 금지
+- **요청 산출물·완료 기준**: 폼이 로그인 없이 열리는지 포함해 항목별 PASS/FAIL
 
 ### [핸드오프] 개발 본부 → QA 검수 (설정 메뉴 P0)
 - **목표**: 설정 · 도움말의 약관 동의 기록과 CSV 포함 범위 안내 확인
