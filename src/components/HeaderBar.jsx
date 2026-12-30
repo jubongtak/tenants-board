@@ -148,7 +148,6 @@ export default function HeaderBar({
   onOpenChangelog,
   hasNewChangelog = false,
   onSignOut,
-  onSignOutAllDevices,
   loginMethods = [],
   onDeleteAccount,
   onExportCsv,
@@ -1022,14 +1021,7 @@ export default function HeaderBar({
                     <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                   </button>
 
-                  <LoginMethodsCard
-                    isDemoMode={isDemoMode}
-                    methods={loginMethods}
-                    onSignOutAllDevices={() => {
-                      closeDrawer();
-                      onSignOutAllDevices?.();
-                    }}
-                  />
+                  <LoginMethodsCard isDemoMode={isDemoMode} methods={loginMethods} />
 
                   <PolicyConsentRecord isDemoMode={isDemoMode} />
                 </div>
