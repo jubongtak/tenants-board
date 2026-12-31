@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarCheck, X, MousePointerClick } from 'lucide-react';
+import { ArrowDown, CalendarCheck, X, MousePointerClick } from 'lucide-react';
 import DashboardFacade from './DashboardFacade';
 import { formatMonthDay } from '../utils/dateFormat';
 
@@ -78,6 +78,23 @@ function OverviewSummary({ todaySummary, onOpenTodayTask }) {
       </dl>
     </div>
   );
+}
+
+// 호실 목록 첫 줄(조건에 맞는 호실이 없으면 필터)을 상단 고정 헤더 바로 아래로 스크롤하고 포커스를 옮김
+function scrollToUnitList() {
+  const target =
+    document.querySelector('[data-unit-id]') || document.querySelector('[data-testid="filter-chips"] button');
+  if (!target) return;
+  const headerBottom = Math.max(
+    0,
+    ...[...document.querySelectorAll('[data-notice-anchor]')].map((el) => el.getBoundingClientRect().bottom)
+  );
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  target.focus({ preventScroll: true });
+  window.scrollBy({
+    top: target.getBoundingClientRect().top - headerBottom - 8,
+    behavior: reduceMotion ? 'auto' : 'smooth',
+  });
 }
 
 export default function SummarySection({
@@ -234,6 +251,19 @@ export default function SummarySection({
             })}
           </div>
         </div>
+      )}
+
+      {/* 좁은 화면: 건물 정면을 지나 호실 목록으로 한 번에 이동 */}
+      {units.length > 0 && (
+        <button
+          type="button"
+          onClick={scrollToUnitList}
+          data-testid="jump-to-unit-list"
+          className="lg:hidden w-full min-h-12 inline-flex items-center justify-center gap-1.5 rounded-2xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-base font-bold text-blue-700 transition cursor-pointer"
+        >
+          호실 목록 보기
+          <ArrowDown className="w-4 h-4" aria-hidden="true" />
+        </button>
       )}
 
       {/* 선택 월 수납 현황: 건물 정면(호실별 창) + 고른 호실 카드 */}

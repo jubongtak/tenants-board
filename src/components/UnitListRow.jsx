@@ -116,7 +116,7 @@ export default function UnitListRow({
           aria-label="안내 문자 보내기"
           aria-disabled={isSmsBlocked || undefined}
           title={isSmsBlocked ? '이 달은 보낼 청구 내용이 없어 문자를 보낼 수 없습니다' : '안내 문자 보내기'}
-          className={`w-11 h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg border transition cursor-pointer shrink-0 ${
+          className={`w-[52px] h-12 lg:w-11 lg:h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg border transition cursor-pointer shrink-0 ${
             isSmsBlocked
               ? 'bg-slate-50 text-slate-300 border-dashed border-slate-300'
               : isOverdue
@@ -125,7 +125,7 @@ export default function UnitListRow({
           }`}
         >
           <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-          <span className="text-[13px] font-bold leading-none">문자</span>
+          <span className="text-[15px] lg:text-[13px] font-bold leading-none">문자</span>
         </button>
       )}
       {showTax && (
@@ -137,7 +137,7 @@ export default function UnitListRow({
           }}
           aria-label={taxButtonLabel}
           title={`${taxButtonLabel} 창 열기`}
-          className={`min-h-[44px] ${compact ? 'px-2' : 'px-2.5'} inline-flex items-center gap-1 rounded-lg text-[13px] font-bold border whitespace-nowrap transition cursor-pointer shrink-0 ${
+          className={`min-h-12 lg:min-h-[44px] ${compact ? 'px-2' : 'px-2.5'} inline-flex items-center gap-1 rounded-lg text-[13px] font-bold border whitespace-nowrap transition cursor-pointer shrink-0 ${
             taxDisplay === 'issued'
               ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
               : preBilling?.isDueOrToday
@@ -195,7 +195,7 @@ export default function UnitListRow({
           <span className="text-[15px] font-extrabold text-slate-900 shrink-0 whitespace-nowrap">
             {item.unit_no}
           </span>
-          <span className="text-[15px] font-semibold text-slate-700 truncate">
+          <span className="min-w-0 text-[15px] leading-snug lg:leading-normal font-semibold text-slate-700 break-keep wrap-anywhere lg:truncate">
             {tenant?.company_name || '공실'}
           </span>
           {showBuildingName && (
@@ -211,7 +211,24 @@ export default function UnitListRow({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1 flex-wrap mt-1 empty:hidden">
+        <div className="max-lg:flex max-lg:flex-wrap max-lg:mt-1 items-center gap-1">
+        {/* 좁은 화면: 납부 상태를 배지 줄 맨 앞에 크게. 납부일 경과는 지난 날수까지 하나로 표시 */}
+        {lease && status && (
+          <span
+            data-testid="unit-status-mobile"
+            className={`lg:hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-base font-bold whitespace-nowrap ${
+              PAYMENT_STATUS_TONE[status.key]
+            }`}
+          >
+            {status.key === 'paid' ? (
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+            ) : !isNoRecord ? (
+              <Clock className="w-3.5 h-3.5 shrink-0" />
+            ) : null}
+            {isOverdue ? `${status.label} ${status.overdueDays}일` : status.label}
+          </span>
+        )}
+        <div className="contents lg:flex items-center gap-1 flex-wrap lg:mt-1 empty:hidden">
           {!lease && <span className={`${BADGE_BASE} bg-slate-100 text-slate-600`}>공실</span>}
           {preBilling?.isDueOrToday && (
             <span
@@ -227,7 +244,7 @@ export default function UnitListRow({
             </span>
           )}
           {isOverdue && (
-            <span className={`${BADGE_BASE} bg-rose-50 text-rose-700 border border-rose-200`}>
+            <span className={`${BADGE_BASE} hidden lg:inline bg-rose-50 text-rose-700 border border-rose-200`}>
               납부일 경과 {status.overdueDays}일
             </span>
           )}
@@ -277,6 +294,7 @@ export default function UnitListRow({
             </span>
           )}
         </div>
+        </div>
         {/* 좁은 화면: 계산서 상태는 금액·버튼 줄과 겹치지 않게 한 줄로 따로 표시 */}
         {lease && (
           <div className="lg:hidden mt-1 text-[13px] font-semibold text-slate-500 leading-snug">{taxLabel}</div>
@@ -285,8 +303,7 @@ export default function UnitListRow({
 
       {/* 금액 · 상태 · 버튼: 모바일은 한 줄(좌 금액·상태 / 우 버튼), PC는 열 정렬 */}
       <div className="flex items-center justify-between gap-2 lg:gap-3 lg:shrink-0">
-        {/* 좁은 화면(약 376px 이하): 자리가 모자라면 상태 배지가 금액 아래로 내려가 버튼과 겹치지 않음 */}
-        <div className="flex flex-wrap lg:flex-nowrap items-center gap-x-2 gap-y-0.5 lg:gap-3 min-w-0">
+        <div className="flex items-center lg:gap-3 min-w-0">
           <div className="lg:w-28 text-left lg:text-right text-base font-extrabold text-slate-900 tabular-nums whitespace-nowrap">
             {lease ? `${Number(totalAmount || 0).toLocaleString()}원` : '-'}
             {isReferenceAmount && (
@@ -295,7 +312,7 @@ export default function UnitListRow({
               </span>
             )}
           </div>
-          <div className="lg:w-44 flex flex-col items-start lg:items-center gap-0.5 min-w-0">
+          <div className="hidden lg:flex w-44 flex-col items-center gap-0.5 min-w-0">
             {lease ? (
               <>
                 {status && (
@@ -312,7 +329,7 @@ export default function UnitListRow({
                     {status.label}
                   </span>
                 )}
-                <span className="hidden lg:block text-[13px] font-semibold text-slate-500 text-center leading-snug break-keep">
+                <span className="block text-[13px] font-semibold text-slate-500 text-center leading-snug break-keep">
                   {taxLabel}
                 </span>
               </>
@@ -336,7 +353,7 @@ export default function UnitListRow({
               }}
               aria-disabled={isPaymentBlocked || undefined}
               title={paymentBlockTitle}
-              className={`min-h-[44px] px-2.5 py-1.5 rounded-lg text-[13px] font-bold whitespace-nowrap transition cursor-pointer ${
+              className={`min-h-12 lg:min-h-[44px] px-2.5 py-1.5 rounded-lg text-[13px] font-bold whitespace-nowrap transition cursor-pointer ${
                 isPaid
                   ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
                   : isPaymentBlocked
@@ -355,10 +372,10 @@ export default function UnitListRow({
             }}
             aria-label="호실 상세·설정 열기"
             title="호실 상세·사진·부동산 기록 관리"
-            className="w-11 h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
+            className="w-[52px] h-12 lg:w-11 lg:h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-lg bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer"
           >
             <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-            <span className="text-[13px] font-bold leading-none">상세</span>
+            <span className="text-[15px] lg:text-[13px] font-bold leading-none">상세</span>
           </button>
         </div>
       </div>

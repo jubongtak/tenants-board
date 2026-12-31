@@ -64,8 +64,8 @@ export default function BuildingToolbar({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-2 sm:gap-3">
-      <div className="min-w-0">
+    <div className="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-wrap md:flex-nowrap items-center justify-between gap-2 sm:gap-3">
+      <div className="min-w-0 max-md:flex-1">
         <div className="flex items-center gap-2 flex-wrap">
           <div ref={buildingMenuRef} className="relative">
             {buildings.length > 1 ? (
@@ -223,9 +223,10 @@ export default function BuildingToolbar({
         </div>
 
         {activeBuilding?.address && (
-          <div className="flex sm:hidden items-center gap-1 text-[13px] text-slate-500 mt-0.5 truncate">
-            <MapPin className="w-3 h-3 shrink-0 text-slate-500" />
-            <span className="truncate">{activeBuilding.address}</span>
+          // w-0 min-w-full: 긴 주소가 버튼을 아랫줄로 밀지 않고, 남은 폭 안에서 줄바꿈되게
+          <div className="flex sm:hidden w-0 min-w-full items-start gap-1 text-[13px] text-slate-500 mt-0.5">
+            <MapPin className="w-3 h-3 mt-1 shrink-0 text-slate-500" />
+            <span className="min-w-0 break-keep wrap-anywhere">{activeBuilding.address}</span>
           </div>
         )}
       </div>
