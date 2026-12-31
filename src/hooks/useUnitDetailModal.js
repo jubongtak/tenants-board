@@ -3,6 +3,7 @@ import { db } from '../lib/dataClient';
 import { getLeaseFeeItemsForMonth, getMonthFeeOnSave, sumFeeItems, validateFeeItems } from '../utils/feeItems';
 import { saveLeaseFeeItems, savePaymentFeeItems } from '../utils/feeItemsDb';
 import { showNotice, showConfirm } from '../utils/appDialog';
+import { getSaveFailure } from '../utils/editPermission';
 import {
   INSPECTION_BUCKET,
   attachSignedPhotoUrls,
@@ -73,7 +74,7 @@ const INITIAL_EDIT_INSP_FORM = {
 export default function useUnitDetailModal({
   session,
   currentUserId,
-  canEditData,
+  canEditUnit,
   todayStr,
   currentYearMonth,
   fetchDashboardData,
@@ -81,6 +82,7 @@ export default function useUnitDetailModal({
   showToast,
 }) {
   const [detailUnit, setDetailUnit] = useState(null);
+  const canEditData = canEditUnit(detailUnit);
   const [detailTab, setDetailTab] = useState('info');
   const [savingDetail, setSavingDetail] = useState(false);
   const [endingLease, setEndingLease] = useState(false);
@@ -227,17 +229,18 @@ export default function useUnitDetailModal({
       let variableNotBilled = false;
 
       try {
-        const { error: unitErr } = await db
+        const unitResult = await db
           .from('units')
-          .update({ memo: editForm.unit_memo.trim() || null })
+          .update({ memo: editForm.unit_memo.trim() || null }, { count: 'exact' })
           .eq('id', detailUnit.id);
-        if (unitErr) {
-          showNotice('호실 메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        const unitFailure = getSaveFailure(unitResult, '호실 메모를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        if (unitFailure) {
+          showNotice(unitFailure);
           return false;
         }
 
         if (detailUnit.tenant?.id) {
-          const { error: tenantErr } = await db
+          const tenantResult = await db
             .from('tenants')
             .update({
               company_name: editForm.company_name.trim(),
@@ -245,10 +248,11 @@ export default function useUnitDetailModal({
               business_reg_no: editForm.business_reg_no.trim() || null,
               tax_email: editForm.tax_email.trim() || null,
               contact_note: editForm.contact_note.trim() || null,
-            })
+            }, { count: 'exact' })
             .eq('id', detailUnit.tenant.id);
-          if (tenantErr) {
-            showNotice('임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          const tenantFailure = getSaveFailure(tenantResult, '임차인 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          if (tenantFailure) {
+            showNotice(tenantFailure);
             return false;
           }
         }
@@ -271,7 +275,7 @@ export default function useUnitDetailModal({
               ? Math.min(Math.max(Number(editForm.invoice_issue_day), 1), 31)
               : null;
 
-          const { error: leaseErr } = await db
+          const leaseResult = await db
             .from('leases')
             .update({
               payment_day: editForm.payment_day ? Number(editForm.payment_day) : null,
@@ -299,10 +303,11 @@ export default function useUnitDetailModal({
               next_rent_effective_date: editForm.next_rent_agreed
                 ? editForm.next_rent_effective_date
                 : null,
-            })
+            }, { count: 'exact' })
             .eq('id', detailUnit.activeLease.id);
-          if (leaseErr) {
-            showNotice('계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          const leaseFailure = getSaveFailure(leaseResult, '계약 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          if (leaseFailure) {
+            showNotice(leaseFailure);
             return false;
           }
           if (feeItemsChanged) {
@@ -357,12 +362,13 @@ export default function useUnitDetailModal({
               getBilledAmounts(detailUnit.activeLease, monthPayment, billingYearMonth) || before
             );
             if (billingUpdate) {
-              const { error: payErr } = await db
+              const payResult = await db
                 .from('rent_invoices_payments')
-                .update(billingUpdate)
+                .update(billingUpdate, { count: 'exact' })
                 .eq('id', monthPayment.id);
-              if (payErr) {
-                showNotice('청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+              const payFailure = getSaveFailure(payResult, '청구 금액을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+              if (payFailure) {
+                showNotice(payFailure);
                 return false;
               }
             }
@@ -422,11 +428,20 @@ export default function useUnitDetailModal({
         endingLeaseRef.current = true;
         setEndingLease(true);
         try {
-          await db
+          const leaseResult = await db
             .from('leases')
-            .update({ status: 'ended', end_date: editForm.end_date || todayStr })
+            .update({ status: 'ended', end_date: editForm.end_date || todayStr }, { count: 'exact' })
             .eq('id', leaseId);
-          await db.from('units').update({ status: 'vacant' }).eq('id', unitId);
+          const leaseFailure = getSaveFailure(leaseResult, '계약을 종료하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          if (leaseFailure) {
+            showNotice(leaseFailure);
+            return false;
+          }
+          const unitResult = await db.from('units').update({ status: 'vacant' }, { count: 'exact' }).eq('id', unitId);
+          if (getSaveFailure(unitResult, 'error')) {
+            showNotice('계약은 종료했지만 호실을 공실로 바꾸지 못했습니다. [임차인 퇴실 · 공실 전환]을 한 번 더 눌러 주세요.');
+            return false;
+          }
           ended = true;
         } finally {
           endingLeaseRef.current = false;
@@ -594,20 +609,21 @@ export default function useUnitDetailModal({
           nextPhotoUrl = filePath;
         }
 
-        const { error: updateError } = await db
+        const updateResult = await db
           .from('unit_inspections')
           .update({
             stage: editInspForm.stage,
             title: editInspForm.title.trim() || '현장 점검 사진',
             memo: editInspForm.memo.trim() || null,
             photo_url: nextPhotoUrl,
-          })
+          }, { count: 'exact' })
           .eq('id', editingInspection.id);
 
-        if (updateError) {
+        const updateFailure = getSaveFailure(updateResult, '사진 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        if (updateFailure) {
           // DB 반영 실패 시 방금 올린 새 파일은 정리
           if (editInspForm.newFile) await removeInspectionFiles([nextPhotoUrl]);
-          showNotice('사진 정보를 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          showNotice(updateFailure);
           return false;
         }
         // 사진을 교체했다면 이전 파일 삭제 (외부에 남지 않도록)
@@ -629,9 +645,10 @@ export default function useUnitDetailModal({
     async (inspId) => {
       if (!detailUnit || !canEditData) return false;
       const targetPhotoPath = inspections.find((insp) => insp.id === inspId)?.photo_path || null;
-      const { error } = await db.from('unit_inspections').delete().eq('id', inspId);
-      if (error) {
-        showNotice('사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      const result = await db.from('unit_inspections').delete({ count: 'exact' }).eq('id', inspId);
+      const failure = getSaveFailure(result, '사진을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      if (failure) {
+        showNotice(failure);
         return false;
       }
       // DB 기록 삭제 후 Storage 원본 파일도 삭제
@@ -691,7 +708,7 @@ export default function useUnitDetailModal({
     async (listingId, payload) => {
       if (!detailUnit || !canEditData || !payload.broker_name?.trim()) return false;
 
-      const { error } = await db
+      const result = await db
         .from('broker_listings')
         .update({
           listing_type: payload.listing_type,
@@ -711,11 +728,12 @@ export default function useUnitDetailModal({
               : null,
           memo: payload.memo?.trim() || null,
           updated_at: new Date().toISOString(),
-        })
+        }, { count: 'exact' })
         .eq('id', listingId);
 
-      if (error) {
-        showNotice('부동산 기록을 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      const failure = getSaveFailure(result, '부동산 기록을 수정하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      if (failure) {
+        showNotice(failure);
         return false;
       }
 
@@ -730,13 +748,14 @@ export default function useUnitDetailModal({
     async (listingId) => {
       if (!detailUnit || !canEditData) return false;
 
-      const { error } = await db
+      const result = await db
         .from('broker_listings')
-        .delete()
+        .delete({ count: 'exact' })
         .eq('id', listingId);
 
-      if (error) {
-        showNotice('부동산 기록을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      const failure = getSaveFailure(result, '부동산 기록을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      if (failure) {
+        showNotice(failure);
         return false;
       }
 
@@ -751,13 +770,14 @@ export default function useUnitDetailModal({
     async (listing) => {
       if (!canEditData) return;
       const nextStatus = listing.status === 'active' ? 'closed' : 'active';
-      const { error } = await db
+      const result = await db
         .from('broker_listings')
-        .update({ status: nextStatus, updated_at: new Date().toISOString() })
+        .update({ status: nextStatus, updated_at: new Date().toISOString() }, { count: 'exact' })
         .eq('id', listing.id);
 
-      if (error) {
-        showNotice('매물 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      const failure = getSaveFailure(result, '매물 상태를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      if (failure) {
+        showNotice(failure);
         return;
       }
       if (detailUnit) await fetchBrokerListings(detailUnit.id);

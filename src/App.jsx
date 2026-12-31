@@ -317,6 +317,8 @@ export default function App() {
     delegatedBuildings,
     isDelegatedActiveBuilding,
     canEditData,
+    editableBuildings,
+    canEditUnit,
     currentRole,
     isViewerOnly,
     buildingScopedUnits,
@@ -362,7 +364,7 @@ export default function App() {
   const detailModal = useUnitDetailModal({
     session: dataSession,
     currentUserId,
-    canEditData,
+    canEditUnit,
     todayStr,
     currentYearMonth,
     fetchDashboardData,
@@ -1378,21 +1380,14 @@ export default function App() {
   }
 
   function openAddUnitModal() {
-    if (buildings.length === 0) {
+    if (editableBuildings.length === 0) {
       setShowBuildingModal(true);
       return;
     }
-    const editableBuildings = buildings.filter(
-      (b) =>
-        b.user_id === currentUserId ||
-        memberships.some(
-          (m) => m.building_id === b.id && m.member_user_id === currentUserId && m.role === 'staff'
-        )
-    );
     const defaultBuildingId =
       selectedBuildingId !== 'all' && editableBuildings.some((b) => b.id === selectedBuildingId)
         ? selectedBuildingId
-        : editableBuildings[0]?.id || buildings[0].id;
+        : editableBuildings[0].id;
 
     setNewUnitForm({ ...createInitialNewUnitForm(todayStr), building_id: defaultBuildingId });
     setIsOnboardingUnitFlow(false);
@@ -1401,7 +1396,7 @@ export default function App() {
 
   // 공실 카드의 [새 계약 등록]: 이미 있는 호실에 계약만 붙임 (호실을 새로 만들지 않음)
   function openRegisterLeaseModal(item) {
-    if (!canEditData) return;
+    if (!canEditUnit(item)) return;
     setNewUnitForm({
       ...createInitialNewUnitForm(todayStr),
       existing_unit_id: item.id,
@@ -2225,7 +2220,7 @@ export default function App() {
               >
                 {filter === 'pre_billing_due' ? '전체 보기' : '대상만 보기'}
               </button>
-              {canEditData && preBillingDueItems.length === 1 && (
+              {preBillingDueItems.length === 1 && canEditUnit(preBillingDueItems[0]) && (
                 <button
                   type="button"
                   onClick={() => openTaxModal(preBillingDueItems[0])}
@@ -2299,7 +2294,7 @@ export default function App() {
                   selectedMonth={selectedMonth}
                   todayStr={todayStr}
                   shortMonthLabel={shortMonthLabel}
-                  canEditData={canEditData}
+                  canEditData={canEditUnit(item)}
                   onOpenDetailModal={openDetailModal}
                   onOpenSmsModal={openSmsModal}
                   onOpenPaymentModal={guardedOpenPaymentModal}
@@ -2389,7 +2384,7 @@ export default function App() {
                       selectedYear={selectedYear}
                       selectedMonth={selectedMonth}
                       todayStr={todayStr}
-                      canEditData={canEditData}
+                      canEditData={canEditUnit(item)}
                       onOpenDetailModal={openDetailFromList}
                       onOpenPaymentModal={guardedOpenPaymentModal}
                       onOpenSmsModal={openSmsModal}
@@ -2414,7 +2409,7 @@ export default function App() {
                     selectedMonth={selectedMonth}
                     todayStr={todayStr}
                     shortMonthLabel={shortMonthLabel}
-                    canEditData={canEditData}
+                    canEditData={canEditUnit(item)}
                     onOpenDetailModal={openDetailFromList}
                     onOpenSmsModal={openSmsModal}
                     onOpenPaymentModal={guardedOpenPaymentModal}
@@ -2623,7 +2618,7 @@ export default function App() {
 
       <AddUnitModal
         showAddUnitModal={showAddUnitModal}
-        buildings={buildings}
+        buildings={editableBuildings}
         newUnitForm={newUnitForm}
         setNewUnitForm={setNewUnitForm}
         savingNewUnit={savingNewUnit}
@@ -2692,7 +2687,7 @@ export default function App() {
         issuedDateInput={issuedDateInput}
         setIssuedDateInput={setIssuedDateInput}
         copiedField={copiedField}
-        canEditData={canEditData}
+        canEditData={canEditUnit(selectedInvoiceItem)}
         submitting={submitting}
         onClose={() => setSelectedInvoiceItem(null)}
         onCopyField={copyText}
@@ -2706,7 +2701,7 @@ export default function App() {
         detailUnit={detailModal.detailUnit}
         statusKey={getModalStatusKey(detailModal.detailUnit)}
         currentUserId={currentUserId}
-        canEditData={canEditData}
+        canEditData={canEditUnit(detailModal.detailUnit)}
         detailTab={detailModal.detailTab}
         setDetailTab={detailModal.setDetailTab}
         detailRenewalInfo={detailRenewalInfo}
