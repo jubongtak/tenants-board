@@ -43,6 +43,7 @@ import useMenuEscape from '../hooks/useMenuEscape';
 import { formatMonthDay } from '../utils/dateFormat';
 import { APP_NAME, MONTH_OPTIONS } from '../lib/supabase';
 import BrandMark from './BrandMark';
+import { EVENTS, trackEvent } from '../lib/trackEvent';
 
 const ROLE_BADGES = {
   owner: { label: '임대인', tone: 'bg-blue-50 text-blue-700 border-blue-200' },
@@ -1069,13 +1070,14 @@ export default function HeaderBar({
                       <ChevronRight className="w-4 h-4 text-slate-500" />
                     </button>
                   )}
-                  {/* 주소가 정해지기 전에는 표시하지 않음. feedback_opened 연결 지점: 이벤트 전송 병합 뒤 이 링크의 onClick */}
+                  {/* 주소가 정해지기 전에는 표시하지 않음. */}
                   {FEEDBACK_URL && (
                     <a
                       href={FEEDBACK_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       data-testid="feedback-link"
+                      onClick={() => trackEvent(EVENTS.FEEDBACK_OPENED)}
                       className="min-h-[44px] w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[15px] font-bold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
                     >
                       <span className="inline-flex items-center gap-2.5 min-w-0">
