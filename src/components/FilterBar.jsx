@@ -62,16 +62,17 @@ export default function FilterBar({
       {/* 일괄 처리 & 공지 복사 액션 바 */}
       {buildingScopedUnits.length > 0 && (
         <div className="flex items-center justify-between gap-2 sm:gap-2.5 flex-wrap bg-white border border-slate-200 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-sm">
-          <div className="text-slate-600 font-medium min-w-0">
+          <div
+            className={`text-slate-600 font-medium min-w-0 ${
+              // 좁은 화면: 할 일이 없는 '준비 완료' 문구는 숨겨 호실 목록을 위로 당김
+              canEditData && summary.missingScheduleCount === 0 ? 'hidden sm:block' : ''
+            }`}
+          >
             {canEditData ? (
               summary.missingScheduleCount > 0 ? (
                 `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
               ) : (
-                <>
-                  {/* 좁은 화면: 버튼과 한 줄에 들어가도록 짧은 문구 */}
-                  <span className="sm:hidden">{shortMonthLabel} 스케줄 준비 완료</span>
-                  <span className="hidden sm:inline">{currentMonthLabel} 청구 스케줄 준비 완료</span>
-                </>
+                `${currentMonthLabel} 청구 스케줄 준비 완료`
               )
             ) : (
               `${currentMonthLabel} 운영 현황`
