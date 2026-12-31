@@ -147,9 +147,10 @@ export default function UnitCard({
         )}
 
         {/* 카드 상단: 좌측 호실·상호·배지 / 우측 아이콘 버튼 1열 (전화·문자·상세) */}
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline gap-1.5 flex-wrap">
+        {/* 좁은 화면: 배지는 호실·버튼 줄 아래에 카드 폭 전체로 (버튼이 커져도 좁아지지 않게) */}
+        <div className="flex flex-wrap lg:flex-nowrap items-start justify-between gap-2">
+          <div className="contents lg:block min-w-0 flex-1">
+            <div className="flex-1 min-w-0 flex items-baseline gap-1.5 flex-wrap">
               <span className="text-lg font-extrabold tracking-tight text-slate-900 shrink-0 whitespace-nowrap">
                 {item.unit_no}
               </span>
@@ -163,7 +164,7 @@ export default function UnitCard({
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+            <div className="order-last lg:order-none w-full max-lg:empty:hidden flex items-center gap-1.5 flex-wrap lg:mt-1.5">
               {preBilling?.isDueOrToday && (
                 <span
                   className={`px-2 py-0.5 text-[13px] font-bold rounded-md border shrink-0 whitespace-nowrap ${
@@ -183,7 +184,7 @@ export default function UnitCard({
                 </span>
               )}
               {isOverdue && (
-                <span className="px-2 py-0.5 text-[13px] font-bold rounded-md bg-rose-50 text-rose-700 border border-rose-200 shrink-0 whitespace-nowrap">
+                <span className="hidden lg:inline px-2 py-0.5 text-[13px] font-bold rounded-md bg-rose-50 text-rose-700 border border-rose-200 shrink-0 whitespace-nowrap">
                   납부일 경과 {status.overdueDays}일
                 </span>
               )}
@@ -227,7 +228,7 @@ export default function UnitCard({
                   href={cleanTelHref}
                   aria-label={`전화 걸기 (${formatPhoneDisplay(item.resolvedPhone)})`}
                   title={`전화 걸기 (${formatPhoneDisplay(item.resolvedPhone)})`}
-                  className="w-11 h-11 inline-flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition"
+                  className="w-11 h-12 lg:h-11 inline-flex items-center justify-center rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 transition"
                 >
                   <Phone className="w-4 h-4" />
                 </a>
@@ -237,7 +238,7 @@ export default function UnitCard({
                   onClick={() => onOpenDetailModal(item, 'info')}
                   aria-label="연락처 등록"
                   title="연락처 미등록 (클릭하여 등록)"
-                  className="w-11 h-11 inline-flex items-center justify-center rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-500 border border-dashed border-slate-200 transition cursor-pointer"
+                  className="w-11 h-12 lg:h-11 inline-flex items-center justify-center rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-500 border border-dashed border-slate-200 transition cursor-pointer"
                 >
                   <Phone className="w-4 h-4" />
                 </button>
@@ -250,7 +251,7 @@ export default function UnitCard({
                 aria-label="안내 문자 보내기"
                 aria-disabled={isSmsBlocked || undefined}
                 title={isSmsBlocked ? '이 달은 보낼 청구 내용이 없어 문자를 보낼 수 없습니다' : '안내 문자 보내기'}
-                className={`w-11 h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border transition cursor-pointer ${
+                className={`w-[52px] h-12 lg:w-11 lg:h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl border transition cursor-pointer ${
                   isSmsBlocked
                     ? 'bg-slate-50 text-slate-300 border-dashed border-slate-300'
                     : isOverdue
@@ -259,7 +260,7 @@ export default function UnitCard({
                 }`}
               >
                 <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" />
-                <span className="text-[13px] font-bold leading-none">문자</span>
+                <span className="text-[15px] lg:text-[13px] font-bold leading-none">문자</span>
               </button>
             )}
 
@@ -268,10 +269,10 @@ export default function UnitCard({
               onClick={() => onOpenDetailModal(item, 'info')}
               aria-label="호실 상세·설정 열기"
               title="호실 상세·사진·부동산 기록 관리"
-              className="w-11 h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200 transition cursor-pointer"
+              className="w-[52px] h-12 lg:w-11 lg:h-11 inline-flex flex-col items-center justify-center gap-0.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 border border-slate-200 transition cursor-pointer"
             >
               <Settings className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="text-[13px] font-bold leading-none">상세</span>
+              <span className="text-[15px] lg:text-[13px] font-bold leading-none">상세</span>
             </button>
           </div>
         </div>
@@ -279,7 +280,7 @@ export default function UnitCard({
         {/* 중단 금액 & 수납 상태 요약 */}
         {lease ? (
           <div className="bg-slate-50 rounded-xl p-3 border border-slate-100">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-[13px] font-medium text-slate-500">
                 {shortMonthLabel} {isReferenceAmount ? '참고 금액' : '합계'} (VAT 포함)
@@ -292,7 +293,7 @@ export default function UnitCard({
             <div className="text-right shrink-0 space-y-1">
               {status && (
                 <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-sm font-bold whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-base lg:text-sm font-bold whitespace-nowrap ${
                     PAYMENT_STATUS_TONE[status.key]
                   }`}
                 >
@@ -301,7 +302,10 @@ export default function UnitCard({
                   ) : !isNoRecord ? (
                     <Clock className="w-3.5 h-3.5 shrink-0" />
                   ) : null}
-                  <span>{status.label}</span>
+                  <span>
+                    {status.label}
+                    {isOverdue && <span className="lg:hidden"> {status.overdueDays}일</span>}
+                  </span>
                 </span>
               )}
               {partialText && (
