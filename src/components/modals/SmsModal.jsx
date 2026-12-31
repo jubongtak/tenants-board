@@ -4,6 +4,7 @@ import PendingFeeNotice from '../PendingFeeNotice';
 import useDialogKeyboard from '../../hooks/useDialogKeyboard';
 import { Copy, Check, Send } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
+import { EVENTS, trackEvent } from '../../lib/trackEvent';
 import { SMS_TEMPLATES, formatPhoneDisplay } from '../../utils/leaseHelpers';
 import { getSmsTemplateBlockReason, needsPendingFeeSmsAck } from '../../utils/actionGuards';
 import { findEmptyNoticeFields } from '../../utils/noticeTemplate';
@@ -229,6 +230,7 @@ export default function SmsModal({
                 /[^0-9+]/g,
                 ''
               )}?body=${encodeURIComponent(smsBody)}`}
+              onClick={() => trackEvent(EVENTS.SMS_OPENED)}
               className="min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-xl flex items-center justify-center gap-1.5 transition"
             >
               <Send className="w-4 h-4" />
