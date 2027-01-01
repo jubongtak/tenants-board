@@ -2258,19 +2258,19 @@ export default function App() {
           onOpenAddUnitModal={openAddUnitModal}
         />
 
-        {isDataReady && (
-          <BuildingOverview
-            buildings={buildings}
-            unitsData={unitsData}
-            selectedBuildingId={selectedBuildingId}
-            setSelectedBuildingId={setSelectedBuildingId}
-            currentYearMonth={currentYearMonth}
-            selectedYear={selectedYear}
-            selectedMonth={selectedMonth}
-            todayStr={todayStr}
-            shortMonthLabel={shortMonthLabel}
-          />
-        )}
+        {/* 다시 불러오는 동안에도 떼지 않음: 떼면 펼쳐 둔 [더 보기]가 접힘 */}
+        <BuildingOverview
+          isDataReady={isDataReady}
+          buildings={buildings}
+          unitsData={unitsData}
+          selectedBuildingId={selectedBuildingId}
+          setSelectedBuildingId={setSelectedBuildingId}
+          currentYearMonth={currentYearMonth}
+          selectedYear={selectedYear}
+          selectedMonth={selectedMonth}
+          todayStr={todayStr}
+          shortMonthLabel={shortMonthLabel}
+        />
 
         {!isDataReady ? (
           <LoadingDashboardSkeleton currentMonthLabel={currentMonthLabel} />

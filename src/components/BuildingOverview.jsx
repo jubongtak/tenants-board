@@ -19,6 +19,7 @@ function focusAfterSwitch(selector) {
 
 // 건물이 2채 이상일 때: '전체'에서는 건물별 선택 월 수납 요약, 건물 하나를 볼 때는 전체로 돌아가는 버튼
 export default function BuildingOverview({
+  isDataReady,
   buildings,
   unitsData,
   selectedBuildingId,
@@ -30,7 +31,7 @@ export default function BuildingOverview({
   shortMonthLabel,
 }) {
   const [showAll, setShowAll] = useState(false);
-  if (buildings.length < 2) return null;
+  if (!isDataReady || buildings.length < 2) return null;
 
   if (selectedBuildingId !== 'all') {
     return (
@@ -38,6 +39,8 @@ export default function BuildingOverview({
         type="button"
         data-testid="back-to-all-buildings"
         onClick={() => {
+          // 접힌 줄의 건물이면 펼쳐서, 보던 건물 줄로 포커스가 돌아가게 함
+          if (buildings.findIndex((b) => b.id === selectedBuildingId) >= COLLAPSED_COUNT) setShowAll(true);
           setSelectedBuildingId('all');
           focusAfterSwitch(`[data-building-row="${CSS.escape(String(selectedBuildingId))}"]`);
         }}

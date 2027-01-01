@@ -65,3 +65,12 @@ test('호실이 없는 건물을 골라도 돌아가기 버튼이 보이도록 �
   const at = app.indexOf('<BuildingOverview');
   assert.ok(at > 0 && at < app.indexOf('<LoadingDashboardSkeleton currentMonthLabel'));
 });
+
+test('다시 불러와도 펼친 목록이 접히지 않고, 접힌 건물에서 돌아오면 그 줄이 보이도록 펼친다', () => {
+  const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  // 조건부로 그리면 불러올 때마다 떼어져 펼침 상태가 사라짐
+  assert.doesNotMatch(app, /&& \(\s*<BuildingOverview/);
+  assert.match(app, /<BuildingOverview\s+isDataReady=\{isDataReady\}/);
+  const view = readFileSync(new URL('../src/components/BuildingOverview.jsx', import.meta.url), 'utf8');
+  assert.match(view, />= COLLAPSED_COUNT\) setShowAll\(true\);\s+setSelectedBuildingId\('all'\)/);
+});
