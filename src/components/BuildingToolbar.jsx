@@ -145,7 +145,7 @@ export default function BuildingToolbar({
                         return (
                           <div
                             key={b.id}
-                            className={`flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-xl transition ${
+                            className={`flex items-center justify-between gap-1.5 px-2.5 py-1 rounded-xl transition ${
                               isSelected
                                 ? 'bg-blue-50/90 text-blue-900'
                                 : 'hover:bg-slate-50 text-slate-800'
@@ -157,7 +157,7 @@ export default function BuildingToolbar({
                                 setSelectedBuildingId(b.id);
                                 setIsBuildingMenuOpen(false);
                               }}
-                              className="flex-1 min-w-0 min-h-[44px] text-left flex items-start justify-between gap-2"
+                              className="flex-1 min-w-0 min-h-[44px] text-left flex items-center justify-between gap-2"
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -178,7 +178,7 @@ export default function BuildingToolbar({
                                 )}
                               </div>
                               {isSelected && (
-                                <Check className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+                                <Check className="w-4 h-4 text-blue-600 shrink-0" />
                               )}
                             </button>
                           </div>

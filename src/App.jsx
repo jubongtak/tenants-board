@@ -66,6 +66,7 @@ import PolicyConsentGate from './components/PolicyConsentGate';
 import LoginLoadingScreen from './components/LoginLoadingScreen';
 import HeaderBar from './components/HeaderBar';
 import BuildingToolbar from './components/BuildingToolbar';
+import BuildingOverview from './components/BuildingOverview';
 import SummarySection from './components/SummarySection';
 import FilterBar from './components/FilterBar';
 import EmptyDashboardState from './components/EmptyDashboardState';
@@ -2256,6 +2257,20 @@ export default function App() {
           onOpenBuildingModal={() => setShowBuildingModal(true)}
           onOpenAddUnitModal={openAddUnitModal}
         />
+
+        {isDataReady && (
+          <BuildingOverview
+            buildings={buildings}
+            unitsData={unitsData}
+            selectedBuildingId={selectedBuildingId}
+            setSelectedBuildingId={setSelectedBuildingId}
+            currentYearMonth={currentYearMonth}
+            selectedYear={selectedYear}
+            selectedMonth={selectedMonth}
+            todayStr={todayStr}
+            shortMonthLabel={shortMonthLabel}
+          />
+        )}
 
         {!isDataReady ? (
           <LoadingDashboardSkeleton currentMonthLabel={currentMonthLabel} />
