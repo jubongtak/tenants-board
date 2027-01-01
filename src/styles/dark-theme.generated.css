@@ -53,7 +53,6 @@ html.dark .border-amber-300:not(:where(.theme-keep, .theme-keep *)) { border-col
 html.dark .border-blue-100:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 32%, transparent); }
 html.dark .border-blue-200:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 42%, transparent); }
 html.dark .border-blue-200\/80:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, color-mix(in oklab, oklch(62.3% 0.214 259.815) 42%, transparent) 80%, transparent); }
-html.dark .border-emerald-100:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(69.6% 0.17 162.48) 32%, transparent); }
 html.dark .border-emerald-200:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(69.6% 0.17 162.48) 42%, transparent); }
 html.dark .border-indigo-100:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(58.5% 0.233 277.117) 32%, transparent); }
 html.dark .border-indigo-200:not(:where(.theme-keep, .theme-keep *)) { border-color: color-mix(in oklab, oklch(58.5% 0.233 277.117) 42%, transparent); }
@@ -76,7 +75,6 @@ html.dark .border-white\/15:not(:where(.theme-keep, .theme-keep *)) { border-col
 html.dark .disabled\:bg-slate-100:not(:where(.theme-keep, .theme-keep *)):disabled { background-color: oklch(27.9% 0.041 260.031); }
 html.dark .disabled\:bg-slate-300:not(:where(.theme-keep, .theme-keep *)):disabled { background-color: oklch(44.6% 0.043 257.281); }
 html.dark .disabled\:hover\:bg-slate-300:not(:where(.theme-keep, .theme-keep *)):hover:disabled { background-color: oklch(44.6% 0.043 257.281); }
-html.dark .disabled\:text-slate-600:not(:where(.theme-keep, .theme-keep *)):disabled { color: oklch(70.4% 0.04 256.788); }
 html.dark .disabled\:text-slate-700:not(:where(.theme-keep, .theme-keep *)):disabled { color: oklch(86.9% 0.022 252.894); }
 html.dark .divide-slate-100:not(:where(.theme-keep, .theme-keep *)) > :not(:last-child) { border-color: oklch(27.9% 0.041 260.031); }
 html.dark .divide-slate-200:not(:where(.theme-keep, .theme-keep *)) > :not(:last-child) { border-color: oklch(37.2% 0.044 257.287); }

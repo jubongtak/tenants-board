@@ -1,27 +1,22 @@
 import React, { useRef, useState } from 'react';
 import { AlertTriangle, Download } from 'lucide-react';
 import DialogKeyboard from './DialogKeyboard';
-import PasswordInput from '../PasswordInput';
 import { OAUTH_PROVIDER_LABELS, detectInAppBrowser } from '../../utils/oauth';
 
 const CONFIRM_TEXT = '회원탈퇴';
 
 const ERROR_TEXT = {
-  wrong_password: '비밀번호가 일치하지 않습니다. 다시 확인해 주세요.',
-  locked: '비밀번호를 여러 번 잘못 입력해 5분 동안 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.',
-  rate_limited: '짧은 시간에 요청이 많아 일시 제한되었습니다. 잠시 후 다시 시도해 주세요.',
-  network: '서버에 연결하지 못했습니다. 인터넷 연결(와이파이·데이터)을 확인한 뒤 다시 시도해 주세요.',
   reauth_required: '본인 확인 시간이 지났습니다. 다시 확인한 뒤 진행해 주세요.',
   social_failed: '소셜 로그인을 열지 못했습니다. 잠시 후 다시 시도해 주세요.',
   failed: '회원탈퇴 처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.',
 };
 
-// 회원탈퇴: 삭제 범위 안내 → 백업 → 본인 확인(비밀번호 또는 소셜 재로그인) → 문구 입력 → 탈퇴
+// 회원탈퇴: 삭제 범위 안내 → 백업 → 본인 확인(소셜 재로그인) → 문구 입력 → 탈퇴
 export default function DeleteAccountModal({
   ownedBuildingsCount,
   dataStatus, // 'loading' | 'failed' | 'ready': 삭제 범위를 정확히 보여 줄 수 있을 때만 탈퇴 가능
   onReload,
-  methods,
+  providers, // 계정에 연결된 간편 로그인
   socialVerified,
   isConsentPending, // 약관 동의 화면에서 연 경우: 호실 화면·메뉴를 쓸 수 없어 안내가 다름
   onExportCsv,
@@ -31,24 +26,22 @@ export default function DeleteAccountModal({
 }) {
   const dialogRef = useRef(null);
   const titleRef = useRef(null); // 첫 포커스: 아래쪽 버튼에 두면 작은 화면에서 삭제 범위 안내가 가려진 채 열림
-  const [password, setPassword] = useState('');
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const textMatches = typed.trim() === CONFIRM_TEXT;
   const dataReady = dataStatus === 'ready';
-  const canDelete = !busy && dataReady && textMatches && (socialVerified || (methods.password && Boolean(password)));
-  const googleMayBeBlocked = methods.social.includes('google') && Boolean(detectInAppBrowser());
+  const canDelete = !busy && dataReady && textMatches && socialVerified;
+  const googleMayBeBlocked = providers.includes('google') && Boolean(detectInAppBrowser());
 
   async function handleSubmit(e) {
     e.preventDefault();
     if (!canDelete) return;
     setBusy(true);
     setError('');
-    const code = await onDelete(password);
+    const code = await onDelete();
     if (!code) return; // 완료되면 창이 닫힘
-    setPassword('');
     setError(code);
     setBusy(false);
   }
@@ -159,31 +152,12 @@ export default function DeleteAccountModal({
             </p>
           ) : (
             <>
-              {methods.password && (
-                <>
-                  <label htmlFor="delete-account-password" className="block text-sm font-semibold text-slate-700">
-                    로그인 비밀번호를 다시 입력해 주세요.
-                  </label>
-                  <PasswordInput
-                    id="delete-account-password"
-                    aria-label="로그인 비밀번호"
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    disabled={busy}
-                    className="text-base w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 disabled:bg-slate-100"
-                  />
-                  <p className="text-[13px] text-slate-500">
-                    잊으셨다면 로그아웃한 뒤 로그인 창의 비밀번호 찾기로 재설정해 주세요.
-                  </p>
-                </>
-              )}
-              {methods.social.length > 0 && (
+              {providers.length > 0 && (
                 <>
                   <p className="text-sm font-semibold text-slate-700">
-                    {methods.password ? '또는 연결된 소셜 계정으로 확인해 주세요.' : '가입한 소셜 계정으로 다시 로그인해 주세요.'}
+                    가입한 소셜 계정으로 다시 로그인해 주세요.
                   </p>
-                  {methods.social.map((provider) => (
+                  {providers.map((provider) => (
                     <button
                       key={provider}
                       type="button"
@@ -202,7 +176,7 @@ export default function DeleteAccountModal({
                   )}
                 </>
               )}
-              {!methods.password && methods.social.length === 0 && (
+              {providers.length === 0 && (
                 <p>본인 확인 방법을 찾지 못했습니다. 로그아웃한 뒤 다시 로그인하고 시도해 주세요.</p>
               )}
             </>

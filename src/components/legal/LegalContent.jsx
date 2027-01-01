@@ -5,8 +5,8 @@ import { BUSINESS_INFO } from '../../data/businessInfo';
 // 이용약관·개인정보 처리방침 본문 (창과 /terms·/privacy 페이지가 함께 사용)
 // 근거: 개인정보 보호법 제30조①(처리방침 필수 항목), 제28조의8(국외 이전), 제26조(위탁·재위탁), 제24조의2(주민등록번호)
 export const LEGAL_DATES = {
-  terms: { effective: '2026년 12월 25일', previous: '2026년 12월 17일' },
-  privacy: { effective: '2027년 1월 1일', previous: '2026년 12월 25일' },
+  terms: { effective: '2027년 1월 2일', previous: '2026년 12월 25일' },
+  privacy: { effective: '2027년 1월 2일', previous: '2027년 1월 1일' },
 };
 
 const H = ({ children }) => <h3 className="font-extrabold text-slate-900 text-[15px]">{children}</h3>;
@@ -50,7 +50,7 @@ function TermsContent() {
       <Section>
         <H>제3조 (계정 및 대리인 권한 관리)</H>
         <ul className="list-disc pl-5 space-y-1">
-          <li>이용자는 본인의 계정 정보와 비밀번호를 안전하게 관리해야 하며, 타인에게 계정을 무단 양도·대여할 수 없습니다.</li>
+          <li>이용자는 본인의 계정 정보와 로그인에 쓰는 구글·네이버·카카오 계정을 안전하게 관리해야 하며, 타인에게 계정을 무단 양도·대여할 수 없습니다.</li>
           <li>건물 소유자(owner)는 공동 임대인·담당자 등 대리인에게 실무 작성 권한(staff) 또는 조회 권한(viewer)을 부여하거나 해제할 수 있습니다. 대리인의 입력·수정·조회 행위로 인한 관리 책임은 권한을 부여한 소유자 및 해당 행위자에게 있습니다.</li>
           <li>직무 종료·퇴사 등의 사유가 발생한 경우 건물 소유자는 즉시 대리인 연결을 해제해야 합니다.</li>
         </ul>
@@ -112,7 +112,7 @@ function PrivacyContent() {
       <Section>
         <H>1. 개인정보의 처리 목적</H>
         <ul className="list-disc pl-5 space-y-1">
-          <li>회원 식별, 로그인 유지, 비밀번호 재설정 및 계정 보안 관리</li>
+          <li>회원 식별, 로그인 유지 및 계정 보안 관리</li>
           <li>호실별 임대료·관리비 수납 현황 관리, 연체·선청구 일정 확인, 세금계산서 발행 정보 정리 및 안내 문구 생성</li>
           <li>계약서·현장 점검 사진 및 중개 매물 이력 보관, 소유자가 지정한 대리인과의 업무 협업 지원</li>
           <li>부정 이용 방지, 오류 개선 및 이용자 문의 대응</li>
@@ -123,10 +123,10 @@ function PrivacyContent() {
         <H>2. 처리하는 개인정보 항목</H>
         <ul className="list-disc pl-5 space-y-1">
           <li>
-            <strong>회원 및 프로필 정보:</strong> 이메일 주소, 비밀번호(인증 처리), 표시 이름(선택), 연락처(선택)
+            <strong>회원 및 프로필 정보:</strong> 이메일 주소, 표시 이름(선택), 연락처(선택)
           </li>
           <li>
-            <strong>소셜 로그인(구글·네이버·카카오) 이용 시:</strong> 해당 서비스가 제공하는 이메일 주소 등 계정 식별 정보
+            <strong>소셜 로그인(구글·네이버·카카오):</strong> 해당 서비스가 제공하는 이메일 주소 등 계정 식별 정보
           </li>
           <li>
             <strong>임대 관리 입력 정보:</strong> 건물명·주소, 호실 정보, 임차인/담당자 성명, 상호명, 사업자등록번호, 연락처 및 메모, 세금계산서 수신 이메일, 임대차 계약·수납·중개 기록, 계약서·입퇴실·수리 사진

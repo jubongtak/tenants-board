@@ -4,18 +4,16 @@ import {
   FileClock,
   CheckCircle2,
   AlertTriangle,
-  X,
   LayoutGrid,
   List,
 } from 'lucide-react';
-import { supabase, createReauthClient, APP_NAME, APP_TAGLINE } from './lib/supabase';
+import { supabase, APP_NAME, APP_TAGLINE } from './lib/supabase';
 import { db, enableDemoMode, disableDemoMode } from './lib/dataClient';
 import { EVENTS, trackEvent, trackAppOpen } from './lib/trackEvent';
 import { deleteMyAccount } from './utils/accountDeletion';
 import {
   clearDeleteReauth,
-  deleteWithPassword,
-  getReauthMethods,
+  getReauthProviders,
   getReauthQueryParams,
   markDeleteReauth,
   takeDeleteReauth,
@@ -37,13 +35,6 @@ import {
   NOTIFICATION_LABELS,
   createInitialNewUnitForm,
   loadNotificationSettings,
-  detectEmailVerifiedFromUrl,
-  detectPasswordResetFromUrl,
-  getFriendlyAuthError,
-  isEmailNotConfirmedError,
-  getPasswordProblem,
-  getWeakPasswordError,
-  PASSWORD_RULE_TEXT,
   getPreBillingInfo,
   getPreBillingSmsIssueLine,
   getTermEndDateStr,
@@ -55,14 +46,11 @@ import {
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
 import { readOAuthReturnError, clearOAuthPending, markOAuthPending, getLoginMethodLabels } from './utils/oauth';
-import { buildPolicyConsent, isNewAccount, needsPolicyConsent } from './utils/policyConsent';
-import { LEGAL_DATES } from './components/legal/LegalContent';
+import { isNewAccount, needsPolicyConsent } from './utils/policyConsent';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUserSettings, { formatBankAccountText } from './hooks/useUserSettings';
 import useUnitDetailModal from './hooks/useUnitDetailModal';
 import LandingAuthView from './components/LandingAuthView';
-import PasswordInput from './components/PasswordInput';
-import useBackLayer from './hooks/useBackLayer';
 import PolicyConsentGate from './components/PolicyConsentGate';
 import LoginLoadingScreen from './components/LoginLoadingScreen';
 import HeaderBar from './components/HeaderBar';
@@ -131,21 +119,6 @@ export default function App() {
   const todayMonth = now.getMonth() + 1;
   const todayStr = useMemo(() => formatDateYmd(now), [now]);
 
-  const [isEmailVerifiedLanding, setIsEmailVerifiedLanding] = useState(() =>
-    detectEmailVerifiedFromUrl()
-  );
-  const [isPasswordResetLanding, setIsPasswordResetLanding] = useState(() =>
-    detectPasswordResetFromUrl()
-  );
-  const [isPasswordResetDone, setIsPasswordResetDone] = useState(false);
-
-  const [isRecoveryModalOpen, setIsRecoveryModalOpen] = useState(false);
-  useBackLayer(isRecoveryModalOpen, () => setIsRecoveryModalOpen(false));
-  const [recoveryPassword, setRecoveryPassword] = useState('');
-  const [recoveryPasswordConfirm, setRecoveryPasswordConfirm] = useState('');
-  const [savingRecoveryPassword, setSavingRecoveryPassword] = useState(false);
-  const [recoveryMessage, setRecoveryMessage] = useState({ type: '', text: '' });
-
   const [session, setSession] = useState(null);
   // 체험(데모) 모드: 실제 세션 없이 인메모리 샘플 데이터로만 동작 (Supabase 호출 없음)
   const [isDemoMode, setIsDemoMode] = useState(false);
@@ -158,25 +131,12 @@ export default function App() {
   const isConsentPending = needsPolicyConsent(session?.user);
   const isNewConsentPending = isConsentPending && isNewAccount(session.user);
   const dataSession = isDemoMode ? DEMO_SESSION : isNewConsentPending ? null : session;
-  const [authMode, setAuthMode] = useState('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [passwordConfirm, setPasswordConfirm] = useState('');
   const [authError, setAuthError] = useState(oauthReturnError);
-  const [authNotice, setAuthNotice] = useState('');
-  // 인증 메일을 기다리는 가입 이메일: { email, justSent } | null ([인증 메일 다시 받기] 버튼용)
-  const [unconfirmedSignup, setUnconfirmedSignup] = useState(null);
-  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   const [showMyPageModal, setShowMyPageModal] = useState(false);
   const [profileForm, setProfileForm] = useState({ display_name: '', phone: '' });
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMessage, setProfileMessage] = useState({ type: '', text: '' });
-
-  const [newPassword, setNewPassword] = useState('');
-  const [newPasswordConfirm, setNewPasswordConfirm] = useState('');
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [passwordMessage, setPasswordMessage] = useState({ type: '', text: '' });
 
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(null); // 회원탈퇴 창: null | { socialVerified }
@@ -432,38 +392,6 @@ export default function App() {
     setIsOnboardingUnitFlow(false);
   }, [resetDashboardState, resetDetailModalState]);
 
-  const clearPasswordResetState = useCallback(() => {
-    setIsPasswordResetLanding(false);
-    setIsPasswordResetDone(false);
-    setIsRecoveryModalOpen(false);
-    setRecoveryMessage({ type: '', text: '' });
-    setRecoveryPassword('');
-    setRecoveryPasswordConfirm('');
-    setAuthMode('login');
-    if (typeof window !== 'undefined' && (window.location.search || window.location.hash)) {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-  }, []);
-
-  useEffect(() => {
-    const handleReturnToTab = () => {
-      if (document.visibilityState === 'hidden') return;
-      const searchParams = new URLSearchParams(window.location.search);
-      const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-      const hasResetParam =
-        searchParams.get('reset') === '1' || hashParams.get('type') === 'recovery';
-      if (!hasResetParam && isPasswordResetLanding) {
-        clearPasswordResetState();
-      }
-    };
-    window.addEventListener('focus', handleReturnToTab);
-    document.addEventListener('visibilitychange', handleReturnToTab);
-    return () => {
-      window.removeEventListener('focus', handleReturnToTab);
-      document.removeEventListener('visibilitychange', handleReturnToTab);
-    };
-  }, [isPasswordResetLanding, clearPasswordResetState]);
-
   useEffect(() => {
     if (!oauthReturnError) return;
     clearOAuthPending();
@@ -471,8 +399,10 @@ export default function App() {
   }, [oauthReturnError]);
 
   useEffect(() => {
-    // 소셜 로그인 성공(세션 생성) 시 진행 표시 정리
-    if (session?.user?.id) clearOAuthPending();
+    // 소셜 로그인 성공(세션 생성) 시 진행 표시와 로그인 창 자동 열기 정리 (이후 로그아웃 시 다시 열리지 않도록)
+    if (!session?.user?.id) return;
+    clearOAuthPending();
+    setOpenAuthOnLanding(false);
   }, [session?.user?.id]);
 
   useEffect(() => {
@@ -501,21 +431,6 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    if (isEmailVerifiedLanding) {
-      supabase.auth.signOut().finally(() => {
-        if (!active) return;
-        if (window.location.search || window.location.hash) {
-          window.history.replaceState(null, '', window.location.pathname);
-        }
-        prevUserIdRef.current = null;
-        setSession(null);
-        setLoading(false);
-      });
-      return () => {
-        active = false;
-      };
-    }
-
     supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
       if (!active) return;
       const nextUserId = initialSession?.user?.id || null;
@@ -524,20 +439,11 @@ export default function App() {
       }
       prevUserIdRef.current = nextUserId;
       setSession(initialSession);
-      if (isPasswordResetLanding && initialSession) setLoading(false);
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (_event === 'PASSWORD_RECOVERY') {
-        setIsPasswordResetLanding(true);
-        setIsPasswordResetDone(false);
-        setRecoveryMessage({ type: '', text: '' });
-        setRecoveryPassword('');
-        setRecoveryPasswordConfirm('');
-        setLoading(false);
-      }
       const nextUserId = nextSession?.user?.id || null;
       if (prevUserIdRef.current !== nextUserId) {
         resetAccountScopedState();
@@ -551,7 +457,7 @@ export default function App() {
       active = false;
       subscription.unsubscribe();
     };
-  }, [isEmailVerifiedLanding, isPasswordResetLanding, resetAccountScopedState, setLoading]);
+  }, [resetAccountScopedState, setLoading]);
 
   useEffect(() => {
     const userId = session?.user?.id;
@@ -618,11 +524,11 @@ export default function App() {
     };
   }, [session?.user?.id]);
 
-  // 베타 지표: 로그인 상태로 앱 진입 (하루 1회). 비밀번호 재설정·자동 로그아웃 중·약관 동의 전 진입은 제외
+  // 베타 지표: 로그인 상태로 앱 진입 (하루 1회). 자동 로그아웃 중·약관 동의 전 진입은 제외
   useEffect(() => {
-    if (isDemoMode || isPasswordResetLanding || isConsentPending || isLoggingOutIdleRef.current) return;
+    if (isDemoMode || isConsentPending || isLoggingOutIdleRef.current) return;
     trackAppOpen(session?.user?.id);
-  }, [isDemoMode, isPasswordResetLanding, isConsentPending, session?.user?.id]);
+  }, [isDemoMode, isConsentPending, session?.user?.id]);
 
   const fetchProfile = useCallback(async (userId) => {
     if (!userId) return;
@@ -640,10 +546,6 @@ export default function App() {
   useEffect(() => {
     // 체험 모드 데이터는 아래 전용 effect에서만 불러옴 (실제 계정 로직과 분리)
     if (isDemoMode) return;
-    if (isPasswordResetLanding) {
-      setLoading(false);
-      return;
-    }
     if (session?.user?.id && !isNewConsentPending) {
       fetchProfile(session.user.id);
       fetchDashboardData();
@@ -653,7 +555,6 @@ export default function App() {
     }
   }, [
     isDemoMode,
-    isPasswordResetLanding,
     session?.user?.id,
     isNewConsentPending,
     fetchProfile,
@@ -681,7 +582,7 @@ export default function App() {
 
   // 나가기·가입/로그인 진입·실제 로그인 시 즉시 호출: 데모 데이터와 실제 계정 데이터가 섞이지 않도록 전부 폐기
   const handleExitDemo = useCallback(
-    (nextAuthMode = null) => {
+    ({ openAuth = false } = {}) => {
       disableDemoMode();
       resetAccountScopedState();
       setSmsModalItem(null);
@@ -691,12 +592,8 @@ export default function App() {
       setSelectedYear(todayYear);
       setSelectedMonth(todayMonth);
       setIsDemoMode(false);
-      if (nextAuthMode) {
-        setAuthMode(nextAuthMode);
-        setAuthError('');
-        setAuthNotice('');
-      }
-      setOpenAuthOnLanding(Boolean(nextAuthMode));
+      if (openAuth) setAuthError('');
+      setOpenAuthOnLanding(openAuth);
       window.scrollTo({ top: 0 });
     },
     [resetAccountScopedState, todayYear, todayMonth]
@@ -707,50 +604,10 @@ export default function App() {
     if (session && isDemoMode) handleExitDemo();
   }, [session, isDemoMode, handleExitDemo]);
 
-  async function handleCompletePasswordRecovery(e) {
-    e.preventDefault();
-    setRecoveryMessage({ type: '', text: '' });
-    const passwordProblem = getPasswordProblem(recoveryPassword);
-    if (passwordProblem) {
-      setRecoveryMessage({ type: 'error', text: passwordProblem });
-      return;
-    }
-    if (recoveryPassword !== recoveryPasswordConfirm) {
-      setRecoveryMessage({ type: 'error', text: '새 비밀번호 확인이 일치하지 않습니다.' });
-      return;
-    }
-    setSavingRecoveryPassword(true);
-    const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
-    setSavingRecoveryPassword(false);
-    if (error) {
-      setRecoveryMessage({
-        type: 'error',
-        text: getWeakPasswordError(error) || '비밀번호를 변경하지 못했습니다. 재설정 링크를 다시 요청해 주세요.',
-      });
-      return;
-    }
-    await supabase.auth.signOut();
-    if (window.location.search || window.location.hash) {
-      window.history.replaceState(null, '', window.location.pathname);
-    }
-    prevUserIdRef.current = null;
-    setSession(null);
-    setRecoveryPassword('');
-    setRecoveryPasswordConfirm('');
-    setRecoveryMessage({ type: '', text: '' });
-    setIsPasswordResetDone(true);
-    try {
-      window.close();
-    } catch (_) {}
-  }
-
   async function handleOpenMyPage() {
     if (!session?.user?.id) return;
     setProfileMessage({ type: '', text: '' });
-    setPasswordMessage({ type: '', text: '' });
     setAccountMessage({ type: '', text: '' });
-    setNewPassword('');
-    setNewPasswordConfirm('');
     await fetchProfile(session.user.id);
     setShowMyPageModal(true);
   }
@@ -772,33 +629,6 @@ export default function App() {
         ? { type: 'error', text: '프로필 정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.' }
         : { type: 'success', text: '연락처 및 프로필 정보가 저장되었습니다.' }
     );
-  }
-
-  async function handleChangePassword(e) {
-    e.preventDefault();
-    setPasswordMessage({ type: '', text: '' });
-    const passwordProblem = getPasswordProblem(newPassword);
-    if (passwordProblem) {
-      setPasswordMessage({ type: 'error', text: passwordProblem });
-      return;
-    }
-    if (newPassword !== newPasswordConfirm) {
-      setPasswordMessage({ type: 'error', text: '새 비밀번호 확인이 일치하지 않습니다.' });
-      return;
-    }
-    setSavingPassword(true);
-    const { error } = await supabase.auth.updateUser({ password: newPassword });
-    setSavingPassword(false);
-    if (error) {
-      setPasswordMessage({
-        type: 'error',
-        text: getWeakPasswordError(error) || '비밀번호를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-      });
-      return;
-    }
-    setNewPassword('');
-    setNewPasswordConfirm('');
-    setPasswordMessage({ type: 'success', text: '비밀번호가 성공적으로 변경되었습니다.' });
   }
 
   function handleDeleteAccount() {
@@ -825,7 +655,7 @@ export default function App() {
   }
 
   // 반환: '' (완료) 또는 오류 코드. 처리 중에는 탈퇴 창을 유지(중복 실행 방지)
-  async function handleConfirmDeleteAccount(password) {
+  async function handleConfirmDeleteAccount() {
     if (!session?.user?.id || isDemoMode || deletingAccount) return 'failed';
     setDeletingAccount(true);
     let code;
@@ -833,11 +663,7 @@ export default function App() {
       // 서버 기능이 DB 탈퇴 후 Storage 사진·PDF까지 정리
       code = deleteDialog?.socialVerified
         ? toDeleteErrorCode((await deleteMyAccount(supabase)).error)
-        : await deleteWithPassword(createReauthClient, {
-            email: session.user.email,
-            userId: session.user.id,
-            password,
-          });
+        : 'reauth_required';
     } catch {
       code = 'failed';
     }
@@ -955,68 +781,6 @@ export default function App() {
     setShowMembersModal(false);
     setShowMyPageModal(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  async function handleAuthSubmit(e) {
-    e.preventDefault();
-    // 체험 배너에서 열린 가입 창 자동 열기 플래그는 1회용 (이후 로그아웃 시 다시 열리지 않도록)
-    setOpenAuthOnLanding(false);
-    setAuthError('');
-    setAuthNotice('');
-    setUnconfirmedSignup(null);
-
-    if (authMode === 'signup') {
-      const passwordProblem = getPasswordProblem(password);
-      if (passwordProblem) {
-        setAuthError(passwordProblem);
-        return;
-      }
-      if (password !== passwordConfirm) {
-        setAuthError('비밀번호 확인이 일치하지 않습니다.');
-        return;
-      }
-      setAuthSubmitting(true);
-      const emailRedirectTo = `${window.location.origin}${window.location.pathname}?verified=1`;
-      const { data, error } = await supabase.auth.signUp({
-        email,
-        password,
-        // 가입 창의 필수 동의 칸(required)을 체크해야 제출되므로 동의 기록을 함께 저장
-        options: { emailRedirectTo, data: buildPolicyConsent(LEGAL_DATES) },
-      });
-      setAuthSubmitting(false);
-      if (error) {
-        setAuthError(getFriendlyAuthError(error, 'signup'));
-        return;
-      }
-      if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
-        setAuthError(getFriendlyAuthError('already registered', 'signup'));
-        return;
-      }
-      if (data?.session) {
-        resetAccountScopedState();
-        setLoading(true);
-        setSession(data.session);
-      } else {
-        setUnconfirmedSignup({ email, justSent: true });
-        setAuthNotice(
-          '계정이 등록되었습니다. 이메일 인증이 필요한 설정인 경우 받은편지함이나 스팸함에 있는 인증 링크를 먼저 누른 뒤 로그인해 주세요.'
-        );
-        setAuthMode('login');
-      }
-      return;
-    }
-
-    setAuthSubmitting(true);
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    setAuthSubmitting(false);
-    if (error) {
-      setAuthError(getFriendlyAuthError(error, 'login'));
-      if (isEmailNotConfirmedError(error)) setUnconfirmedSignup({ email, justSent: false });
-      return;
-    }
-    resetAccountScopedState();
-    setLoading(true);
-    if (data?.session) setSession(data.session);
   }
 
   async function handleCreateBuilding(e) {
@@ -1888,130 +1652,13 @@ export default function App() {
     [memberships, memberBuildingId]
   );
 
-  if (isEmailVerifiedLanding) {
-    return (
-      <div translate="no" className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-slate-200 p-6 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto font-extrabold text-xl">
-            ✓
-          </div>
-          <div className="space-y-1.5">
-            <h1 className="text-lg font-extrabold text-slate-900">이메일 인증이 완료되었습니다</h1>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              기존에 열어두셨던 <strong>{APP_NAME}</strong> 창으로 돌아가 로그인해 주세요.
-            </p>
-          </div>
-          <p className="text-[11px] text-slate-500">
-            이 창은 닫으셔도 됩니다. 기존 창을 닫으셨다면 아래 버튼으로 로그인할 수 있습니다.
-          </p>
-          <button
-            type="button"
-            onClick={() => setIsEmailVerifiedLanding(false)}
-            className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
-          >
-            이 창에서 로그인하기
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (isPasswordResetLanding) {
-    return (
-      <div translate="no" className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="w-full max-w-sm bg-white rounded-2xl shadow-sm border border-slate-200 p-6 space-y-4">
-          {isPasswordResetDone ? (
-            <div className="text-center space-y-4">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto font-extrabold text-xl">
-                ✓
-              </div>
-              <div className="space-y-1.5">
-                <h1 className="text-lg font-extrabold text-slate-900">비밀번호가 변경되었습니다</h1>
-                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  이 창은 닫으시고, 기존에 열어두셨던 <strong>{APP_NAME}</strong> 창에서 새 비밀번호로 로그인해 주세요.
-                </p>
-              </div>
-              <p className="text-[11px] text-slate-500">
-                창이 자동으로 닫히지 않았다면 직접 닫은 뒤 기존 창에서 로그인해 주세요.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  clearPasswordResetState();
-                  window.close();
-                }}
-                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
-              >
-                이 창 닫기
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleCompletePasswordRecovery} className="space-y-4">
-              <div>
-                <span className="text-xs font-semibold text-blue-600">{APP_NAME}</span>
-                <h1 className="text-lg font-extrabold text-slate-900">새 비밀번호 설정</h1>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  변경 완료 후 기존에 열어두신 창에서 로그인해 주세요.
-                </p>
-              </div>
-              {recoveryMessage.text && (
-                <div className="break-keep text-xs text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
-                  {recoveryMessage.text}
-                </div>
-              )}
-              <PasswordInput
-                autoComplete="new-password"
-                placeholder="새 비밀번호"
-                aria-describedby="recovery-password-rule"
-                value={recoveryPassword}
-                onChange={(e) => setRecoveryPassword(e.target.value)}
-                required
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              <p id="recovery-password-rule" className="text-[13px] text-slate-500 leading-snug break-keep">{PASSWORD_RULE_TEXT}</p>
-              <PasswordInput
-                autoComplete="new-password"
-                placeholder="새 비밀번호 확인"
-                value={recoveryPasswordConfirm}
-                onChange={(e) => setRecoveryPasswordConfirm(e.target.value)}
-                required
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              <button
-                type="submit"
-                disabled={savingRecoveryPassword}
-                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
-              >
-                {savingRecoveryPassword ? '저장 중...' : '새 비밀번호 저장'}
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
-    );
-  }
-
   if (!session && !isDemoMode) {
     return (
       <LandingAuthView
         onStartDemo={handleEnterDemo}
         openAuthOnMount={openAuthOnLanding}
-        authMode={authMode}
-        setAuthMode={setAuthMode}
-        email={email}
-        setEmail={setEmail}
-        password={password}
-        setPassword={setPassword}
-        passwordConfirm={passwordConfirm}
-        setPasswordConfirm={setPasswordConfirm}
         authError={authError}
         setAuthError={setAuthError}
-        authNotice={authNotice}
-        setAuthNotice={setAuthNotice}
-        unconfirmedSignup={unconfirmedSignup}
-        setUnconfirmedSignup={setUnconfirmedSignup}
-        authSubmitting={authSubmitting}
-        onSubmit={handleAuthSubmit}
       />
     );
   }
@@ -2023,7 +1670,7 @@ export default function App() {
       ownedBuildingsCount={ownedBuildings.length}
       dataStatus={dataStatus}
       onReload={fetchDashboardData}
-      methods={getReauthMethods(session.user)}
+      providers={getReauthProviders(session.user)}
       socialVerified={deleteDialog.socialVerified}
       isConsentPending={isConsentPending}
       onExportCsv={handleExportBackupCsv}
@@ -2085,7 +1732,7 @@ export default function App() {
       <div data-notice-anchor className={isDemoMode ? 'sticky top-0 z-30' : 'contents'}>
       {isDemoMode && (
         <DemoModeBanner
-          onStartSignup={() => handleExitDemo('signup')}
+          onStartSignup={() => handleExitDemo({ openAuth: true })}
           onExit={() => handleExitDemo()}
         />
       )}
@@ -2442,63 +2089,6 @@ export default function App() {
         )}
       </main>
 
-      {isRecoveryModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleCompletePasswordRecovery}
-            className="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-extrabold text-slate-900">새 비밀번호 설정</h2>
-              <button
-                type="button"
-                onClick={() => setIsRecoveryModalOpen(false)}
-                aria-label="닫기"
-                className="p-1.5 text-slate-500 hover:text-slate-700 rounded-lg cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            {recoveryMessage.text && (
-              <div
-                className={`break-keep text-xs p-2.5 rounded-xl border ${
-                  recoveryMessage.type === 'success'
-                    ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
-                    : 'text-red-600 bg-red-50 border-red-100'
-                }`}
-              >
-                {recoveryMessage.text}
-              </div>
-            )}
-            <PasswordInput
-              autoComplete="new-password"
-              placeholder="새 비밀번호"
-              aria-describedby="recovery-password-rule"
-              value={recoveryPassword}
-              onChange={(e) => setRecoveryPassword(e.target.value)}
-              required
-              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <p id="recovery-password-rule" className="text-[13px] text-slate-500 leading-snug break-keep">{PASSWORD_RULE_TEXT}</p>
-            <PasswordInput
-              autoComplete="new-password"
-              placeholder="새 비밀번호 확인"
-              value={recoveryPasswordConfirm}
-              onChange={(e) => setRecoveryPasswordConfirm(e.target.value)}
-              required
-              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <button
-              type="submit"
-              disabled={savingRecoveryPassword}
-              className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition cursor-pointer"
-            >
-              {savingRecoveryPassword ? '저장 중...' : '새 비밀번호 저장'}
-            </button>
-          </form>
-        </div>
-      )}
-
       <GuideModal open={showGuideModal} onClose={() => setShowGuideModal(false)} />
       <ChangelogModal open={showChangelogModal} onClose={() => setShowChangelogModal(false)} />
 
@@ -2589,17 +2179,10 @@ export default function App() {
         setProfileForm={setProfileForm}
         savingProfile={savingProfile}
         profileMessage={profileMessage}
-        newPassword={newPassword}
-        setNewPassword={setNewPassword}
-        newPasswordConfirm={newPasswordConfirm}
-        setNewPasswordConfirm={setNewPasswordConfirm}
-        savingPassword={savingPassword}
-        passwordMessage={passwordMessage}
         deletingAccount={deletingAccount}
         accountMessage={accountMessage}
         onClose={() => setShowMyPageModal(false)}
         onSaveProfile={handleSaveProfile}
-        onChangePassword={handleChangePassword}
         onDeleteAccount={handleDeleteAccount}
       />
 

@@ -3,10 +3,8 @@ import {
   CheckCircle2,
   FileText,
   Camera,
-  UserPlus,
   ArrowRight,
   X,
-  KeyRound,
   DoorOpen,
   FileCheck2,
   Wrench,
@@ -20,21 +18,11 @@ import {
 } from 'lucide-react';
 import { supabase, APP_NAME } from '../lib/supabase';
 import BrandMark from './BrandMark';
-import PolicyModal from './modals/PolicyModal';
 import DialogKeyboard from './modals/DialogKeyboard';
-import PasswordInput from './PasswordInput';
 import { GUIDE_ITEMS, LANDING_EXTRA_FAQ, LANDING_TAIL_FAQ } from '../data/guide';
 import BuildingFacade from './landing/BuildingFacade';
-import {
-  AUTH_NETWORK_ERROR_MESSAGE,
-  getEmailRetrySeconds,
-  getEmailSendError,
-  isAuthNetworkError,
-  PASSWORD_RULE_TEXT,
-} from '../utils/leaseHelpers';
 import { getBusinessInfoRows } from '../data/businessInfo';
 import {
-  OAUTH_PROVIDER_LABELS,
   markOAuthPending,
   clearOAuthPending,
   detectInAppBrowser,
@@ -238,163 +226,63 @@ function FeaturePreview({ type }) {
   );
 }
 
-const EMAIL_RESEND_SECONDS = 60;
-
 export default function LandingAuthView({
-  authMode = 'login',
-  setAuthMode,
-  email,
-  setEmail,
-  password,
-  setPassword,
-  passwordConfirm,
-  setPasswordConfirm,
   authError,
   setAuthError,
-  authNotice,
-  setAuthNotice,
-  unconfirmedSignup,
-  setUnconfirmedSignup,
-  authSubmitting,
-  onSubmit,
   onStartDemo,
   openAuthOnMount = false,
 }) {
-  // 체험 모드 배너의 [무료로 시작하기]로 돌아온 경우 가입 창을 바로 연 상태로 시작
+  // 체험 모드 배너의 [무료로 시작하기]로 돌아온 경우 로그인 창을 바로 연 상태로 시작
   const [isAuthOpen, setIsAuthOpen] = useState(openAuthOnMount);
-  const [isResetMode, setIsResetMode] = useState(false);
-  const [showEmailHelp, setShowEmailHelp] = useState(false);
-  const [sendingReset, setSendingReset] = useState(false);
-  const [resetMessage, setResetMessage] = useState({ type: '', text: '' });
-  const [policyTab, setPolicyTab] = useState(null); // 'terms' | 'privacy' | null
-  const [agreedPolicy, setAgreedPolicy] = useState(false);
   const [oauthStarting, setOauthStarting] = useState(''); // 'google' | 'custom:naver' | 'kakao' | ''
   const [inAppBrowser] = useState(() => detectInAppBrowser());
 
-  const emailInputRef = useRef(null);
   const backdropDownRef = useRef(false);
-  // 작은 휴대폰에서 아래쪽 [계정 만들기]를 눌러도 위쪽의 안내가 보이도록 그 자리로 옮김
+  // 작은 휴대폰에서도 안내가 보이도록 그 자리로 옮김
   const authMessageRef = useRef(null);
-  const showAuthMessage = () => {
+  // 창이 열리거나 안내가 끼어들면 버튼 자리가 바뀜 → 빠르게 두 번 누른 두 번째 탭이 다른 버튼에 닿지 않도록 잠깐 무시
+  const buttonsMovedAtRef = useRef(0);
+  useEffect(() => {
+    buttonsMovedAtRef.current = Date.now();
     authMessageRef.current?.scrollIntoView({ block: 'nearest' });
-  };
-  useEffect(showAuthMessage, [authError, authNotice]);
-
-  // [인증 메일 다시 받기]: 서버가 같은 주소로는 60초에 한 번만 보내므로 그동안 버튼을 잠금
-  const [resendingEmail, setResendingEmail] = useState(false);
-  const [resendWait, setResendWait] = useState(0);
+  }, [authError, isAuthOpen]);
+  // 로그인 화면에서 뒤로 돌아오면 브라우저가 떠날 때의 화면을 그대로 되살림 → 버튼이 '연결 중...'에 멈추지 않게 함
   useEffect(() => {
-    if (unconfirmedSignup?.justSent) setResendWait(EMAIL_RESEND_SECONDS);
-  }, [unconfirmedSignup]);
-  useEffect(() => {
-    if (!resendWait) return undefined;
-    const timer = window.setTimeout(() => setResendWait(resendWait - 1), 1000);
-    return () => window.clearTimeout(timer);
-  }, [resendWait]);
-
-  const reopenAuthAfterPolicyRef = useRef(null); // 'signup' | null
-  const authDialogRef = useRef(null); // 로그인·가입·비밀번호 재설정 창 (화면 전환 시 같은 ref를 이어 씀)
-  // 포커스 복귀는 이 파일에서 직접 처리 (탭·화면 전환, 약관 왕복을 거쳐도 처음 창을 연 버튼으로 돌아가도록)
+    const handlePageShow = (e) => {
+      if (e.persisted) setOauthStarting('');
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
+  const authDialogRef = useRef(null);
+  const authTitleRef = useRef(null); // 첫 포커스: 특정 로그인 버튼이 미리 골라지지 않도록 제목에 둠
+  // 처음 연 버튼이 화면에 없으면(창이 자동으로 열린 경우 등) 헤더 '로그인'으로 돌아가도록 포커스 복귀는 직접 처리
   // → 공통 훅의 자동 복귀는 끔
   const authRestoreFocusRef = useRef(false);
-  const authOpenerRef = useRef(null); // 처음 창을 연 버튼 (약관 왕복 중에는 유지)
+  const authOpenerRef = useRef(null);
   const headerLoginButtonRef = useRef(null);
-  const termsButtonRef = useRef(null);
-  const privacyButtonRef = useRef(null);
-  // 창이 열릴 때 첫 포커스: 'email' | 'terms' | 'privacy' (약관을 닫고 돌아오면 그 약관 버튼으로)
-  const [authFocusTarget, setAuthFocusTarget] = useState('email');
 
-  const openAuthModal = (nextMode, { preserveAgreedPolicy = false, focusTarget = 'email' } = {}) => {
-    reopenAuthAfterPolicyRef.current = null;
-    if (focusTarget === 'email') {
-      // 새로 여는 경우에만 여는 버튼을 기억 (약관에서 돌아올 땐 처음 버튼 유지)
-      const active = typeof document !== 'undefined' ? document.activeElement : null;
-      authOpenerRef.current = active && active !== document.body ? active : null;
-    }
-    setAuthFocusTarget(focusTarget);
-    if (nextMode && setAuthMode) {
-      setAuthMode(nextMode);
-    }
-    setIsResetMode(false);
-    setShowEmailHelp(false);
-    setResetMessage({ type: '', text: '' });
-    if (!preserveAgreedPolicy) {
-      setAgreedPolicy(false);
-    }
-    setAuthError?.('');
-    setAuthNotice?.('');
-    setUnconfirmedSignup?.(null);
+  const openAuthModal = () => {
+    const active = document.activeElement;
+    authOpenerRef.current = active && active !== document.body ? active : null;
+    setAuthError('');
     backdropDownRef.current = false;
     setIsAuthOpen(true);
-    if (focusTarget === 'email') {
-      window.setTimeout(() => {
-        emailInputRef.current?.focus();
-      }, 80);
-    }
   };
 
-  // 로그인 / 회원가입 탭 (클릭과 ←·→·Home·End 키 모두 같은 처리)
-  const loginTabRef = useRef(null);
-  const signupTabRef = useRef(null);
-  const selectAuthTab = (mode) => {
-    setAuthMode?.(mode);
-    setAuthError?.('');
-    setAuthNotice?.('');
-    setUnconfirmedSignup?.(null);
-    setShowEmailHelp(false);
-  };
-  const handleAuthTabKeyDown = (e) => {
-    let next = null;
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') next = authMode === 'login' ? 'signup' : 'login';
-    else if (e.key === 'Home') next = 'login';
-    else if (e.key === 'End') next = 'signup';
-    if (!next) return;
-    e.preventDefault();
-    selectAuthTab(next);
-    (next === 'login' ? loginTabRef : signupTabRef).current?.focus();
-  };
-
-  // toPolicy: 가입 중 약관 보기로 잠시 넘어가는 경우 (포커스는 약관 창이 가짐)
-  // (버튼 onClick 으로 바로 쓰여 이벤트 객체가 들어와도 toPolicy 는 없음)
-  const closeAuthModal = ({ toPolicy = false } = {}) => {
+  const closeAuthModal = () => {
     backdropDownRef.current = false;
     setIsAuthOpen(false);
-    setIsResetMode(false);
-    setShowEmailHelp(false);
-    setResetMessage({ type: '', text: '' });
-    if (toPolicy) return;
     const opener = authOpenerRef.current;
     authOpenerRef.current = null;
     window.setTimeout(() => {
-      // 처음 연 버튼이 화면에 없으면(창이 자동으로 열린 경우 등) 헤더 '로그인'으로
       const target = opener && opener.isConnected ? opener : headerLoginButtonRef.current;
       if (target && target.isConnected && typeof target.focus === 'function') target.focus();
     }, 0);
   };
 
-  const openPolicyFromSignup = (tab) => {
-    reopenAuthAfterPolicyRef.current = 'signup';
-    closeAuthModal({ toPolicy: true });
-    setPolicyTab(tab);
-  };
-
-  const closePolicyModal = () => {
-    const returnMode = reopenAuthAfterPolicyRef.current;
-    const openedTab = policyTab; // 약관 창을 연 버튼('이용약관' / '개인정보 처리방침')으로 포커스 복귀
-    reopenAuthAfterPolicyRef.current = null;
-    setPolicyTab(null);
-    if (returnMode) {
-      openAuthModal(returnMode, {
-        preserveAgreedPolicy: true,
-        focusTarget: openedTab === 'privacy' ? 'privacy' : 'terms',
-      });
-    }
-  };
-
   const handleBrandHome = (e) => {
     e.preventDefault();
-    reopenAuthAfterPolicyRef.current = null;
-    setPolicyTab(null);
     closeAuthModal();
     if (window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -403,22 +291,14 @@ export default function LandingAuthView({
   };
 
   async function handleOAuthLogin(provider) {
-    if (oauthStarting) return;
-    const label = OAUTH_PROVIDER_LABELS[provider];
-    setAuthError?.('');
-    setAuthNotice?.('');
-    setUnconfirmedSignup?.(null);
-    if (authMode === 'signup' && !agreedPolicy) {
-      setAuthError?.('회원가입을 위해 이용약관 및 개인정보 처리방침에 동의해 주세요.');
-      return;
-    }
-
+    if (oauthStarting || Date.now() - buttonsMovedAtRef.current < 500) return;
+    setAuthError('');
     setOauthStarting(provider);
     // Supabase에서 해당 로그인이 꺼져 있으면 오류 페이지로 이동하지 않고 안내
     const enabled = await checkOAuthProviderEnabled(provider);
     if (enabled === false) {
       setOauthStarting('');
-      setAuthError?.(`${label} 로그인은 현재 준비 중입니다. 이메일로 로그인해 주세요.`);
+      setAuthError(getOAuthErrorMessage(provider, '', 'not enabled'));
       return;
     }
 
@@ -430,77 +310,10 @@ export default function LandingAuthView({
     if (error || !data?.url) {
       clearOAuthPending();
       setOauthStarting('');
-      setAuthError?.(getOAuthErrorMessage(provider, '', error?.message || ''));
+      setAuthError(getOAuthErrorMessage(provider, '', error?.message || ''));
       return;
     }
     window.location.assign(data.url);
-  }
-
-  async function handleResendConfirmation() {
-    if (resendingEmail || resendWait) return;
-    setAuthError?.('');
-    setAuthNotice?.('');
-    setResendingEmail(true);
-    const { error } = await supabase.auth.resend({
-      type: 'signup',
-      email: unconfirmedSignup.email,
-      options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}?verified=1` },
-    });
-    setResendingEmail(false);
-    if (error) {
-      setResendWait(getEmailRetrySeconds(error));
-      setAuthError?.(
-        isAuthNetworkError(error)
-          ? AUTH_NETWORK_ERROR_MESSAGE
-          : getEmailSendError(error) || '인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'
-      );
-      return;
-    }
-    setResendWait(EMAIL_RESEND_SECONDS);
-    setAuthNotice?.('인증 메일을 다시 보냈습니다. 받은편지함과 스팸함을 확인해 주세요.');
-  }
-
-  async function handleSendPasswordReset(e) {
-    e.preventDefault();
-    setResetMessage({ type: '', text: '' });
-
-    const trimmedEmail = String(email || '').trim();
-    if (!trimmedEmail) {
-      setResetMessage({ type: 'error', text: '가입한 이메일 주소를 입력해 주세요.' });
-      return;
-    }
-
-    setSendingReset(true);
-    const redirectTo = `${window.location.origin}${window.location.pathname}?reset=1`;
-    const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
-      redirectTo,
-    });
-    setSendingReset(false);
-
-    if (error) {
-      if (isAuthNetworkError(error)) {
-        setResetMessage({ type: 'error', text: AUTH_NETWORK_ERROR_MESSAGE });
-        return;
-      }
-      const msg = error.message?.toLowerCase() || '';
-      if (msg.includes('rate limit')) {
-        setResetMessage({
-          type: 'error',
-          text: '요청이 많아 일시 제한되었습니다. 잠시 후 다시 시도해 주세요.',
-        });
-        return;
-      }
-      setResetMessage({
-        type: 'error',
-        text: '재설정 메일을 보내지 못했습니다. 이메일 주소를 확인해 주세요.',
-      });
-      return;
-    }
-
-    setResetMessage({
-      type: 'success',
-      text: `${trimmedEmail}로 재설정 링크를 보냈습니다. 받은편지함이나 스팸함을 확인해 주세요.`,
-    });
   }
 
   return (
@@ -529,14 +342,14 @@ export default function LandingAuthView({
             <button
               type="button"
               ref={headerLoginButtonRef}
-              onClick={() => openAuthModal('login')}
+              onClick={openAuthModal}
               className="min-h-[44px] text-slate-700 hover:text-slate-900 hover:bg-slate-100 px-2 min-[380px]:px-3 py-2 rounded-xl transition cursor-pointer"
             >
               로그인
             </button>
             <button
               type="button"
-              onClick={() => openAuthModal('signup')}
+              onClick={openAuthModal}
               className="min-h-[44px] bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-2 rounded-xl transition cursor-pointer"
             >
               무료 시작
@@ -566,7 +379,7 @@ export default function LandingAuthView({
             <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => openAuthModal('signup')}
+                onClick={openAuthModal}
                 className="min-h-[48px] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-3 bg-blue-600 hover:bg-blue-700 hover:-translate-y-0.5 text-white text-[15px] font-bold rounded-xl shadow-xs transition cursor-pointer"
               >
                 <span>무료로 시작하기</span>
@@ -709,7 +522,7 @@ export default function LandingAuthView({
           <div className="grid grid-cols-1 sm:flex gap-2.5 shrink-0">
             <button
               type="button"
-              onClick={() => openAuthModal('signup')}
+              onClick={openAuthModal}
               className="min-h-[48px] inline-flex items-center justify-center gap-1.5 px-4 sm:px-6 py-3 bg-white hover:bg-blue-50 text-blue-700 text-[15px] font-bold rounded-xl transition cursor-pointer"
             >
               <span>무료로 시작하기</span>
@@ -769,12 +582,6 @@ export default function LandingAuthView({
         )}
       </footer>
 
-      <PolicyModal
-        isOpen={Boolean(policyTab)}
-        initialTab={policyTab || 'terms'}
-        onClose={closePolicyModal}
-      />
-
       {isAuthOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex overflow-y-auto overscroll-contain p-4 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-4"
@@ -789,389 +596,112 @@ export default function LandingAuthView({
           }}
         >
           {/* 창이 화면보다 길면 바깥 래퍼가 스크롤됨. 가운데 정렬은 창의 m-auto로 (items-center는 위·아래가 잘림) */}
-          {/* Esc 닫기·Tab 순환·포커스 복귀 (공통). 열리면 이메일 입력칸으로 포커스 */}
+          {/* Esc 닫기·Tab 순환·포커스 복귀 (공통). 열리면 창 제목으로 포커스 */}
           <DialogKeyboard
             dialogRef={authDialogRef}
             onEscape={closeAuthModal}
-            initialFocusRef={
-              authFocusTarget === 'terms'
-                ? termsButtonRef
-                : authFocusTarget === 'privacy'
-                ? privacyButtonRef
-                : emailInputRef
-            }
+            initialFocusRef={authTitleRef}
             restoreFocusRef={authRestoreFocusRef}
           />
-          {isResetMode ? (
-            <form
-              ref={authDialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="auth-reset-title"
-              onSubmit={handleSendPasswordReset}
-              onMouseDown={() => {
-                backdropDownRef.current = false;
-              }}
-              onClick={(e) => e.stopPropagation()}
-              className="m-auto w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-1.5 text-[15px] font-extrabold text-blue-600">
-                  <KeyRound className="w-4 h-4" />
-                  <span id="auth-reset-title">비밀번호 재설정</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeAuthModal}
-                  aria-label="닫기"
-                  className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+          <div
+            ref={authDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="auth-title"
+            onMouseDown={() => {
+              backdropDownRef.current = false;
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="m-auto w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4 break-keep"
+          >
+            <div className="flex items-center justify-between">
+              <div className="inline-flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-slate-900">
+                <BrandMark size={20} />
+                <span>{APP_NAME}</span>
               </div>
-
-              <p className="text-sm text-slate-500 leading-relaxed">
-                가입한 이메일 주소를 입력하시면 재설정 링크를 보내드립니다.
-              </p>
-
-              {resetMessage.text && (
-                <div
-                  className={`text-sm p-2.5 rounded-xl border ${
-                    resetMessage.type === 'success'
-                      ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
-                      : 'text-red-600 bg-red-50 border-red-100'
-                  }`}
-                >
-                  {resetMessage.text}
-                </div>
-              )}
-
-              <input
-                ref={emailInputRef}
-                type="email"
-                autoComplete="email"
-                aria-label="가입한 이메일 주소"
-                placeholder="가입한 이메일 주소"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="min-h-[44px] w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-
               <button
-                type="submit"
-                disabled={sendingReset}
-                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white text-[15px] font-semibold rounded-xl transition cursor-pointer"
+                type="button"
+                onClick={closeAuthModal}
+                aria-label="닫기"
+                className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
               >
-                {sendingReset ? '발송 중...' : '재설정 링크 보내기'}
+                <X className="w-4 h-4" />
               </button>
+            </div>
 
-              <div className="pt-1 text-sm text-slate-500">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsResetMode(false);
-                    setResetMessage({ type: '', text: '' });
-                  }}
-                  className="min-h-[44px] inline-flex items-center hover:text-slate-800 font-semibold transition cursor-pointer"
-                >
-                  ← 로그인으로 돌아가기
-                </button>
-              </div>
-            </form>
-          ) : (
-            <form
-              ref={authDialogRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label={authMode === 'signup' ? '회원가입' : '로그인'}
-              onSubmit={(e) => {
-                showAuthMessage(); // 같은 오류가 반복되면 위 effect 가 다시 실행되지 않음
-                onSubmit(e);
-              }}
-              onMouseDown={() => {
-                backdropDownRef.current = false;
-              }}
-              onClick={(e) => e.stopPropagation()}
-              className="m-auto w-full max-w-sm bg-white rounded-2xl shadow-xl border border-slate-200 p-5 sm:p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-2 text-[15px] font-extrabold tracking-tight text-slate-900">
-                  <BrandMark size={20} />
-                  <span>{APP_NAME}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeAuthModal}
-                  aria-label="닫기"
-                  className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div
-                role="tablist"
-                aria-label="로그인 또는 회원가입"
-                onKeyDown={handleAuthTabKeyDown}
-                className="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-sm font-semibold"
+            <div className="space-y-1.5">
+              <h2
+                id="auth-title"
+                ref={authTitleRef}
+                tabIndex={-1}
+                className="text-lg font-extrabold text-slate-900 focus:outline-none"
               >
-                <button
-                  ref={loginTabRef}
-                  type="button"
-                  role="tab"
-                  aria-selected={authMode === 'login'}
-                  tabIndex={authMode === 'login' ? 0 : -1}
-                  onClick={() => selectAuthTab('login')}
-                  className={`min-h-[44px] py-2.5 rounded-lg transition cursor-pointer ${
-                    authMode === 'login'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-800'
-                  }`}
-                >
-                  로그인
-                </button>
-                <button
-                  ref={signupTabRef}
-                  type="button"
-                  role="tab"
-                  aria-selected={authMode === 'signup'}
-                  tabIndex={authMode === 'signup' ? 0 : -1}
-                  onClick={() => selectAuthTab('signup')}
-                  className={`min-h-[44px] py-2.5 rounded-lg flex items-center justify-center gap-1 transition cursor-pointer ${
-                    authMode === 'signup'
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-800'
-                  }`}
-                >
-                  <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>회원가입</span>
-                </button>
-              </div>
-
-              <p className="text-sm text-slate-500">
-                {authMode === 'login'
-                  ? '소셜 계정 또는 이메일·비밀번호로 로그인하세요.'
-                  : '계정 생성 후 건물·호실 관리를 시작하세요.'}
+                간편 로그인으로 시작하기
+              </h2>
+              <p className="text-[15px] text-slate-600 leading-relaxed">
+                쓰고 계신 계정을 눌러 주세요. 비밀번호를 새로 만들지 않아도 됩니다.
               </p>
+            </div>
 
-              {authMode === 'signup' && (
-                <p className="text-[13px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
-                  이메일 인증이 필요한 경우 받은편지함 또는 스팸함을 확인해 주세요.
-                </p>
-              )}
-
-              {authError && (
-                <div ref={authMessageRef} className="scroll-my-4 break-keep text-sm text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
-                  {authError}
-                </div>
-              )}
-              {authNotice && (
-                <div ref={authMessageRef} className="scroll-my-4 break-keep text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl">
-                  {authNotice}
-                </div>
-              )}
-              {/* 주소를 고쳐 적으면 숨김: 고치기 전 주소로 보내지 않도록 */}
-              {unconfirmedSignup?.email === email && (
-                <button
-                  type="button"
-                  onClick={handleResendConfirmation}
-                  disabled={resendingEmail || resendWait > 0}
-                  className="w-full min-h-[44px] px-3 py-2.5 bg-white hover:bg-slate-50 disabled:bg-slate-100 border border-slate-300 text-slate-800 disabled:text-slate-600 text-[15px] font-semibold rounded-xl transition cursor-pointer disabled:cursor-default tabular-nums break-keep"
-                >
-                  {resendingEmail
-                    ? '보내는 중...'
-                    : resendWait > 0
-                    ? `${resendWait}초 뒤에 인증 메일 다시 받기`
-                    : '인증 메일 다시 받기'}
-                </button>
-              )}
-
-              {/* 소셜 로그인: 이메일 로그인과 별도 버튼(type=button)이라 이메일 입력·제출에는 영향 없음 */}
-              <div className="space-y-2">
-                {inAppBrowser && (
-                  <div className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-1.5">
-                    <p>
-                      앱 안의 브라우저에서는 Google 로그인이 차단될 수 있습니다. Chrome·Safari 등
-                      기본 브라우저에서 열어 주세요.
-                    </p>
-                    {inAppBrowser === 'kakaotalk' && (
-                      <a
-                        href={getKakaoTalkExternalOpenUrl(window.location.href)}
-                        className="min-h-[44px] inline-flex items-center font-bold underline underline-offset-2"
-                      >
-                        기본 브라우저로 열기
-                      </a>
-                    )}
-                  </div>
-                )}
-                <div className="grid grid-cols-1 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleOAuthLogin('google')}
-                    disabled={Boolean(oauthStarting) || authSubmitting}
-                    className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-[15px] font-semibold border border-slate-300 rounded-xl transition cursor-pointer"
-                  >
-                    <GoogleLogo />
-                    <span>{oauthStarting === 'google' ? '연결 중...' : 'Google로 계속하기'}</span>
-                  </button>
-                  {/* 네이버 로그인 버튼 사용 가이드: 배경 #03A94D, 로고·글자 흰색, 로고-글자 간격 8px(gap-2)
-                      글자 크기는 구글·카카오 버튼과 같게(사용자 결정 2026-12-25). 흰 글자/녹색 대비 3.09:1은
-                      네이버가 색 변경을 금지해 브랜드 예외로 둠 */}
-                  <button
-                    type="button"
-                    onClick={() => handleOAuthLogin('custom:naver')}
-                    disabled={Boolean(oauthStarting) || authSubmitting}
-                    className="theme-keep min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#03A94D] hover:brightness-95 disabled:opacity-60 text-white text-[15px] font-semibold rounded-xl transition cursor-pointer"
-                  >
-                    <NaverLogo />
-                    <span>{oauthStarting === 'custom:naver' ? '연결 중...' : '네이버로 계속하기'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOAuthLogin('kakao')}
-                    disabled={Boolean(oauthStarting) || authSubmitting}
-                    className="theme-keep min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#FEE500] hover:brightness-95 disabled:opacity-60 text-black/85 text-[15px] font-semibold rounded-xl transition cursor-pointer"
-                  >
-                    <KakaoLogo />
-                    <span>{oauthStarting === 'kakao' ? '연결 중...' : '카카오로 계속하기'}</span>
-                  </button>
-                </div>
-                {authMode === 'login' && (
-                  <p className="text-[13px] text-slate-500 leading-snug">
-                    처음 이용하시면 자동으로 계정이 생성됩니다.
+            {authError && (
+              <div ref={authMessageRef} role="alert" className="scroll-my-4 text-[15px] text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
+                {authError}
+              </div>
+            )}
+            <div className="space-y-2">
+              {inAppBrowser && (
+                <div className="text-[13px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-1.5">
+                  <p>
+                    앱 안의 브라우저에서는 Google 로그인이 차단될 수 있습니다. Chrome·Safari 등
+                    기본 브라우저에서 열어 주세요.
                   </p>
-                )}
-                <div className="flex items-center gap-2 text-[13px] text-slate-500">
-                  <span className="h-px flex-1 bg-slate-200" />
-                  <span>또는 이메일로 {authMode === 'login' ? '로그인' : '가입'}</span>
-                  <span className="h-px flex-1 bg-slate-200" />
-                </div>
-              </div>
-
-              <div className="space-y-2.5">
-                <input
-                  ref={emailInputRef}
-                  type="email"
-                  autoComplete="email"
-                  aria-label="이메일 주소"
-                  placeholder="이메일 주소"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="min-h-[44px] w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <PasswordInput
-                  key={authMode}
-                  autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
-                  aria-label="비밀번호"
-                  aria-describedby={authMode === 'signup' ? 'signup-password-rule' : undefined}
-                  placeholder="비밀번호"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                {authMode === 'signup' && (
-                  <p id="signup-password-rule" className="text-[13px] text-slate-500 leading-snug break-keep">{PASSWORD_RULE_TEXT}</p>
-                )}
-                {authMode === 'signup' && (
-                  <PasswordInput
-                    autoComplete="new-password"
-                    aria-label="비밀번호 확인"
-                    placeholder="비밀번호 확인"
-                    value={passwordConfirm}
-                    onChange={(e) => setPasswordConfirm(e.target.value)}
-                    required
-                    className="w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                )}
-              </div>
-
-              {authMode === 'signup' && (
-                <label className="min-h-[44px] flex items-center gap-2.5 text-sm text-slate-600 leading-snug cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={agreedPolicy}
-                    aria-label="이용약관 및 개인정보 처리방침에 동의합니다"
-                    onChange={(e) => setAgreedPolicy(e.target.checked)}
-                    required
-                    className="w-5 h-5 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                  />
-                  <span>
-                    <button
-                      ref={termsButtonRef}
-                      type="button"
-                      onClick={() => openPolicyFromSignup('terms')}
-                      className="min-h-[44px] inline-flex items-center underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
+                  {inAppBrowser === 'kakaotalk' && (
+                    <a
+                      href={getKakaoTalkExternalOpenUrl(window.location.href)}
+                      className="min-h-[44px] inline-flex items-center font-bold underline underline-offset-2"
                     >
-                      이용약관
-                    </button>
-                    (임차인 정보 처리 위탁·재위탁 포함){' 및 '}
-                    <button
-                      ref={privacyButtonRef}
-                      type="button"
-                      onClick={() => openPolicyFromSignup('privacy')}
-                      className="min-h-[44px] inline-flex items-center underline font-semibold text-slate-800 hover:text-blue-600 cursor-pointer"
-                    >
-                      개인정보 처리방침
-                    </button>
-                    에 동의합니다.
-                  </span>
-                </label>
-              )}
-
-              <button
-                type="submit"
-                disabled={authSubmitting}
-                className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white text-[15px] font-semibold rounded-xl transition cursor-pointer"
-              >
-                {authSubmitting
-                  ? '처리 중...'
-                  : authMode === 'login'
-                  ? '로그인'
-                  : '계정 만들기'}
-              </button>
-
-              {authMode === 'login' && (
-                <div className="pt-1 space-y-2 border-t border-slate-100">
-                  <div className="flex items-center justify-between text-[13px] text-slate-500">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowEmailHelp((prev) => !prev);
-                        setResetMessage({ type: '', text: '' });
-                      }}
-                      className="min-h-[44px] inline-flex items-center hover:text-slate-800 underline underline-offset-2 transition cursor-pointer"
-                    >
-                      가입 이메일 찾기
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsResetMode(true);
-                        setResetMessage({ type: '', text: '' });
-                        setAuthError?.('');
-                        window.setTimeout(() => emailInputRef.current?.focus(), 60);
-                      }}
-                      className="min-h-[44px] inline-flex items-center text-blue-600 hover:text-blue-700 font-semibold transition cursor-pointer"
-                    >
-                      비밀번호 찾기
-                    </button>
-                  </div>
-
-                  {showEmailHelp && (
-                    <div className="text-[13px] text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5 leading-relaxed space-y-1">
-                      <div className="font-bold text-slate-800">가입 이메일 확인 팁</div>
-                      <p>1. 자주 쓰는 개인·업무 이메일로 시도해 보세요.</p>
-                      <p>2. 대리인 초대라면 소유자에게 전달한 이메일을 확인하세요.</p>
-                      <p>3. 회원가입 탭에서 가입 여부를 확인할 수 있습니다.</p>
-                    </div>
+                      기본 브라우저로 열기
+                    </a>
                   )}
                 </div>
               )}
-            </form>
-          )}
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleOAuthLogin('google')}
+                  disabled={Boolean(oauthStarting)}
+                  className="min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-[15px] font-semibold border border-slate-300 rounded-xl transition cursor-pointer"
+                >
+                  <GoogleLogo />
+                  <span>{oauthStarting === 'google' ? '연결 중...' : 'Google로 계속하기'}</span>
+                </button>
+                {/* 네이버 로그인 버튼 사용 가이드: 배경 #03A94D, 로고·글자 흰색, 로고-글자 간격 8px(gap-2)
+                    글자 크기는 구글·카카오 버튼과 같게(사용자 결정 2026-12-25). 흰 글자/녹색 대비 3.09:1은
+                    네이버가 색 변경을 금지해 브랜드 예외로 둠 */}
+                <button
+                  type="button"
+                  onClick={() => handleOAuthLogin('custom:naver')}
+                  disabled={Boolean(oauthStarting)}
+                  className="theme-keep min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#03A94D] hover:brightness-95 disabled:opacity-60 text-white text-[15px] font-semibold rounded-xl transition cursor-pointer"
+                >
+                  <NaverLogo />
+                  <span>{oauthStarting === 'custom:naver' ? '연결 중...' : '네이버로 계속하기'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOAuthLogin('kakao')}
+                  disabled={Boolean(oauthStarting)}
+                  className="theme-keep min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#FEE500] hover:brightness-95 disabled:opacity-60 text-black/85 text-[15px] font-semibold rounded-xl transition cursor-pointer"
+                >
+                  <KakaoLogo />
+                  <span>{oauthStarting === 'kakao' ? '연결 중...' : '카카오로 계속하기'}</span>
+                </button>
+              </div>
+              <p className="pt-1 text-sm text-slate-600 leading-relaxed">
+                처음이면 계정이 자동으로 만들어집니다. 약관 동의는 로그인한 다음에 받습니다.
+              </p>
+            </div>
+          </div>
         </div>
       )}
     </div>

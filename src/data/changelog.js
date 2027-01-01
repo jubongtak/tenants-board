@@ -4,16 +4,6 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
-    id: '2027-01-01-resend-confirmation',
-    date: '2027-01-01',
-    tag: '개선',
-    title: '인증 메일을 다시 받을 수 있어요',
-    items: [
-      '가입 인증 메일을 못 받았으면 로그인 창에서 [인증 메일 다시 받기]를 누르세요.',
-      '메일을 더 보낼 수 없을 때는 이유와 다른 가입 방법을 알려드려요.',
-    ],
-  },
-  {
     id: '2027-01-01-password-rule-notice',
     date: '2027-01-01',
     tag: '수정',
@@ -746,6 +736,16 @@ export const CHANGELOG = [
 // - 위 CHANGELOG 는 전체 변경 기록(보관용)이고, 여기에는 사용자가 알면 좋은 큰 기능·개선만 묶어서 짧게 적음
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
+  {
+    id: 'highlight-2027-01-01-social-login-only',
+    date: '2027-01-01',
+    tag: '안내',
+    title: '이제 구글·네이버·카카오로만 로그인해요',
+    items: [
+      '비밀번호를 만들거나 외우지 않고 쓰시던 계정으로 바로 시작할 수 있어요.',
+      '이메일과 비밀번호로 가입하고 로그인하는 방법은 없어졌고, 약관과 처리방침에서도 비밀번호 내용을 뺐어요.',
+    ],
+  },
   {
     id: 'highlight-2026-12-29-privacy-feature-usage',
     date: '2026-12-29',
