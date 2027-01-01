@@ -25,7 +25,7 @@ import DialogKeyboard from './modals/DialogKeyboard';
 import PasswordInput from './PasswordInput';
 import { GUIDE_ITEMS, LANDING_EXTRA_FAQ, LANDING_TAIL_FAQ } from '../data/guide';
 import BuildingFacade from './landing/BuildingFacade';
-import { AUTH_NETWORK_ERROR_MESSAGE, isAuthNetworkError } from '../utils/leaseHelpers';
+import { AUTH_NETWORK_ERROR_MESSAGE, isAuthNetworkError, PASSWORD_RULE_TEXT } from '../utils/leaseHelpers';
 import { getBusinessInfoRows } from '../data/businessInfo';
 import {
   OAUTH_PROVIDER_LABELS,
@@ -903,7 +903,7 @@ export default function LandingAuthView({
               )}
 
               {authError && (
-                <div className="text-sm text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
+                <div className="break-keep text-sm text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
                   {authError}
                 </div>
               )}
@@ -990,13 +990,17 @@ export default function LandingAuthView({
                 <PasswordInput
                   key={authMode}
                   autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
-                  aria-label={authMode === 'signup' ? '비밀번호 (6자 이상)' : '비밀번호'}
-                  placeholder={authMode === 'signup' ? '비밀번호 (6자 이상)' : '비밀번호'}
+                  aria-label="비밀번호"
+                  aria-describedby={authMode === 'signup' ? 'signup-password-rule' : undefined}
+                  placeholder="비밀번호"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   className="w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
+                {authMode === 'signup' && (
+                  <p id="signup-password-rule" className="text-[13px] text-slate-500 leading-snug break-keep">{PASSWORD_RULE_TEXT}</p>
+                )}
                 {authMode === 'signup' && (
                   <PasswordInput
                     autoComplete="new-password"

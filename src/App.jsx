@@ -40,6 +40,9 @@ import {
   detectEmailVerifiedFromUrl,
   detectPasswordResetFromUrl,
   getFriendlyAuthError,
+  getPasswordProblem,
+  getWeakPasswordError,
+  PASSWORD_RULE_TEXT,
   getPreBillingInfo,
   getPreBillingSmsIssueLine,
   getTermEndDateStr,
@@ -704,8 +707,9 @@ export default function App() {
   async function handleCompletePasswordRecovery(e) {
     e.preventDefault();
     setRecoveryMessage({ type: '', text: '' });
-    if (recoveryPassword.length < 6) {
-      setRecoveryMessage({ type: 'error', text: '새 비밀번호는 6자 이상으로 입력해 주세요.' });
+    const passwordProblem = getPasswordProblem(recoveryPassword);
+    if (passwordProblem) {
+      setRecoveryMessage({ type: 'error', text: passwordProblem });
       return;
     }
     if (recoveryPassword !== recoveryPasswordConfirm) {
@@ -718,7 +722,7 @@ export default function App() {
     if (error) {
       setRecoveryMessage({
         type: 'error',
-        text: '비밀번호를 변경하지 못했습니다. 재설정 링크를 다시 요청해 주세요.',
+        text: getWeakPasswordError(error) || '비밀번호를 변경하지 못했습니다. 재설정 링크를 다시 요청해 주세요.',
       });
       return;
     }
@@ -770,8 +774,9 @@ export default function App() {
   async function handleChangePassword(e) {
     e.preventDefault();
     setPasswordMessage({ type: '', text: '' });
-    if (newPassword.length < 6) {
-      setPasswordMessage({ type: 'error', text: '새 비밀번호는 6자 이상으로 입력해 주세요.' });
+    const passwordProblem = getPasswordProblem(newPassword);
+    if (passwordProblem) {
+      setPasswordMessage({ type: 'error', text: passwordProblem });
       return;
     }
     if (newPassword !== newPasswordConfirm) {
@@ -784,7 +789,7 @@ export default function App() {
     if (error) {
       setPasswordMessage({
         type: 'error',
-        text: '비밀번호를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        text: getWeakPasswordError(error) || '비밀번호를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.',
       });
       return;
     }
@@ -957,8 +962,9 @@ export default function App() {
     setAuthNotice('');
 
     if (authMode === 'signup') {
-      if (password.length < 6) {
-        setAuthError('비밀번호는 최소 6자 이상으로 입력해 주세요.');
+      const passwordProblem = getPasswordProblem(password);
+      if (passwordProblem) {
+        setAuthError(passwordProblem);
         return;
       }
       if (password !== passwordConfirm) {
@@ -1943,18 +1949,20 @@ export default function App() {
                 </p>
               </div>
               {recoveryMessage.text && (
-                <div className="text-xs text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
+                <div className="break-keep text-xs text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
                   {recoveryMessage.text}
                 </div>
               )}
               <PasswordInput
                 autoComplete="new-password"
-                placeholder="새 비밀번호 (6자 이상)"
+                placeholder="새 비밀번호"
+                aria-describedby="recovery-password-rule"
                 value={recoveryPassword}
                 onChange={(e) => setRecoveryPassword(e.target.value)}
                 required
                 className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
+              <p id="recovery-password-rule" className="text-[13px] text-slate-500 leading-snug break-keep">{PASSWORD_RULE_TEXT}</p>
               <PasswordInput
                 autoComplete="new-password"
                 placeholder="새 비밀번호 확인"
@@ -2445,7 +2453,7 @@ export default function App() {
             </div>
             {recoveryMessage.text && (
               <div
-                className={`text-xs p-2.5 rounded-xl border ${
+                className={`break-keep text-xs p-2.5 rounded-xl border ${
                   recoveryMessage.type === 'success'
                     ? 'text-emerald-700 bg-emerald-50 border-emerald-100'
                     : 'text-red-600 bg-red-50 border-red-100'
@@ -2456,12 +2464,14 @@ export default function App() {
             )}
             <PasswordInput
               autoComplete="new-password"
-              placeholder="새 비밀번호 (6자 이상)"
+              placeholder="새 비밀번호"
+              aria-describedby="recovery-password-rule"
               value={recoveryPassword}
               onChange={(e) => setRecoveryPassword(e.target.value)}
               required
               className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <p id="recovery-password-rule" className="text-[13px] text-slate-500 leading-snug break-keep">{PASSWORD_RULE_TEXT}</p>
             <PasswordInput
               autoComplete="new-password"
               placeholder="새 비밀번호 확인"
