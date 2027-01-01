@@ -784,6 +784,7 @@ export default function useBillingAndDashboard({
         .select('*')
         .eq('lease_id', item.activeLease.id)
         .eq('year_month', currentYearMonth)
+        .retry(false) // 인터넷이 끊기면 자동 재시도(약 7초)를 기다리지 않고 바로 안내
         .maybeSingle();
       return data || null;
     },
@@ -1107,7 +1108,7 @@ export default function useBillingAndDashboard({
         showToast(FUTURE_PAYMENT_BLOCK_MESSAGE, { tone: 'warning' });
         return;
       }
-      // 모달에 표시할 상태는 카드·리스트와 같은 헬퍼로, 청구 행 자동 생성 전 기준으로 판정
+      // 창을 열 수 있는 달인지는 청구 행 자동 생성 전 기준으로 판정
       const status = getMonthPaymentStatus(
         item.activeLease,
         item.currentPayment,
@@ -1127,14 +1128,20 @@ export default function useBillingAndDashboard({
         );
         return;
       }
-      const taxStatusText = formatTaxStatusText(
-        getMonthTaxStatus(item.activeLease, item.currentPayment, status?.key, status?.preBilling)
-      );
       const payment = await ensureLatestPayment(item);
       if (!payment) {
-        showNotice('이번 달 청구 기록을 만들지 못해 입금 창을 열 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.');
+        showNotice('이번 달 청구 기록을 만들지 못해 입금 창을 열 수 없습니다. 인터넷 연결을 확인하고 새로고침한 뒤 다시 시도해 주세요.');
         return;
       }
+      // 표시할 상태는 창 머리 배지와 같게, 불러온 청구 기준으로 판정
+      const latestStatus = getMonthPaymentStatus(
+        item.activeLease,
+        payment,
+        currentYearMonth,
+        selectedYear,
+        selectedMonth,
+        todayStr
+      );
       const preBilling = getPreBillingInfo(
         item.activeLease,
         payment,
@@ -1146,8 +1153,10 @@ export default function useBillingAndDashboard({
         ...item,
         currentPayment: payment,
         preBillingInfo: preBilling,
-        statusLabel: status?.label || '',
-        taxStatusText,
+        statusLabel: latestStatus?.label || '',
+        taxStatusText: formatTaxStatusText(
+          getMonthTaxStatus(item.activeLease, payment, latestStatus?.key, latestStatus?.preBilling)
+        ),
       });
       setPaidDateInput(getDefaultPaidDate(payment, todayStr));
       // 일부 입금된 달은 남은 금액을 '이번 입금액' 기본값으로
@@ -1240,7 +1249,7 @@ export default function useBillingAndDashboard({
           ? buildDraftPaymentRecord(item)
           : await ensureLatestPayment(item);
       if (!payment) {
-        showNotice('이번 달 청구 기록을 만들지 못해 세금계산서 창을 열 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.');
+        showNotice('이번 달 청구 기록을 만들지 못해 세금계산서 창을 열 수 없습니다. 인터넷 연결을 확인하고 새로고침한 뒤 다시 시도해 주세요.');
         return;
       }
       presentTaxModal(item, payment);
