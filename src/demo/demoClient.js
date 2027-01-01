@@ -123,6 +123,11 @@ class DemoQuery {
     return this;
   }
 
+  // 실제 클라이언트와 호출을 맞추기 위한 자리 (체험 모드는 통신이 없어 재시도도 없음)
+  retry() {
+    return this;
+  }
+
   matches(row) {
     return this.filters.every((fn) => fn(row));
   }
