@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X, User, Phone, Lock } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import DialogKeyboard from './DialogKeyboard';
@@ -28,6 +28,11 @@ export default function MyPageModal({
   onDeleteAccount,
 }) {
   const dialogRef = useRef(null);
+  // 안내가 버튼 바로 위에 생기며 아래로 밀려 작은 휴대폰에서 잘리지 않도록 그 자리로 옮김
+  const passwordMessageRef = useRef(null);
+  useEffect(() => {
+    passwordMessageRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [passwordMessage]);
   if (!showMyPageModal) return null;
 
   return (
@@ -174,7 +179,8 @@ export default function MyPageModal({
 
           {passwordMessage.text && (
             <div
-              className={`break-keep p-2.5 rounded-xl font-medium ${
+              ref={passwordMessageRef}
+              className={`scroll-my-4 break-keep p-2.5 rounded-xl font-medium ${
                 passwordMessage.type === 'success'
                   ? 'bg-emerald-50 text-emerald-700'
                   : 'bg-red-50 text-red-600'

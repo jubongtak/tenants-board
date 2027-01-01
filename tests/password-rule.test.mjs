@@ -39,3 +39,12 @@ test('비밀번호를 새로 정하는 화면에 조건 안내가 있음', () =>
   assert.equal(count('components/modals/MyPageModal.jsx'), 1);
   assert.equal(count('App.jsx'), 2);
 });
+
+test('작은 휴대폰에서도 보이도록 안내가 뜬 자리로 화면을 옮김', () => {
+  const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+  const auth = read('components/LandingAuthView.jsx');
+  assert.match(auth, /useEffect\(showAuthMessage, \[authError, authNotice\]\)/);
+  assert.match(auth, /showAuthMessage\(\);[^\n]*\n\s+onSubmit\(e\)/, '같은 오류가 반복될 때');
+  assert.equal(auth.split('ref={authMessageRef}').length - 1, 2, '오류와 완료 안내');
+  assert.match(read('components/modals/MyPageModal.jsx'), /ref={passwordMessageRef}/);
+});
