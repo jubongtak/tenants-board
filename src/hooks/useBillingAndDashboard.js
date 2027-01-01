@@ -42,6 +42,7 @@ import {
   buildTaxRevertFields,
   getInitialIssuedDateInput,
 } from '../utils/actionGuards';
+import { getEditableBuildings, getSaveFailure } from '../utils/editPermission';
 
 export default function useBillingAndDashboard({
   session,
@@ -274,6 +275,16 @@ export default function useBillingAndDashboard({
     ownedBuildings.length === 0 &&
     memberships.some((m) => m.member_user_id === currentUserId && m.role === 'viewer');
 
+  // canEditData는 화면 전체 기준이라 '전체' 보기에서는 조회 전용 건물이 섞임 → 호실별 동작은 canEditUnit으로 판단
+  const editableBuildings = useMemo(
+    () => getEditableBuildings(buildings, memberships, currentUserId),
+    [buildings, memberships, currentUserId]
+  );
+  const canEditUnit = useCallback(
+    (unit) => editableBuildings.some((b) => b.id === unit?.building_id),
+    [editableBuildings]
+  );
+
   const buildingScopedUnits = useMemo(() => {
     if (selectedBuildingId === 'all') return unitsData;
     return unitsData.filter((u) => u.building_id === selectedBuildingId);
@@ -296,6 +307,8 @@ export default function useBillingAndDashboard({
     let expiring90Count = 0;
     let autoRenewedCount = 0;
     let missingScheduleCount = 0;
+    let editableMissingCount = 0;
+    let editableUnpaidCount = 0;
     let noRecordCount = 0;
     let scheduledCount = 0;
     let awaitingCount = 0;
@@ -346,7 +359,10 @@ export default function useBillingAndDashboard({
         if (renewalInfo?.isAutoRenewed) autoRenewedCount += 1;
         if (renewalInfo && renewalInfo.diffDays <= expiryLeadDays) expiring90Count += 1;
 
-        if (!item.currentPayment) missingScheduleCount += 1;
+        if (!item.currentPayment) {
+          missingScheduleCount += 1;
+          if (canEditUnit(item)) editableMissingCount += 1;
+        }
 
         if (status.key === 'no_record') {
           noRecordCount += 1;
@@ -358,6 +374,7 @@ export default function useBillingAndDashboard({
               : totalBilled;
         } else {
           unpaidCount += 1;
+          if (canEditUnit(item)) editableUnpaidCount += 1;
           // 일부 입금: 받은 금액은 입금 금액에, 잔액만 경과·예정 금액에 더함 (청구 합계는 그대로)
           const partial = getPartialPaymentInfo(item.currentPayment);
           if (partial) {
@@ -425,6 +442,8 @@ export default function useBillingAndDashboard({
       expiring90Count,
       autoRenewedCount,
       missingScheduleCount,
+      editableMissingCount,
+      editableUnpaidCount,
       noRecordCount,
       scheduledCount,
       awaitingCount,
@@ -434,7 +453,7 @@ export default function useBillingAndDashboard({
       collectionRate,
       isFutureUncreated,
     };
-  }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr, expiryLeadDays]);
+  }, [buildingScopedUnits, currentYearMonth, selectedYear, selectedMonth, todayStr, expiryLeadDays, canEditUnit]);
 
   const activeTaxAlerts = useMemo(() => {
     const rawAlerts = getActiveTaxEventsForDate(todayStr);
@@ -811,6 +830,7 @@ export default function useBillingAndDashboard({
     if (!canEditData || !session?.user?.id) return;
     const targets = buildingScopedUnits.filter(
       (u) =>
+        canEditUnit(u) &&
         u.status === 'leased' &&
         u.activeLease &&
         !u.currentPayment &&
@@ -874,6 +894,7 @@ export default function useBillingAndDashboard({
     showToast(`${currentMonthLabel} 청구 스케줄 ${targets.length}건이 생성되었습니다.`);
   }, [
     canEditData,
+    canEditUnit,
     session?.user?.id,
     buildingScopedUnits,
     currentMonthLabel,
@@ -890,7 +911,7 @@ export default function useBillingAndDashboard({
   // 인상 적용 월의 기존 미납 청구액을 인상 금액으로 갱신 (사용자 확인 후)
   const handleSyncScheduledRent = useCallback(
     async (item) => {
-      if (!canEditData || !item?.currentPayment?.id) return;
+      if (!canEditUnit(item) || !item?.currentPayment?.id) return;
       const syncInfo = getScheduledRentSyncInfo(
         item.activeLease,
         item.currentPayment,
@@ -905,16 +926,17 @@ export default function useBillingAndDashboard({
           `현재 ${syncInfo.storedTotal.toLocaleString()}원 → 갱신 ${syncInfo.expectedTotal.toLocaleString()}원`,
         confirmLabel: '갱신',
         action: async () => {
-          const { error } = await db
+          const result = await db
             .from('rent_invoices_payments')
             .update({
               supply_amount: syncInfo.expectedSupplyAmount,
               vat_amount: syncInfo.expectedVatAmount,
               total_amount: syncInfo.expectedTotal,
-            })
+            }, { count: 'exact' })
             .eq('id', item.currentPayment.id);
-          if (error) {
-            showNotice('청구액을 갱신하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          const failure = getSaveFailure(result, '청구액을 갱신하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+          if (failure) {
+            showNotice(failure);
             return false;
           }
           updated = true;
@@ -925,7 +947,7 @@ export default function useBillingAndDashboard({
       await fetchDashboardData();
       showToast(`${currentMonthLabel} 청구액이 인상 금액으로 갱신되었습니다.`);
     },
-    [canEditData, currentYearMonth, currentMonthLabel, fetchDashboardData, showToast]
+    [canEditUnit, currentYearMonth, currentMonthLabel, fetchDashboardData, showToast]
   );
 
   // 일괄 입금 대상 (선택한 달 기준): 임대 중 + 입금 전, '기록 없음'(과거 달 + 청구 행 없음) 제외
@@ -933,13 +955,14 @@ export default function useBillingAndDashboard({
     () =>
       buildingScopedUnits.filter(
         (u) =>
+          canEditUnit(u) &&
           u.status === 'leased' &&
           u.activeLease &&
           (!u.currentPayment || !u.currentPayment.is_paid) &&
           !isPastMonthWithoutRecord(u.activeLease, u.currentPayment, currentYearMonth, todayStr) &&
           !isBeforeLeaseStart(u.activeLease, currentYearMonth, u.currentPayment)
       ),
-    [buildingScopedUnits, currentYearMonth, todayStr]
+    [buildingScopedUnits, canEditUnit, currentYearMonth, todayStr]
   );
 
   // 1단계: 대상 확인 모달 열기 (브라우저 확인창 대신 화면 안 모달)
@@ -1027,12 +1050,12 @@ export default function useBillingAndDashboard({
     for (const item of unpaidItems) {
       const payment = await ensurePaymentRecord(item);
       if (payment) {
-        // count: 조회 전용 건물은 오류 없이 0건 저장되므로, 이벤트는 실제로 바뀐 행이 있을 때만 보냄
+        // count: 권한이 없으면 오류 없이 0건 저장되므로, 실제로 바뀐 행이 있을 때만 완료로 셈
         const { error, count } = await db
           .from('rent_invoices_payments')
           .update({ is_paid: true, paid_date: todayStr, paid_amount: payment.total_amount }, { count: 'exact' })
           .eq('id', payment.id);
-        if (!error) doneCount += 1;
+        if (!getSaveFailure({ error, count }, 'error')) doneCount += 1;
         if (!error && count > 0) savedAny = true;
       }
     }
@@ -1060,7 +1083,7 @@ export default function useBillingAndDashboard({
 
   const handleOpenPaymentModal = useCallback(
     async (item) => {
-      if (!canEditData) return;
+      if (!canEditUnit(item)) return;
       // 미래 달 미입금 건은 입금 처리 불가: 브라우저 확인창(일부 환경에서 표시되지 않아 무반응처럼 보임) 대신
       // 화면 안 안내로 사유를 보여 주고, 청구 행도 만들지 않음
       if (isFutureYearMonth(currentYearMonth, todayStr) && !item.currentPayment?.is_paid) {
@@ -1091,7 +1114,10 @@ export default function useBillingAndDashboard({
         getMonthTaxStatus(item.activeLease, item.currentPayment, status?.key, status?.preBilling)
       );
       const payment = await ensurePaymentRecord(item);
-      if (!payment) return;
+      if (!payment) {
+        showNotice('이번 달 청구 기록을 만들지 못해 입금 창을 열 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.');
+        return;
+      }
       const preBilling = getPreBillingInfo(
         item.activeLease,
         payment,
@@ -1118,7 +1144,7 @@ export default function useBillingAndDashboard({
       );
     },
     [
-      canEditData,
+      canEditUnit,
       ensurePaymentRecord,
       selectedYear,
       selectedMonth,
@@ -1266,7 +1292,10 @@ export default function useBillingAndDashboard({
       setSavingPayment(false);
       // 이미 입금완료인 기록의 '수정 저장'은 새 입금 기록이 아니므로 제외
       if (!error && count > 0 && !currentPayment.is_paid) trackEvent(EVENTS.PAYMENT_RECORDED);
-      if (!error) {
+      const failure = getSaveFailure({ error, count }, '입금 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      if (failure) {
+        showNotice(failure);
+      } else {
         setPaymentModalItem(null);
         const refreshedUnits = await fetchDashboardData();
         showToast(
@@ -1296,12 +1325,15 @@ export default function useBillingAndDashboard({
     if (!paymentModalItem?.currentPayment) return;
     setSavingPayment(true);
     const targetUnitNo = paymentModalItem.unit_no;
-    const { error } = await db
+    const result = await db
       .from('rent_invoices_payments')
-      .update({ is_paid: false, paid_date: null, paid_amount: null })
+      .update({ is_paid: false, paid_date: null, paid_amount: null }, { count: 'exact' })
       .eq('id', paymentModalItem.currentPayment.id);
     setSavingPayment(false);
-    if (!error) {
+    const failure = getSaveFailure(result, '입금 처리를 취소하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    if (failure) {
+      showNotice(failure);
+    } else {
       setPaymentModalItem(null);
       await fetchDashboardData();
       showToast(`${targetUnitNo} 입금 처리가 취소되었습니다.`);
@@ -1348,7 +1380,7 @@ export default function useBillingAndDashboard({
   );
 
   const handleConfirmTaxIssued = useCallback(async () => {
-    if (!selectedInvoiceItem?.currentPayment || !canEditData) return;
+    if (!selectedInvoiceItem?.currentPayment || !canEditUnit(selectedInvoiceItem)) return;
     if (selectedInvoiceItem.issueBlockReason) return;
 
     // 선청구 호실의 미래 달: 예정 발행일과 입력한 발행일을 보여 주고 확인 후 기록
@@ -1390,15 +1422,17 @@ export default function useBillingAndDashboard({
 
     setSubmitting(true);
     const targetUnitNo = selectedInvoiceItem.unit_no;
+    let emailFailed = false;
 
     if (
       selectedInvoiceItem.tenant?.id &&
       editableTaxEmail.trim() !== (selectedInvoiceItem.tenant.tax_email || '')
     ) {
-      await db
+      const emailResult = await db
         .from('tenants')
-        .update({ tax_email: editableTaxEmail.trim() || null })
+        .update({ tax_email: editableTaxEmail.trim() || null }, { count: 'exact' })
         .eq('id', selectedInvoiceItem.tenant.id);
+      emailFailed = Boolean(getSaveFailure(emailResult, 'error'));
     }
 
     const finalIssuedDate = issuedDateInput || todayStr;
@@ -1413,7 +1447,7 @@ export default function useBillingAndDashboard({
     };
 
     let error = null;
-    let savedCount = 0;
+    let savedCount = null;
     if (selectedInvoiceItem.currentPayment.isDraft) {
       // 미래 달 임시 청구값: 저장을 확정한 지금 처음으로 행 생성 (발행 정보 포함, INSERT 1회)
       const draftRow = { ...selectedInvoiceItem.currentPayment };
@@ -1461,18 +1495,24 @@ export default function useBillingAndDashboard({
     setSubmitting(false);
     // '발행일 수정 저장'은 새 발행 기록이 아니므로 제외
     if (!error && savedCount > 0 && !alreadyIssued) trackEvent(EVENTS.INVOICE_MARKED_ISSUED);
-    if (!error) {
+    const failure = getSaveFailure(
+      { error, count: savedCount },
+      '발행 기록을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.'
+    );
+    if (failure) {
+      showNotice(failure);
+    } else {
       setSelectedInvoiceItem(null);
       await fetchDashboardData();
-      showToast(
-        alreadyIssued
-          ? `${targetUnitNo} 세금계산서 발행일이 ${formatDateLong(finalIssuedDate)}로 수정되었습니다.`
-          : `${targetUnitNo} 세금계산서 발행이 기록되었습니다.`
-      );
+      const doneMessage = alreadyIssued
+        ? `${targetUnitNo} 세금계산서 발행일이 ${formatDateLong(finalIssuedDate)}로 수정되었습니다.`
+        : `${targetUnitNo} 세금계산서 발행이 기록되었습니다.`;
+      if (emailFailed) showToast(`${doneMessage} 바꾼 이메일은 저장되지 않았습니다.`, { tone: 'warning' });
+      else showToast(doneMessage);
     }
   }, [
     selectedInvoiceItem,
-    canEditData,
+    canEditUnit,
     editableTaxEmail,
     issuedDateInput,
     todayStr,
@@ -1484,7 +1524,7 @@ export default function useBillingAndDashboard({
   // 발행완료 기록을 발행 전으로 되돌리기 (확인 창 후 앱 기록만 변경, 입금·청구 금액은 그대로)
   const handleRevertTaxIssued = useCallback(async () => {
     const payment = selectedInvoiceItem?.currentPayment;
-    if (!payment?.id || payment.isDraft || payment.tax_invoice_status !== 'issued' || !canEditData) return;
+    if (!payment?.id || payment.isDraft || payment.tax_invoice_status !== 'issued' || !canEditUnit(selectedInvoiceItem)) return;
     const ok = await showConfirm({
       title: '발행 전으로 되돌리기',
       message: [
@@ -1501,20 +1541,21 @@ export default function useBillingAndDashboard({
     if (!ok) return;
     setSubmitting(true);
     const isPreBilling = selectedInvoiceItem.activeLease?.invoice_timing === 'pre_billing';
-    const { error } = await db
+    const result = await db
       .from('rent_invoices_payments')
-      .update(buildTaxRevertFields(payment, isPreBilling))
+      .update(buildTaxRevertFields(payment, isPreBilling), { count: 'exact' })
       .eq('id', payment.id);
     setSubmitting(false);
-    if (error) {
-      showNotice('발행 기록을 되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    const failure = getSaveFailure(result, '발행 기록을 되돌리지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    if (failure) {
+      showNotice(failure);
       return;
     }
     const targetUnitNo = selectedInvoiceItem.unit_no;
     setSelectedInvoiceItem(null);
     await fetchDashboardData();
     showToast(`${targetUnitNo} 세금계산서 기록을 발행 전으로 되돌렸습니다.`);
-  }, [selectedInvoiceItem, canEditData, fetchDashboardData, showToast]);
+  }, [selectedInvoiceItem, canEditUnit, fetchDashboardData, showToast]);
 
   return {
     ensurePaymentRecord,
@@ -1536,6 +1577,8 @@ export default function useBillingAndDashboard({
     isDelegatedActiveBuilding,
     currentRole,
     canEditData,
+    editableBuildings,
+    canEditUnit,
     isViewerOnly,
     buildingScopedUnits,
     summary,

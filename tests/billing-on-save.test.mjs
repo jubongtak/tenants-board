@@ -57,6 +57,6 @@ test('호실 상세 저장은 청구를 이 기준으로만 고침', () => {
   const src = readFileSync(new URL('../src/hooks/useUnitDetailModal.js', import.meta.url), 'utf8');
   const updates = src.match(/from\('rent_invoices_payments'\)\s*\.update\([^)]*\)/g) || [];
   assert.equal(updates.length, 1);
-  assert.match(updates[0], /update\(billingUpdate\)/);
+  assert.match(updates[0], /update\(billingUpdate, \{ count: 'exact' \}\)/);
   assert.match(src, /if \(billingUpdate\) \{/);
 });

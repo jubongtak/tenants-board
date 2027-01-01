@@ -63,14 +63,18 @@ export default function FilterBar({
       {buildingScopedUnits.length > 0 && (
         <div className="flex items-center justify-between gap-2 sm:gap-2.5 flex-wrap bg-white border border-slate-200 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 text-sm">
           <div
-            className={`text-slate-600 font-medium min-w-0 ${
+            className={`text-slate-600 font-medium min-w-0 break-keep ${
               // 좁은 화면: 할 일이 없는 '준비 완료' 문구는 숨겨 호실 목록을 위로 당김
               canEditData && summary.missingScheduleCount === 0 ? 'hidden sm:block' : ''
             }`}
           >
             {canEditData ? (
               summary.missingScheduleCount > 0 ? (
-                `미생성 청구 스케줄 ${summary.missingScheduleCount}건`
+                `미생성 청구 스케줄 ${summary.missingScheduleCount}건${
+                  summary.missingScheduleCount > summary.editableMissingCount
+                    ? ` (조회 전용 ${summary.missingScheduleCount - summary.editableMissingCount}건 포함)`
+                    : ''
+                }`
               ) : (
                 `${currentMonthLabel} 청구 스케줄 준비 완료`
               )
@@ -99,7 +103,7 @@ export default function FilterBar({
               )}
             </button>
 
-            {canEditData && summary.missingScheduleCount > 0 && (
+            {canEditData && summary.editableMissingCount > 0 && (
               <button
                 type="button"
                 onClick={onBulkGenerateSchedule}
@@ -110,7 +114,7 @@ export default function FilterBar({
                 <span>{shortMonthLabel} 일괄 생성</span>
               </button>
             )}
-            {canEditData && summary.unpaidCount > 0 && (
+            {canEditData && summary.editableUnpaidCount > 0 && (
               <button
                 type="button"
                 onClick={onBulkMarkPaid}
@@ -128,7 +132,7 @@ export default function FilterBar({
                 <span className="hidden sm:inline">선택 호실 일괄 입금 기록</span>
               </button>
             )}
-            {canEditData && summary.unpaidCount > 0 && isFutureMonth && (
+            {canEditData && summary.editableUnpaidCount > 0 && isFutureMonth && (
               <span className="text-[13px] font-medium text-slate-500">
                 미래 달은 일괄 입금 불가 · 해당 달이 되면 처리
               </span>
