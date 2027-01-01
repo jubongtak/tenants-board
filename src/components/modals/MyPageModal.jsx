@@ -1,8 +1,9 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X, User, Phone, Lock } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import DialogKeyboard from './DialogKeyboard';
 import PasswordInput from '../PasswordInput';
+import { PASSWORD_RULE_TEXT } from '../../utils/leaseHelpers';
 
 export default function MyPageModal({
   showMyPageModal,
@@ -27,6 +28,11 @@ export default function MyPageModal({
   onDeleteAccount,
 }) {
   const dialogRef = useRef(null);
+  // 안내가 버튼 바로 위에 생기며 아래로 밀려 작은 휴대폰에서 잘리지 않도록 그 자리로 옮김
+  const passwordMessageRef = useRef(null);
+  useEffect(() => {
+    passwordMessageRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [passwordMessage]);
   if (!showMyPageModal) return null;
 
   return (
@@ -147,12 +153,14 @@ export default function MyPageModal({
               id="my-page-new-password"
               aria-label="새 비밀번호"
               autoComplete="new-password"
-              placeholder="6자 이상 입력"
+              placeholder="새 비밀번호 입력"
+              aria-describedby="my-page-password-rule"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               required
               className="text-base w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <p id="my-page-password-rule" className="mt-1 text-[13px] text-slate-500 leading-snug break-keep">{PASSWORD_RULE_TEXT}</p>
           </div>
 
           <div>
@@ -171,7 +179,8 @@ export default function MyPageModal({
 
           {passwordMessage.text && (
             <div
-              className={`p-2.5 rounded-xl font-medium ${
+              ref={passwordMessageRef}
+              className={`scroll-my-4 break-keep p-2.5 rounded-xl font-medium ${
                 passwordMessage.type === 'success'
                   ? 'bg-emerald-50 text-emerald-700'
                   : 'bg-red-50 text-red-600'

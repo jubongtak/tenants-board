@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   FileText,
@@ -25,7 +25,7 @@ import DialogKeyboard from './modals/DialogKeyboard';
 import PasswordInput from './PasswordInput';
 import { GUIDE_ITEMS, LANDING_EXTRA_FAQ, LANDING_TAIL_FAQ } from '../data/guide';
 import BuildingFacade from './landing/BuildingFacade';
-import { AUTH_NETWORK_ERROR_MESSAGE, isAuthNetworkError } from '../utils/leaseHelpers';
+import { AUTH_NETWORK_ERROR_MESSAGE, isAuthNetworkError, PASSWORD_RULE_TEXT } from '../utils/leaseHelpers';
 import { getBusinessInfoRows } from '../data/businessInfo';
 import {
   OAUTH_PROVIDER_LABELS,
@@ -263,6 +263,12 @@ export default function LandingAuthView({
 
   const emailInputRef = useRef(null);
   const backdropDownRef = useRef(false);
+  // 작은 휴대폰에서 아래쪽 [계정 만들기]를 눌러도 위쪽의 안내가 보이도록 그 자리로 옮김
+  const authMessageRef = useRef(null);
+  const showAuthMessage = () => {
+    authMessageRef.current?.scrollIntoView({ block: 'nearest' });
+  };
+  useEffect(showAuthMessage, [authError, authNotice]);
   const reopenAuthAfterPolicyRef = useRef(null); // 'signup' | null
   const authDialogRef = useRef(null); // 로그인·가입·비밀번호 재설정 창 (화면 전환 시 같은 ref를 이어 씀)
   // 포커스 복귀는 이 파일에서 직접 처리 (탭·화면 전환, 약관 왕복을 거쳐도 처음 창을 연 버튼으로 돌아가도록)
@@ -829,7 +835,10 @@ export default function LandingAuthView({
               role="dialog"
               aria-modal="true"
               aria-label={authMode === 'signup' ? '회원가입' : '로그인'}
-              onSubmit={onSubmit}
+              onSubmit={(e) => {
+                showAuthMessage(); // 같은 오류가 반복되면 위 effect 가 다시 실행되지 않음
+                onSubmit(e);
+              }}
               onMouseDown={() => {
                 backdropDownRef.current = false;
               }}
@@ -903,12 +912,12 @@ export default function LandingAuthView({
               )}
 
               {authError && (
-                <div className="text-sm text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
+                <div ref={authMessageRef} className="scroll-my-4 break-keep text-sm text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl">
                   {authError}
                 </div>
               )}
               {authNotice && (
-                <div className="text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl">
+                <div ref={authMessageRef} className="scroll-my-4 text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl">
                   {authNotice}
                 </div>
               )}
@@ -990,13 +999,17 @@ export default function LandingAuthView({
                 <PasswordInput
                   key={authMode}
                   autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'}
-                  aria-label={authMode === 'signup' ? '비밀번호 (6자 이상)' : '비밀번호'}
-                  placeholder={authMode === 'signup' ? '비밀번호 (6자 이상)' : '비밀번호'}
+                  aria-label="비밀번호"
+                  aria-describedby={authMode === 'signup' ? 'signup-password-rule' : undefined}
+                  placeholder="비밀번호"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   className="w-full px-3.5 py-2.5 text-base border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
+                {authMode === 'signup' && (
+                  <p id="signup-password-rule" className="text-[13px] text-slate-500 leading-snug break-keep">{PASSWORD_RULE_TEXT}</p>
+                )}
                 {authMode === 'signup' && (
                   <PasswordInput
                     autoComplete="new-password"
