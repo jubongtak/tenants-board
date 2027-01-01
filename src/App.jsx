@@ -41,7 +41,7 @@ import {
   detectPasswordResetFromUrl,
   getFriendlyAuthError,
   getPasswordProblem,
-  getWeakPasswordError,
+  getPasswordChangeError,
   PASSWORD_RULE_TEXT,
   getPreBillingInfo,
   getPreBillingSmsIssueLine,
@@ -722,7 +722,7 @@ export default function App() {
     if (error) {
       setRecoveryMessage({
         type: 'error',
-        text: getWeakPasswordError(error) || '비밀번호를 변경하지 못했습니다. 재설정 링크를 다시 요청해 주세요.',
+        text: getPasswordChangeError(error, 'recovery'),
       });
       return;
     }
@@ -789,7 +789,7 @@ export default function App() {
     if (error) {
       setPasswordMessage({
         type: 'error',
-        text: getWeakPasswordError(error) || '비밀번호를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+        text: getPasswordChangeError(error, 'change'),
       });
       return;
     }

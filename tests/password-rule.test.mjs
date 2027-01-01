@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   getFriendlyAuthError,
+  getPasswordChangeError,
   getPasswordProblem,
   getWeakPasswordError,
 } from '../src/utils/leaseHelpers.js';
@@ -47,4 +48,31 @@ test('작은 휴대폰에서도 보이도록 안내가 뜬 자리로 화면을 �
   assert.match(auth, /showAuthMessage\(\);[^\n]*\n\s+onSubmit\(e\)/, '같은 오류가 반복될 때');
   assert.equal(auth.split('ref={authMessageRef}').length - 1, 2, '오류와 완료 안내');
   assert.match(read('components/modals/MyPageModal.jsx'), /ref={passwordMessageRef}/);
+});
+
+test('변경·재설정 실패는 이유와 다음에 할 일을 알려 줌', () => {
+  const both = (error) => ['change', 'recovery'].map((mode) => getPasswordChangeError(error, mode));
+  for (const text of both({ name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 })) {
+    assert.match(text, /인터넷 연결/);
+    assert.doesNotMatch(text, /링크/);
+  }
+  const [sameChange, sameRecovery] = both({ code: 'same_password', status: 422 });
+  assert.match(sameChange, /지금 쓰는 비밀번호와 같습니다/);
+  assert.match(sameRecovery, /바로 로그인하셔도/);
+  for (const text of both({ code: 'over_request_rate_limit', status: 429 })) assert.match(text, /몇 분 뒤/);
+  for (const error of [{ name: 'AuthSessionMissingError', status: 400 }, { code: 'bad_jwt', status: 403 }]) {
+    const [change, recovery] = both(error);
+    assert.match(change, /다시 로그인해서/);
+    assert.match(recovery, /\[비밀번호 찾기\]/);
+  }
+  for (const text of both({ code: 'weak_password', status: 422 })) assert.match(text, /안전 조건/);
+  const [otherChange, otherRecovery] = both({ message: 'unexpected', status: 400 });
+  assert.match(otherChange, /변경하지 못했습니다\. 잠시 후/);
+  assert.match(otherRecovery, /변경하지 못했습니다\. 재설정 링크/);
+});
+
+test('변경·재설정 화면이 실패 이유 안내를 씀', () => {
+  const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+  assert.match(app, /getPasswordChangeError\(error, 'recovery'\)/);
+  assert.match(app, /getPasswordChangeError\(error, 'change'\)/);
 });

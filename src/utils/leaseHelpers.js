@@ -890,7 +890,7 @@ export function detectPasswordResetFromUrl() {
 }
 
 export const AUTH_NETWORK_ERROR_MESSAGE =
-  '서버에 연결하지 못했습니다. 인터넷 연결(와이파이·데이터)을 확인한 뒤 다시 시도해 주세요.';
+  '서버에 연결하지 못했습니다. 인터넷 연결\u2060(와이파이·데이터)을 확인한 뒤 다시 시도해 주세요.';
 
 // 아이디·비밀번호와 무관한 연결·서버 장애인지 (Supabase 는 연결 실패·일부 서버 오류를 AuthRetryableFetchError 로 알려 줌)
 export function isAuthNetworkError(error) {
@@ -926,6 +926,37 @@ const WEAK_PASSWORD_MESSAGE =
 export function getWeakPasswordError(error) {
   const msg = String(error?.message || error || '').toLowerCase();
   return error?.code === 'weak_password' || msg.startsWith('password should') ? WEAK_PASSWORD_MESSAGE : '';
+}
+
+const PASSWORD_SESSION_ERROR_CODES = [
+  'session_not_found',
+  'session_expired',
+  'refresh_token_not_found',
+  'refresh_token_already_used',
+  'bad_jwt',
+  'reauthentication_needed',
+];
+
+// 비밀번호 변경(change)·재설정(recovery) 실패 이유와 다음에 할 일
+export function getPasswordChangeError(error, mode) {
+  const isRecovery = mode === 'recovery';
+  if (isAuthNetworkError(error)) return AUTH_NETWORK_ERROR_MESSAGE;
+  if (error?.code === 'same_password') {
+    const text = '지금 쓰는 비밀번호와 같습니다. 다른 비밀번호를 넣어 주세요.';
+    return isRecovery ? `${text} 그 비밀번호로 바로 로그인하셔도 됩니다.` : text;
+  }
+  if (error?.status === 429) return '요청이 많아 잠시 제한되었습니다. 몇 분 뒤 다시 시도해 주세요.';
+  if (error?.name === 'AuthSessionMissingError' || PASSWORD_SESSION_ERROR_CODES.includes(error?.code)) {
+    return isRecovery
+      ? '재설정 링크를 쓸 수 없습니다. 로그인 창의 [비밀번호 찾기]에서 메일을 다시 받아 주세요.'
+      : '로그인한 지 오래되어 바꿀 수 없습니다. 로그아웃한 뒤 다시 로그인해서 바꿔 주세요.';
+  }
+  return (
+    getWeakPasswordError(error) ||
+    (isRecovery
+      ? '비밀번호를 변경하지 못했습니다. 재설정 링크를 다시 요청해 주세요.'
+      : '비밀번호를 변경하지 못했습니다. 잠시 후 다시 시도해 주세요.')
+  );
 }
 
 // error: Supabase 오류 객체 또는 오류 문구

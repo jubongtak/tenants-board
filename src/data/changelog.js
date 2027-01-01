@@ -4,6 +4,13 @@
 // - tag: '새 기능' | '개선' | '안내'
 export const CHANGELOG = [
   {
+    id: '2027-01-01-password-change-reason',
+    date: '2027-01-01',
+    tag: '수정',
+    title: '비밀번호를 바꾸지 못했을 때 이유를 알려드려요',
+    items: ['인터넷이 끊겼거나 지금 쓰는 비밀번호와 같으면, 이유와 다음에 할 일을 알려드려요.'],
+  },
+  {
     id: '2027-01-01-password-rule-notice',
     date: '2027-01-01',
     tag: '수정',
