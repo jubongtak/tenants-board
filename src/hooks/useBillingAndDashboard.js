@@ -773,6 +773,23 @@ export default function useBillingAndDashboard({
     [session?.user?.id, currentYearMonth, todayStr, buildNewPaymentRow]
   );
 
+  // 입금·계산서 창용: 방금 만든 청구를 목록이 아직 몰라 다시 만들려다 거절되면(유일 제약) 이미 있는 청구를 불러옴
+  // (일괄 입금은 다른 기기의 입금 기록을 덮어쓸 수 있어 ensurePaymentRecord를 그대로 사용)
+  const ensureLatestPayment = useCallback(
+    async (item) => {
+      const payment = await ensurePaymentRecord(item);
+      if (payment || !item.activeLease?.id) return payment;
+      const { data } = await db
+        .from('rent_invoices_payments')
+        .select('*')
+        .eq('lease_id', item.activeLease.id)
+        .eq('year_month', currentYearMonth)
+        .maybeSingle();
+      return data || null;
+    },
+    [ensurePaymentRecord, currentYearMonth]
+  );
+
   // 미래 달 세금계산서 창: 열기만으로는 DB에 행을 만들지 않고 화면용 임시 청구값만 사용
   // (금액은 실제 생성 때와 같은 계산). '발행완료 기록'을 확정할 때 한 번에 생성한다.
   const buildDraftPaymentRecord = useCallback(
@@ -1113,7 +1130,7 @@ export default function useBillingAndDashboard({
       const taxStatusText = formatTaxStatusText(
         getMonthTaxStatus(item.activeLease, item.currentPayment, status?.key, status?.preBilling)
       );
-      const payment = await ensurePaymentRecord(item);
+      const payment = await ensureLatestPayment(item);
       if (!payment) {
         showNotice('이번 달 청구 기록을 만들지 못해 입금 창을 열 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.');
         return;
@@ -1145,7 +1162,7 @@ export default function useBillingAndDashboard({
     },
     [
       canEditUnit,
-      ensurePaymentRecord,
+      ensureLatestPayment,
       selectedYear,
       selectedMonth,
       todayStr,
@@ -1221,11 +1238,15 @@ export default function useBillingAndDashboard({
       const payment =
         !item.currentPayment && isFutureYearMonth(currentYearMonth, todayStr)
           ? buildDraftPaymentRecord(item)
-          : await ensurePaymentRecord(item);
+          : await ensureLatestPayment(item);
+      if (!payment) {
+        showNotice('이번 달 청구 기록을 만들지 못해 세금계산서 창을 열 수 없습니다. 새로고침한 뒤 다시 시도해 주세요.');
+        return;
+      }
       presentTaxModal(item, payment);
     },
     [
-      ensurePaymentRecord,
+      ensureLatestPayment,
       buildDraftPaymentRecord,
       presentTaxModal,
       selectedYear,
