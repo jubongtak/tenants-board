@@ -240,8 +240,9 @@ export default function LandingAuthView({
   const backdropDownRef = useRef(false);
   // 작은 휴대폰에서도 안내가 보이도록 그 자리로 옮김
   const authMessageRef = useRef(null);
-  // 창이 열리거나 안내가 끼어들면 버튼 자리가 바뀜 → 빠르게 두 번 누른 두 번째 탭이 다른 버튼에 닿지 않도록 잠깐 무시
+  // 창이 열리거나 안내가 끼어들면 버튼 자리가 바뀜 → 빠르게 두 번 누른 두 번째 탭이 다른 버튼이나 창 바깥(닫기)에 닿지 않도록 잠깐 무시
   const buttonsMovedAtRef = useRef(0);
+  const isSecondTap = () => Date.now() - buttonsMovedAtRef.current < 500;
   useEffect(() => {
     buttonsMovedAtRef.current = Date.now();
     authMessageRef.current?.scrollIntoView({ block: 'nearest' });
@@ -291,7 +292,7 @@ export default function LandingAuthView({
   };
 
   async function handleOAuthLogin(provider) {
-    if (oauthStarting || Date.now() - buttonsMovedAtRef.current < 500) return;
+    if (oauthStarting || isSecondTap()) return;
     setAuthError('');
     setOauthStarting(provider);
     // Supabase에서 해당 로그인이 꺼져 있으면 오류 페이지로 이동하지 않고 안내
@@ -589,7 +590,7 @@ export default function LandingAuthView({
             backdropDownRef.current = e.target === e.currentTarget;
           }}
           onClick={(e) => {
-            if (backdropDownRef.current && e.target === e.currentTarget) {
+            if (backdropDownRef.current && e.target === e.currentTarget && !isSecondTap()) {
               closeAuthModal();
             }
             backdropDownRef.current = false;
@@ -621,7 +622,9 @@ export default function LandingAuthView({
               </div>
               <button
                 type="button"
-                onClick={closeAuthModal}
+                onClick={() => {
+                  if (!isSecondTap()) closeAuthModal();
+                }}
                 aria-label="닫기"
                 className="min-w-[44px] inline-flex items-center justify-center min-h-[44px] p-1.5 text-slate-500 hover:text-slate-700 rounded-lg transition cursor-pointer"
               >

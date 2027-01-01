@@ -23,6 +23,9 @@ test('간편 로그인 오류 안내는 없어진 이메일 로그인을 권하�
 
 test('빠르게 두 번 누르거나 뒤로 돌아와도 로그인 버튼이 잘못 눌리거나 멈추지 않음', () => {
   const src = read('components/LandingAuthView.jsx');
-  assert.match(src, /buttonsMovedAtRef\.current < 500\) return/);
+  assert.match(src, /buttonsMovedAtRef\.current < 500;/);
+  assert.match(src, /oauthStarting \|\| isSecondTap\(\)\) return/, '로그인 버튼');
+  assert.match(src, /e\.target === e\.currentTarget && !isSecondTap\(\)/, '창 바깥');
+  assert.match(src, /if \(!isSecondTap\(\)\) closeAuthModal\(\)/, '닫기 버튼');
   assert.match(src, /e\.persisted\) setOauthStarting\(''\)/);
 });
