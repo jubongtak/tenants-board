@@ -40,6 +40,7 @@ import {
   detectEmailVerifiedFromUrl,
   detectPasswordResetFromUrl,
   getFriendlyAuthError,
+  isEmailNotConfirmedError,
   getPasswordProblem,
   getWeakPasswordError,
   PASSWORD_RULE_TEXT,
@@ -163,6 +164,8 @@ export default function App() {
   const [passwordConfirm, setPasswordConfirm] = useState('');
   const [authError, setAuthError] = useState(oauthReturnError);
   const [authNotice, setAuthNotice] = useState('');
+  // 인증 메일을 기다리는 가입 이메일: { email, justSent } | null ([인증 메일 다시 받기] 버튼용)
+  const [unconfirmedSignup, setUnconfirmedSignup] = useState(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
   const [showMyPageModal, setShowMyPageModal] = useState(false);
@@ -960,6 +963,7 @@ export default function App() {
     setOpenAuthOnLanding(false);
     setAuthError('');
     setAuthNotice('');
+    setUnconfirmedSignup(null);
 
     if (authMode === 'signup') {
       const passwordProblem = getPasswordProblem(password);
@@ -993,8 +997,9 @@ export default function App() {
         setLoading(true);
         setSession(data.session);
       } else {
+        setUnconfirmedSignup({ email, justSent: true });
         setAuthNotice(
-          '계정이 등록되었습니다. 이메일 인증이 필요한 설정인 경우 받은편지함(또는 스팸함)의 인증 링크를 먼저 누른 뒤 로그인해 주세요.'
+          '계정이 등록되었습니다. 이메일 인증이 필요한 설정인 경우 받은편지함이나 스팸함에 있는 인증 링크를 먼저 누른 뒤 로그인해 주세요.'
         );
         setAuthMode('login');
       }
@@ -1006,6 +1011,7 @@ export default function App() {
     setAuthSubmitting(false);
     if (error) {
       setAuthError(getFriendlyAuthError(error, 'login'));
+      if (isEmailNotConfirmedError(error)) setUnconfirmedSignup({ email, justSent: false });
       return;
     }
     resetAccountScopedState();
@@ -2002,6 +2008,8 @@ export default function App() {
         setAuthError={setAuthError}
         authNotice={authNotice}
         setAuthNotice={setAuthNotice}
+        unconfirmedSignup={unconfirmedSignup}
+        setUnconfirmedSignup={setUnconfirmedSignup}
         authSubmitting={authSubmitting}
         onSubmit={handleAuthSubmit}
       />

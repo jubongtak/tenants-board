@@ -25,7 +25,13 @@ import DialogKeyboard from './modals/DialogKeyboard';
 import PasswordInput from './PasswordInput';
 import { GUIDE_ITEMS, LANDING_EXTRA_FAQ, LANDING_TAIL_FAQ } from '../data/guide';
 import BuildingFacade from './landing/BuildingFacade';
-import { AUTH_NETWORK_ERROR_MESSAGE, isAuthNetworkError, PASSWORD_RULE_TEXT } from '../utils/leaseHelpers';
+import {
+  AUTH_NETWORK_ERROR_MESSAGE,
+  getEmailRetrySeconds,
+  getEmailSendError,
+  isAuthNetworkError,
+  PASSWORD_RULE_TEXT,
+} from '../utils/leaseHelpers';
 import { getBusinessInfoRows } from '../data/businessInfo';
 import {
   OAUTH_PROVIDER_LABELS,
@@ -232,6 +238,8 @@ function FeaturePreview({ type }) {
   );
 }
 
+const EMAIL_RESEND_SECONDS = 60;
+
 export default function LandingAuthView({
   authMode = 'login',
   setAuthMode,
@@ -245,6 +253,8 @@ export default function LandingAuthView({
   setAuthError,
   authNotice,
   setAuthNotice,
+  unconfirmedSignup,
+  setUnconfirmedSignup,
   authSubmitting,
   onSubmit,
   onStartDemo,
@@ -269,6 +279,19 @@ export default function LandingAuthView({
     authMessageRef.current?.scrollIntoView({ block: 'nearest' });
   };
   useEffect(showAuthMessage, [authError, authNotice]);
+
+  // [인증 메일 다시 받기]: 서버가 같은 주소로는 60초에 한 번만 보내므로 그동안 버튼을 잠금
+  const [resendingEmail, setResendingEmail] = useState(false);
+  const [resendWait, setResendWait] = useState(0);
+  useEffect(() => {
+    if (unconfirmedSignup?.justSent) setResendWait(EMAIL_RESEND_SECONDS);
+  }, [unconfirmedSignup]);
+  useEffect(() => {
+    if (!resendWait) return undefined;
+    const timer = window.setTimeout(() => setResendWait(resendWait - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendWait]);
+
   const reopenAuthAfterPolicyRef = useRef(null); // 'signup' | null
   const authDialogRef = useRef(null); // 로그인·가입·비밀번호 재설정 창 (화면 전환 시 같은 ref를 이어 씀)
   // 포커스 복귀는 이 파일에서 직접 처리 (탭·화면 전환, 약관 왕복을 거쳐도 처음 창을 연 버튼으로 돌아가도록)
@@ -300,6 +323,7 @@ export default function LandingAuthView({
     }
     setAuthError?.('');
     setAuthNotice?.('');
+    setUnconfirmedSignup?.(null);
     backdropDownRef.current = false;
     setIsAuthOpen(true);
     if (focusTarget === 'email') {
@@ -316,6 +340,7 @@ export default function LandingAuthView({
     setAuthMode?.(mode);
     setAuthError?.('');
     setAuthNotice?.('');
+    setUnconfirmedSignup?.(null);
     setShowEmailHelp(false);
   };
   const handleAuthTabKeyDown = (e) => {
@@ -382,6 +407,7 @@ export default function LandingAuthView({
     const label = OAUTH_PROVIDER_LABELS[provider];
     setAuthError?.('');
     setAuthNotice?.('');
+    setUnconfirmedSignup?.(null);
     if (authMode === 'signup' && !agreedPolicy) {
       setAuthError?.('회원가입을 위해 이용약관 및 개인정보 처리방침에 동의해 주세요.');
       return;
@@ -408,6 +434,30 @@ export default function LandingAuthView({
       return;
     }
     window.location.assign(data.url);
+  }
+
+  async function handleResendConfirmation() {
+    if (resendingEmail || resendWait) return;
+    setAuthError?.('');
+    setAuthNotice?.('');
+    setResendingEmail(true);
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email: unconfirmedSignup.email,
+      options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}?verified=1` },
+    });
+    setResendingEmail(false);
+    if (error) {
+      setResendWait(getEmailRetrySeconds(error));
+      setAuthError?.(
+        isAuthNetworkError(error)
+          ? AUTH_NETWORK_ERROR_MESSAGE
+          : getEmailSendError(error) || '인증 메일을 보내지 못했습니다. 잠시 후 다시 시도해 주세요.'
+      );
+      return;
+    }
+    setResendWait(EMAIL_RESEND_SECONDS);
+    setAuthNotice?.('인증 메일을 다시 보냈습니다. 받은편지함과 스팸함을 확인해 주세요.');
   }
 
   async function handleSendPasswordReset(e) {
@@ -917,9 +967,24 @@ export default function LandingAuthView({
                 </div>
               )}
               {authNotice && (
-                <div ref={authMessageRef} className="scroll-my-4 text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl">
+                <div ref={authMessageRef} className="scroll-my-4 break-keep text-sm text-emerald-700 bg-emerald-50 border border-emerald-100 p-2.5 rounded-xl">
                   {authNotice}
                 </div>
+              )}
+              {/* 주소를 고쳐 적으면 숨김: 고치기 전 주소로 보내지 않도록 */}
+              {unconfirmedSignup?.email === email && (
+                <button
+                  type="button"
+                  onClick={handleResendConfirmation}
+                  disabled={resendingEmail || resendWait > 0}
+                  className="w-full min-h-[44px] px-3 py-2.5 bg-white hover:bg-slate-50 disabled:bg-slate-100 border border-slate-300 text-slate-800 disabled:text-slate-600 text-[15px] font-semibold rounded-xl transition cursor-pointer disabled:cursor-default tabular-nums break-keep"
+                >
+                  {resendingEmail
+                    ? '보내는 중...'
+                    : resendWait > 0
+                    ? `${resendWait}초 뒤에 인증 메일 다시 받기`
+                    : '인증 메일 다시 받기'}
+                </button>
               )}
 
               {/* 소셜 로그인: 이메일 로그인과 별도 버튼(type=button)이라 이메일 입력·제출에는 영향 없음 */}

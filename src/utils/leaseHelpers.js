@@ -928,19 +928,45 @@ export function getWeakPasswordError(error) {
   return error?.code === 'weak_password' || msg.startsWith('password should') ? WEAK_PASSWORD_MESSAGE : '';
 }
 
+export function isEmailNotConfirmedError(error) {
+  return String(error?.message || error || '').toLowerCase().includes('email not confirmed');
+}
+
+// 같은 주소로 너무 빨리 다시 요청했을 때 서버가 알려 주는 남은 시간(초). 그 오류가 아니면 0
+export function getEmailRetrySeconds(error) {
+  const match = /request this after (\d+) seconds?/i.exec(String(error?.message || error || ''));
+  return match ? Number(match[1]) : 0;
+}
+
+// 인증 메일을 보내지 못한 이유. 메일 발송 문제가 아니면 ''
+export function getEmailSendError(error) {
+  const retrySeconds = getEmailRetrySeconds(error);
+  if (retrySeconds) return `방금 인증 메일을 보냈습니다. ${retrySeconds}초 뒤에 다시 시도해 주세요.`;
+  const msg = String(error?.message || error || '').toLowerCase();
+  if (error?.code === 'over_email_send_rate_limit' || msg.includes('email rate limit')) {
+    return '지금은 인증 메일을 더 보낼 수 없습니다. 한 시간쯤 뒤에 다시 시도하거나 구글, 네이버, 카카오 버튼으로 시작해 주세요.';
+  }
+  if (error?.code === 'email_address_not_authorized' || msg.includes('not authorized')) {
+    return '지금은 이 이메일 주소로 인증 메일을 보낼 수 없습니다. 구글, 네이버, 카카오 버튼으로 시작해 주세요.';
+  }
+  return '';
+}
+
 // error: Supabase 오류 객체 또는 오류 문구
 export function getFriendlyAuthError(error = '', mode = 'login') {
   if (isAuthNetworkError(error)) return AUTH_NETWORK_ERROR_MESSAGE;
   const msg = String(error?.message || error || '').toLowerCase();
 
+  const emailSendError = mode === 'signup' && getEmailSendError(error);
+  if (emailSendError) return emailSendError;
   if (msg.includes('rate limit')) {
     return '짧은 시간에 요청이 많아 인증 메일 발송이 일시 제한되었습니다. 잠시 후 다시 시도하거나, 이미 가입된 계정이라면 로그인 탭을 이용해 주세요.';
   }
   if (msg.includes('already registered') || msg.includes('already exists')) {
     return '이미 가입된 이메일 계정입니다. 로그인 탭에서 이메일과 비밀번호로 로그인해 주세요.';
   }
-  if (msg.includes('email not confirmed')) {
-    return '이메일 인증이 아직 완료되지 않았습니다. 받은편지함(또는 스팸함)의 인증 링크를 먼저 눌러 주세요.';
+  if (isEmailNotConfirmedError(error)) {
+    return '이메일 인증이 아직 완료되지 않았습니다. 받은편지함이나 스팸함에 있는 인증 링크를 먼저 눌러 주세요.';
   }
   if (msg.includes('invalid login credentials')) {
     return '이메일 또는 비밀번호가 일치하지 않습니다. 입력 내용을 다시 확인해 주세요.';
