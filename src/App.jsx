@@ -55,6 +55,7 @@ import PolicyConsentGate from './components/PolicyConsentGate';
 import LoginLoadingScreen from './components/LoginLoadingScreen';
 import HeaderBar from './components/HeaderBar';
 import BuildingToolbar from './components/BuildingToolbar';
+import BuildingOverview from './components/BuildingOverview';
 import SummarySection from './components/SummarySection';
 import FilterBar from './components/FilterBar';
 import EmptyDashboardState from './components/EmptyDashboardState';
@@ -1910,6 +1911,20 @@ export default function App() {
           canEditData={canEditData}
           onOpenBuildingModal={() => setShowBuildingModal(true)}
           onOpenAddUnitModal={openAddUnitModal}
+        />
+
+        {/* 다시 불러오는 동안에도 떼지 않음: 떼면 펼쳐 둔 [더 보기]가 접힘 */}
+        <BuildingOverview
+          isDataReady={isDataReady}
+          buildings={buildings}
+          unitsData={unitsData}
+          selectedBuildingId={selectedBuildingId}
+          setSelectedBuildingId={setSelectedBuildingId}
+          currentYearMonth={currentYearMonth}
+          selectedYear={selectedYear}
+          selectedMonth={selectedMonth}
+          todayStr={todayStr}
+          shortMonthLabel={shortMonthLabel}
         />
 
         {!isDataReady ? (

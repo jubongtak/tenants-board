@@ -747,6 +747,15 @@ export const CHANGELOG_HIGHLIGHTS = [
     ],
   },
   {
+    id: 'highlight-2027-01-01-building-overview',
+    date: '2027-01-01',
+    tag: '새 기능',
+    title: '여러 건물의 입금 상태를 한눈에 볼 수 있어요',
+    items: [
+      "건물이 2채 이상이면 '전체 건물' 화면 위쪽에 건물마다 몇 곳이 입금했는지 보여요. 누르면 그 건물만 볼 수 있어요.",
+    ],
+  },
+  {
     id: 'highlight-2026-12-29-privacy-feature-usage',
     date: '2026-12-29',
     tag: '안내',
