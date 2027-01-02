@@ -21,7 +21,7 @@ export function getBuildingOverview(units, yearMonth, year, month, todayStr) {
   if (units.length === 0) return { billedCount, paidCount, statusKey: 'vacant', statusText: '호실 없음' };
   const attention = ATTENTION_KEYS.find((key) => n(key) > 0);
   if (attention) {
-    return { billedCount, paidCount, statusKey: attention, statusText: `${STATUS_LIGHT[attention].label} ${n(attention)}곳` };
+    return { billedCount, paidCount, statusKey: attention, statusText: `${STATUS_LIGHT[attention].label} ${n(attention)}곳`, attentionCount: n(attention) };
   }
   if (paidCount > 0) return { billedCount, paidCount, statusKey: 'paid', statusText: '모두 입금완료' };
   const statusKey = n('before_start') > 0 ? 'before_start' : 'vacant';
@@ -29,10 +29,18 @@ export function getBuildingOverview(units, yearMonth, year, month, todayStr) {
 }
 
 // 이름 아래 보조 글: 보통은 호실 수, 이름이 같은 건물이 있으면 주소(없으면 호실 번호)로 구분
-export function getBuildingHint(building, buildings, units) {
+// 그래도 같으면 등록한 순서(buildings는 등록순)를 붙임
+export function getBuildingHint(building, buildings, unitsData) {
+  const hintOf = (b) => getBaseHint(b, unitsData.filter((u) => u.building_id === b.id));
+  const sameName = buildings.filter((b) => b.name === building.name);
+  if (sameName.length < 2) return `${unitsData.filter((u) => u.building_id === building.id).length}호실`;
+  const hint = hintOf(building);
+  const twins = sameName.filter((b) => hintOf(b) === hint);
+  return twins.length < 2 ? hint : `${hint} · ${twins.indexOf(building) + 1}번째 등록`;
+}
+
+function getBaseHint(building, units) {
   const unitCount = `${units.length}호실`;
-  const hasSameName = buildings.some((b) => b.id !== building.id && b.name === building.name);
-  if (!hasSameName) return unitCount;
   if (building.address) return building.address;
   if (units.length === 0) return unitCount;
   return units.length === 1 ? units[0].unit_no : `${units[0].unit_no} 외 ${units.length - 1}곳`;

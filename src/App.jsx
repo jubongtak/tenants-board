@@ -45,7 +45,7 @@ import {
   isFutureYearMonth,
 } from './utils/leaseHelpers';
 import { generateUuid } from './utils/uuid';
-import { readOAuthReturnError, clearOAuthPending, markOAuthPending, getLoginMethodLabels } from './utils/oauth';
+import { readOAuthReturnError, clearOAuthPending, markOAuthPending, getLoginProviders } from './utils/oauth';
 import { isNewAccount, needsPolicyConsent } from './utils/policyConsent';
 import useBillingAndDashboard from './hooks/useBillingAndDashboard';
 import useUserSettings, { formatBankAccountText } from './hooks/useUserSettings';
@@ -68,6 +68,7 @@ import SmsModal from './components/modals/SmsModal';
 import BulkPaidConfirmModal from './components/modals/BulkPaidConfirmModal';
 import { getSmsTemplateBlockReason, getRecordlessSmsBlockMessage } from './utils/actionGuards';
 import { showNotice, showConfirm } from './utils/appDialog';
+import { IDLE_NOTICE, clearSignOutReason, getSignOutNotice, signOutOnPurpose } from './utils/signOut';
 import MyPageModal from './components/modals/MyPageModal';
 import DeleteAccountModal from './components/modals/DeleteAccountModal';
 import SettingsModal from './components/modals/SettingsModal';
@@ -444,7 +445,9 @@ export default function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      const signOutNotice = getSignOutNotice(event);
+      if (signOutNotice) showNotice(signOutNotice.message, { tone: 'warning', title: signOutNotice.title });
       const nextUserId = nextSession?.user?.id || null;
       if (prevUserIdRef.current !== nextUserId) {
         resetAccountScopedState();
@@ -467,13 +470,14 @@ export default function App() {
       isLoggingOutIdleRef.current = false;
       return;
     }
+    clearSignOutReason();
 
     const triggerIdleLogout = async () => {
       if (isLoggingOutIdleRef.current) return;
       isLoggingOutIdleRef.current = true;
       window.localStorage.removeItem(LAST_ACTIVITY_KEY);
-      await supabase.auth.signOut();
-      showNotice('30분 동안 활동이 없어 보안을 위해 자동 로그아웃되었습니다.', { tone: 'warning' });
+      await signOutOnPurpose(supabase, 'idle');
+      showNotice(IDLE_NOTICE.message, { tone: 'warning' });
     };
 
     const checkIdleTimeout = () => {
@@ -674,7 +678,7 @@ export default function App() {
       return code;
     }
     clearDeleteReauth();
-    await supabase.auth.signOut();
+    await signOutOnPurpose(supabase, 'deleted');
     setDeletingAccount(false);
     setDeleteDialog(null);
     setShowMyPageModal(false);
@@ -1788,8 +1792,8 @@ export default function App() {
             ? () => showToast('체험 모드에서는 마이페이지를 사용할 수 없습니다.', { tone: 'warning' })
             : handleOpenMyPage
         }
-        onSignOut={isDemoMode ? () => handleExitDemo() : () => supabase.auth.signOut()}
-        loginMethods={isDemoMode ? [] : getLoginMethodLabels(session?.user)}
+        onSignOut={isDemoMode ? () => handleExitDemo() : () => signOutOnPurpose(supabase)}
+        loginMethods={isDemoMode ? [] : getLoginProviders(session?.user)}
         onDeleteAccount={
           isDemoMode
             ? () => showToast('체험 모드에서는 회원탈퇴를 할 수 없습니다. [나가기]로 체험을 끝낼 수 있습니다.', { tone: 'warning' })

@@ -34,7 +34,7 @@ import {
 } from 'lucide-react';
 import CsvExportPanel from './CsvExportPanel';
 import PolicyConsentRecord from './PolicyConsentRecord';
-import LoginMethodsCard from './LoginMethodsCard';
+import LoginMethods from './LoginMethods';
 import { FEEDBACK_URL } from '../data/feedback';
 import { THEME_OPTIONS, setThemePreference, useThemePreference } from '../utils/theme';
 import { DIALOG_OPEN_EVENT } from '../hooks/useDialogKeyboard';
@@ -1012,6 +1012,7 @@ export default function HeaderBar({
                         <p data-testid="account-email" className="text-[13px] text-slate-500 mt-0.5 break-all">
                           {isDemoMode ? '체험 모드 (로그인 계정 없음)' : accountEmail || '로그인 계정'}
                         </p>
+                        {!isDemoMode && <LoginMethods providers={loginMethods} />}
                         {(ownedBuildingsCount > 0 || delegatedBuildingsCount > 0) && (
                           <p className="text-[13px] text-slate-500 mt-0.5">
                             보유 건물 {ownedBuildingsCount}개 · 업무 대행 {delegatedBuildingsCount}개
@@ -1021,8 +1022,6 @@ export default function HeaderBar({
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-500 shrink-0" />
                   </button>
-
-                  <LoginMethodsCard isDemoMode={isDemoMode} methods={loginMethods} />
 
                   <PolicyConsentRecord isDemoMode={isDemoMode} />
                 </div>

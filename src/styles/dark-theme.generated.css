@@ -121,6 +121,7 @@ html.dark .hover\:text-slate-900:not(:where(.theme-keep, .theme-keep *)):hover {
 html.dark .read-only\:text-slate-600:not(:where(.theme-keep, .theme-keep *)):read-only { color: oklch(70.4% 0.04 256.788); }
 html.dark .ring-blue-200:not(:where(.theme-keep, .theme-keep *)) { --tw-ring-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 42%, transparent); }
 html.dark .ring-red-200:not(:where(.theme-keep, .theme-keep *)) { --tw-ring-color: color-mix(in oklab, oklch(63.7% 0.237 25.331) 42%, transparent); }
+html.dark .ring-slate-300:not(:where(.theme-keep, .theme-keep *)) { --tw-ring-color: oklch(44.6% 0.043 257.281); }
 html.dark .ring-slate-50:not(:where(.theme-keep, .theme-keep *)) { --tw-ring-color: oklch(27.9% 0.041 260.031); }
 html.dark .ring-white:not(:where(.theme-keep, .theme-keep *)) { --tw-ring-color: oklch(37.2% 0.044 257.287); }
 html.dark .text-amber-600:not(:where(.theme-keep, .theme-keep *)) { color: oklch(82.8% 0.189 84.429); }

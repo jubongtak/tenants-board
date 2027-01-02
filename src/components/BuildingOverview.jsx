@@ -53,6 +53,20 @@ export default function BuildingOverview({
   }
 
   const hiddenCount = buildings.length - COLLAPSED_COUNT;
+  const overviewOf = (b) =>
+    getBuildingOverview(
+      unitsData.filter((u) => u.building_id === b.id),
+      currentYearMonth,
+      selectedYear,
+      selectedMonth,
+      todayStr
+    );
+  const hiddenOverdueCount = showAll
+    ? 0
+    : buildings
+        .slice(COLLAPSED_COUNT)
+        .map(overviewOf)
+        .reduce((sum, o) => sum + (o.statusKey === 'overdue' ? o.attentionCount : 0), 0);
   const shown = showAll ? buildings : buildings.slice(0, COLLAPSED_COUNT);
 
   return (
@@ -67,14 +81,7 @@ export default function BuildingOverview({
       </div>
       <ul className="grid lg:grid-cols-2 gap-1.5 lg:gap-2">
         {shown.map((b) => {
-          const units = unitsData.filter((u) => u.building_id === b.id);
-          const { billedCount, paidCount, statusKey, statusText } = getBuildingOverview(
-            units,
-            currentYearMonth,
-            selectedYear,
-            selectedMonth,
-            todayStr
-          );
+          const { billedCount, paidCount, statusKey, statusText } = overviewOf(b);
           return (
             <li key={b.id}>
               <button
@@ -88,7 +95,7 @@ export default function BuildingOverview({
               >
                 <span className="flex-1 min-w-0 break-keep wrap-anywhere">
                   <span className="block text-base font-extrabold text-slate-900 leading-snug">{b.name}</span>
-                  <span className="block text-sm text-slate-500">{getBuildingHint(b, buildings, units)}</span>
+                  <span className="block text-sm text-slate-500">{getBuildingHint(b, buildings, unitsData)}</span>
                 </span>
                 <span className="shrink-0 text-right whitespace-nowrap tabular-nums">
                   {billedCount > 0 && (
@@ -121,6 +128,12 @@ export default function BuildingOverview({
           className="mt-1.5 w-full min-h-[44px] rounded-xl text-[15px] font-bold text-blue-700 hover:bg-blue-50 transition cursor-pointer"
         >
           {showAll ? '접기' : `건물 ${hiddenCount}개 더 보기`}
+          {hiddenOverdueCount > 0 && (
+            <span className="ml-2 inline-flex items-center gap-1.5 text-rose-700 whitespace-nowrap">
+              <span aria-hidden="true" className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: getStatusLight('overdue').fill }} />
+              납부일 경과 {hiddenOverdueCount}곳
+            </span>
+          )}
         </button>
       )}
     </section>
