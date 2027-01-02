@@ -37,6 +37,7 @@ test('만료로 풀리면 안내하고, 로그아웃한 창에는 안내하지 �
   const seen = await noticesDuring('', () => { throw new Error('x'); });
   assert.equal(seen.here, null);
   assert.match(seen.other.title, /만료/, '다른 창에서 직접 로그아웃');
+  assert.doesNotMatch(seen.other.message, /자료/, '다른 기기에서 탈퇴했을 수 있어 자료가 남아 있다고 말하지 않음');
   assert.match(here.getSignOutNotice('SIGNED_OUT').title, /만료/, '로그아웃이 실패한 뒤의 만료는 다시 안내');
 });
 

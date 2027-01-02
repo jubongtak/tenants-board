@@ -3,7 +3,7 @@ const REASON_KEY = 'imdaecheck_sign_out_reason';
 
 const EXPIRED_NOTICE = {
   title: '로그인이 만료되었습니다',
-  message: '오래 사용하지 않았거나 다른 기기에서 로그아웃해 로그인이 풀렸습니다. 다시 로그인해 주세요. 저장한 자료는 그대로 있습니다.',
+  message: '오래 사용하지 않았거나 다른 기기에서 로그아웃해 로그인이 풀렸습니다. 다시 로그인해 주세요.',
 };
 export const IDLE_NOTICE = { message: '30분 동안 활동이 없어 보안을 위해 자동 로그아웃되었습니다.' };
 const REASON_NOTICES = {
