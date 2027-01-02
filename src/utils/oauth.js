@@ -10,18 +10,13 @@ export const OAUTH_PROVIDER_LABELS = {
   kakao: '카카오',
 };
 
-const LOGIN_METHOD_LABELS = { email: '이메일', ...OAUTH_PROVIDER_LABELS };
-
-// 계정에 연결된 로그인 수단 이름 (이메일 → Google → 네이버 → 카카오 순, 중복 없음)
+// 계정에 연결된 간편 로그인 (Google → 네이버 → 카카오 순, 중복 없음)
 // - 서버가 준 user.identities 기준. 비어 있을 때만 app_metadata의 목록을 씀
-export function getLoginMethodLabels(user) {
+export function getLoginProviders(user) {
   const linked = user?.identities?.length
     ? user.identities.map((identity) => identity.provider)
     : user?.app_metadata?.providers || [user?.app_metadata?.provider].filter(Boolean);
-  const labels = Object.keys(LOGIN_METHOD_LABELS)
-    .filter((provider) => linked.includes(provider))
-    .map((provider) => LOGIN_METHOD_LABELS[provider]);
-  return linked.some((provider) => !LOGIN_METHOD_LABELS[provider]) ? [...labels, '기타'] : labels;
+  return Object.keys(OAUTH_PROVIDER_LABELS).filter((provider) => linked.includes(provider));
 }
 
 // 이 탭에서 소셜 로그인을 시작했는지 표시 (돌아온 URL의 오류를 소셜 로그인 오류로만 해석하기 위함)

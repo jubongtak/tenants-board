@@ -872,7 +872,7 @@ export function getActiveTaxEventsForDate(todayStr) {
 }
 
 export const AUTH_NETWORK_ERROR_MESSAGE =
-  '서버에 연결하지 못했습니다. 인터넷 연결(와이파이·데이터)을 확인한 뒤 다시 시도해 주세요.';
+  '서버에 연결하지 못했습니다. 와이파이나 데이터가 켜져 있는지 확인한 뒤 다시 시도해 주세요.';
 
 // 아이디·비밀번호와 무관한 연결·서버 장애인지 (Supabase 는 연결 실패·일부 서버 오류를 AuthRetryableFetchError 로 알려 줌)
 export function isAuthNetworkError(error) {

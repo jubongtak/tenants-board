@@ -1,7 +1,8 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase, APP_NAME } from '../lib/supabase';
 import { BUSINESS_INFO } from '../data/businessInfo';
 import { AUTH_NETWORK_ERROR_MESSAGE, isAuthNetworkError } from '../utils/leaseHelpers';
+import { signOutOnPurpose } from '../utils/signOut';
 import { buildPolicyConsent } from '../utils/policyConsent';
 import { LEGAL_DATES } from './legal/LegalContent';
 import BrandMark from './BrandMark';
@@ -25,6 +26,12 @@ export default function PolicyConsentGate({
   const [error, setError] = useState('');
   const [policyTab, setPolicyTab] = useState(null); // 'terms' | 'privacy' | null
   const policyOpenerRef = useRef(null);
+  const errorRef = useRef(null);
+
+  // 작은 화면에서 안내가 화면 밖에 나오지 않게 함
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: 'center' });
+  }, [error]);
 
   const run = async (kind, action, failMessage) => {
     if (busy) return;
@@ -46,7 +53,7 @@ export default function PolicyConsentGate({
   };
 
   const handleSignOut = () =>
-    run('logout', () => supabase.auth.signOut(), '로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    run('logout', () => signOutOnPurpose(supabase), '로그아웃하지 못했습니다. 잠시 후 다시 시도해 주세요.');
 
   const openPolicy = (tab) => (e) => {
     policyOpenerRef.current = e.currentTarget;
@@ -111,7 +118,7 @@ export default function PolicyConsentGate({
           </label>
 
           {error && (
-            <div role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl break-keep">
+            <div ref={errorRef} role="alert" className="text-sm text-red-600 bg-red-50 border border-red-100 p-2.5 rounded-xl break-keep">
               {error}
             </div>
           )}
