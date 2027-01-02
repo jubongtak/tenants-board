@@ -68,7 +68,7 @@ import SmsModal from './components/modals/SmsModal';
 import BulkPaidConfirmModal from './components/modals/BulkPaidConfirmModal';
 import { getSmsTemplateBlockReason, getRecordlessSmsBlockMessage } from './utils/actionGuards';
 import { showNotice, showConfirm } from './utils/appDialog';
-import { isUnexpectedSignOut, signOutOnPurpose } from './utils/signOut';
+import { IDLE_NOTICE, clearSignOutReason, getSignOutNotice, signOutOnPurpose } from './utils/signOut';
 import MyPageModal from './components/modals/MyPageModal';
 import DeleteAccountModal from './components/modals/DeleteAccountModal';
 import SettingsModal from './components/modals/SettingsModal';
@@ -446,9 +446,8 @@ export default function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, nextSession) => {
-      if (isUnexpectedSignOut(event)) {
-        showNotice('오래 사용하지 않았거나 다른 기기에서 로그아웃해 로그인이 풀렸습니다. 다시 로그인해 주세요. 저장한 자료는 그대로 있습니다.', { tone: 'warning', title: '로그인이 만료되었습니다' });
-      }
+      const signOutNotice = getSignOutNotice(event);
+      if (signOutNotice) showNotice(signOutNotice.message, { tone: 'warning', title: signOutNotice.title });
       const nextUserId = nextSession?.user?.id || null;
       if (prevUserIdRef.current !== nextUserId) {
         resetAccountScopedState();
@@ -471,13 +470,14 @@ export default function App() {
       isLoggingOutIdleRef.current = false;
       return;
     }
+    clearSignOutReason();
 
     const triggerIdleLogout = async () => {
       if (isLoggingOutIdleRef.current) return;
       isLoggingOutIdleRef.current = true;
       window.localStorage.removeItem(LAST_ACTIVITY_KEY);
-      await signOutOnPurpose(supabase);
-      showNotice('30분 동안 활동이 없어 보안을 위해 자동 로그아웃되었습니다.', { tone: 'warning' });
+      await signOutOnPurpose(supabase, 'idle');
+      showNotice(IDLE_NOTICE.message, { tone: 'warning' });
     };
 
     const checkIdleTimeout = () => {
@@ -678,7 +678,7 @@ export default function App() {
       return code;
     }
     clearDeleteReauth();
-    await signOutOnPurpose(supabase);
+    await signOutOnPurpose(supabase, 'deleted');
     setDeletingAccount(false);
     setDeleteDialog(null);
     setShowMyPageModal(false);
