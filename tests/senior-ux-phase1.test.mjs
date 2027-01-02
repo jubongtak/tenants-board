@@ -1,4 +1,4 @@
-// 5060 사용성 1차: 로그인 오류 구분·필수 칸 검사·뒤로가기로 맨 위 창만 닫기 (실행: npm test)
+// 5060 사용성 1차: 연결 오류 구분·필수 칸 검사·뒤로가기로 맨 위 창만 닫기 (실행: npm test)
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
@@ -17,7 +17,7 @@ before(async () => {
 });
 after(() => server?.close());
 
-test('로그인 오류: 연결 실패·서버 장애는 비밀번호 오류로 안내하지 않음', () => {
+test('연결 실패·서버 장애를 다른 오류와 구분', () => {
   const errors = [
     { name: 'AuthRetryableFetchError', message: 'Failed to fetch', status: 0 },
     { name: 'AuthRetryableFetchError', message: '{}', status: 503 },
@@ -25,17 +25,9 @@ test('로그인 오류: 연결 실패·서버 장애는 비밀번호 오류로 �
     { message: 'Load failed' },
   ];
   for (const error of errors) {
-    assert.equal(H.getFriendlyAuthError(error, 'login'), H.AUTH_NETWORK_ERROR_MESSAGE);
-    assert.equal(H.getFriendlyAuthError(error, 'signup'), H.AUTH_NETWORK_ERROR_MESSAGE);
+    assert.equal(H.isAuthNetworkError(error), true);
   }
-});
-
-test('로그인 오류: 비밀번호 불일치·이미 가입·미인증 안내는 그대로', () => {
-  const f = H.getFriendlyAuthError;
-  assert.match(f({ message: 'Invalid login credentials', status: 400 }, 'login'), /일치하지 않습니다/);
-  assert.match(f({ message: 'Email not confirmed', status: 400 }, 'login'), /인증이 아직/);
-  assert.match(f('already registered', 'signup'), /이미 가입된/);
-  assert.doesNotMatch(f({ message: 'something else', status: 400 }, 'login'), /비밀번호/);
+  assert.equal(H.isAuthNetworkError({ message: 'something else', status: 400 }), false);
 });
 
 test('호실 등록 필수 칸: 화면 순서대로 빈 칸을 모두 반환, 월 임대료 0원은 허용', async () => {

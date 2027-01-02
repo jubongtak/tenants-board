@@ -737,6 +737,16 @@ export const CHANGELOG = [
 // - 새 주요 소식은 맨 위에 새 고유 id 로 추가 → NEW 배지가 다시 뜸. 작은 수정은 CHANGELOG 에만 남김
 export const CHANGELOG_HIGHLIGHTS = [
   {
+    id: 'highlight-2027-01-01-social-login-only',
+    date: '2027-01-01',
+    tag: '안내',
+    title: '이제 구글·네이버·카카오로만 로그인해요',
+    items: [
+      '비밀번호를 만들거나 외우지 않고 쓰시던 계정으로 바로 시작할 수 있어요.',
+      '이메일과 비밀번호로 가입하고 로그인하는 방법은 없어졌고, 약관과 처리방침에서도 비밀번호 내용을 뺐어요.',
+    ],
+  },
+  {
     id: 'highlight-2027-01-01-building-overview',
     date: '2027-01-01',
     tag: '새 기능',

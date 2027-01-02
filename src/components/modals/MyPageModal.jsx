@@ -1,9 +1,7 @@
-import React, { useEffect, useRef } from 'react';
-import { X, User, Phone, Lock } from 'lucide-react';
+import React, { useRef } from 'react';
+import { X, User, Phone } from 'lucide-react';
 import { APP_NAME } from '../../lib/supabase';
 import DialogKeyboard from './DialogKeyboard';
-import PasswordInput from '../PasswordInput';
-import { PASSWORD_RULE_TEXT } from '../../utils/leaseHelpers';
 
 export default function MyPageModal({
   showMyPageModal,
@@ -14,25 +12,13 @@ export default function MyPageModal({
   setProfileForm,
   savingProfile,
   profileMessage,
-  newPassword,
-  setNewPassword,
-  newPasswordConfirm,
-  setNewPasswordConfirm,
-  savingPassword,
-  passwordMessage,
   deletingAccount,
   accountMessage,
   onClose,
   onSaveProfile,
-  onChangePassword,
   onDeleteAccount,
 }) {
   const dialogRef = useRef(null);
-  // 안내가 버튼 바로 위에 생기며 아래로 밀려 작은 휴대폰에서 잘리지 않도록 그 자리로 옮김
-  const passwordMessageRef = useRef(null);
-  useEffect(() => {
-    passwordMessageRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [passwordMessage]);
   if (!showMyPageModal) return null;
 
   return (
@@ -50,8 +36,8 @@ export default function MyPageModal({
         <DialogKeyboard
           dialogRef={dialogRef}
           onEscape={onClose}
-          busy={savingProfile || savingPassword || deletingAccount}
-          inputValue={[profileForm, newPassword, newPasswordConfirm]}
+          busy={savingProfile || deletingAccount}
+          inputValue={[profileForm]}
           savedSignal={profileMessage.type === 'success' ? profileMessage : null}
         />
         <div className="flex items-center justify-between">
@@ -135,67 +121,6 @@ export default function MyPageModal({
             className="w-full min-h-[44px] py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white font-bold rounded-xl transition"
           >
             {savingProfile ? '저장 중...' : '개인정보 저장'}
-          </button>
-        </form>
-
-        <form
-          onSubmit={onChangePassword}
-          className="border border-slate-200 rounded-2xl p-4 space-y-3 text-[15px]"
-        >
-          <div className="flex items-center gap-1.5 font-bold text-slate-900 text-[15px]">
-            <Lock className="w-4 h-4 text-slate-700" />
-            <span>비밀번호 변경</span>
-          </div>
-
-          <div>
-            <label htmlFor="my-page-new-password" className="block font-semibold text-slate-700 mb-1">새 비밀번호 *</label>
-            <PasswordInput
-              id="my-page-new-password"
-              aria-label="새 비밀번호"
-              autoComplete="new-password"
-              placeholder="새 비밀번호 입력"
-              aria-describedby="my-page-password-rule"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              className="text-base w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-            <p id="my-page-password-rule" className="mt-1 text-[13px] text-slate-500 leading-snug break-keep">{PASSWORD_RULE_TEXT}</p>
-          </div>
-
-          <div>
-            <label htmlFor="my-page-new-password-confirm" className="block font-semibold text-slate-700 mb-1">새 비밀번호 확인 *</label>
-            <PasswordInput
-              id="my-page-new-password-confirm"
-              aria-label="새 비밀번호 확인"
-              autoComplete="new-password"
-              placeholder="새 비밀번호 한 번 더 입력"
-              value={newPasswordConfirm}
-              onChange={(e) => setNewPasswordConfirm(e.target.value)}
-              required
-              className="text-base w-full px-3 py-2 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
-          </div>
-
-          {passwordMessage.text && (
-            <div
-              ref={passwordMessageRef}
-              className={`scroll-my-4 break-keep p-2.5 rounded-xl font-medium ${
-                passwordMessage.type === 'success'
-                  ? 'bg-emerald-50 text-emerald-700'
-                  : 'bg-red-50 text-red-600'
-              }`}
-            >
-              {passwordMessage.text}
-            </div>
-          )}
-
-          <button
-            type="submit"
-            disabled={savingPassword}
-            className="w-full min-h-[44px] py-2.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:hover:bg-slate-300 disabled:text-slate-700 text-white font-bold rounded-xl transition"
-          >
-            {savingPassword ? '변경 중...' : '비밀번호 변경하기'}
           </button>
         </form>
 

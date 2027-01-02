@@ -92,10 +92,10 @@ export function getOAuthErrorMessage(provider, rawError = '', rawDescription = '
   const desc = String(rawDescription || '').toLowerCase();
 
   if (desc.includes('not enabled') || desc.includes('unsupported provider')) {
-    return `${label} 로그인은 현재 준비 중입니다. 이메일로 로그인해 주세요.`;
+    return `${label} 로그인은 현재 준비 중입니다. 다른 간편 로그인 버튼을 눌러 주세요.`;
   }
   if (desc.includes('email')) {
-    return `${label} 계정의 이메일 정보를 받지 못했습니다. 이메일 제공에 동의한 뒤 다시 시도하거나, 이메일로 가입해 주세요.`;
+    return `${label} 계정의 이메일 정보를 받지 못했습니다. 이메일 제공에 동의한 뒤 다시 시도하거나, 다른 간편 로그인 버튼을 눌러 주세요.`;
   }
   if (
     err === 'access_denied' ||
@@ -103,13 +103,13 @@ export function getOAuthErrorMessage(provider, rawError = '', rawDescription = '
     desc.includes('denied') ||
     desc.includes('user_cancelled')
   ) {
-    return `${label} 로그인이 취소되었습니다. 다시 시도하거나 이메일로 로그인해 주세요.`;
+    return `${label} 로그인이 취소되었습니다. 다시 시도하거나 다른 간편 로그인 버튼을 눌러 주세요.`;
   }
-  return `${label} 로그인에 실패했습니다. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요.`;
+  return `${label} 로그인에 실패했습니다. 잠시 후 다시 시도하거나 다른 간편 로그인 버튼을 눌러 주세요.`;
 }
 
 // 소셜 로그인에서 돌아온 주소에 오류가 있으면 안내 문구를 돌려줌
-// - 이 탭에서 소셜 로그인을 시작한 경우에만 해석 (이메일 인증·비밀번호 재설정 링크 흐름은 건드리지 않음)
+// - 이 탭에서 소셜 로그인을 시작한 경우에만 해석
 export function readOAuthReturnError() {
   if (typeof window === 'undefined') return '';
   const provider = readOAuthPending();

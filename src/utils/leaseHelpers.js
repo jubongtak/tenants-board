@@ -871,24 +871,6 @@ export function getActiveTaxEventsForDate(todayStr) {
   }));
 }
 
-export function detectEmailVerifiedFromUrl() {
-  if (typeof window === 'undefined') return false;
-  const searchParams = new URLSearchParams(window.location.search);
-  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  return (
-    searchParams.get('verified') === '1' ||
-    hashParams.get('type') === 'signup' ||
-    hashParams.get('type') === 'email'
-  );
-}
-
-export function detectPasswordResetFromUrl() {
-  if (typeof window === 'undefined') return false;
-  const searchParams = new URLSearchParams(window.location.search);
-  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
-  return searchParams.get('reset') === '1' || hashParams.get('type') === 'recovery';
-}
-
 export const AUTH_NETWORK_ERROR_MESSAGE =
   '서버에 연결하지 못했습니다. 인터넷 연결(와이파이·데이터)을 확인한 뒤 다시 시도해 주세요.';
 
@@ -901,56 +883,6 @@ export function isAuthNetworkError(error) {
   return ['failed to fetch', 'networkerror', 'network request failed', 'load failed'].some((s) =>
     msg.includes(s)
   );
-}
-
-// 운영 Supabase Auth 의 비밀번호 조건과 같아야 함 (서버 설정을 바꾸면 함께 수정)
-export const PASSWORD_RULE_TEXT = '영문 대문자, 소문자, 숫자, !@# 같은 특수문자를 모두 넣어 6자 이상';
-const PASSWORD_RULES = [
-  [/[A-Z]/, '영문 대문자'],
-  [/[a-z]/, '영문 소문자'],
-  [/[0-9]/, '숫자'],
-  [/[!@#$%^&*()_+\-=[\]{};'\\:"|<>?,./`~]/, '!@# 같은 특수문자'],
-];
-
-// 새 비밀번호가 조건에 맞으면 '', 아니면 빠진 것을 알려 주는 안내
-export function getPasswordProblem(password) {
-  const missing = PASSWORD_RULES.filter(([pattern]) => !pattern.test(password)).map(([, name]) => name);
-  if (password.length < 6) missing.push('6자 이상의 길이');
-  return missing.length ? `비밀번호에 빠진 것이 있어요: ${missing.join(', ')}` : '';
-}
-
-const WEAK_PASSWORD_MESSAGE =
-  '비밀번호가 안전 조건에 맞지 않습니다. 더 길고 추측하기 어려운 비밀번호로 바꿔 주세요.';
-
-// 서버가 비밀번호 조건 때문에 거절했으면 안내 문구, 아니면 ''
-export function getWeakPasswordError(error) {
-  const msg = String(error?.message || error || '').toLowerCase();
-  return error?.code === 'weak_password' || msg.startsWith('password should') ? WEAK_PASSWORD_MESSAGE : '';
-}
-
-// error: Supabase 오류 객체 또는 오류 문구
-export function getFriendlyAuthError(error = '', mode = 'login') {
-  if (isAuthNetworkError(error)) return AUTH_NETWORK_ERROR_MESSAGE;
-  const msg = String(error?.message || error || '').toLowerCase();
-
-  if (msg.includes('rate limit')) {
-    return '짧은 시간에 요청이 많아 인증 메일 발송이 일시 제한되었습니다. 잠시 후 다시 시도하거나, 이미 가입된 계정이라면 로그인 탭을 이용해 주세요.';
-  }
-  if (msg.includes('already registered') || msg.includes('already exists')) {
-    return '이미 가입된 이메일 계정입니다. 로그인 탭에서 이메일과 비밀번호로 로그인해 주세요.';
-  }
-  if (msg.includes('email not confirmed')) {
-    return '이메일 인증이 아직 완료되지 않았습니다. 받은편지함(또는 스팸함)의 인증 링크를 먼저 눌러 주세요.';
-  }
-  if (msg.includes('invalid login credentials')) {
-    return '이메일 또는 비밀번호가 일치하지 않습니다. 입력 내용을 다시 확인해 주세요.';
-  }
-  const weakPassword = getWeakPasswordError(error);
-  if (mode === 'signup' && weakPassword) return weakPassword;
-  if (mode === 'login') {
-    return '로그인하지 못했습니다. 잠시 후 다시 시도해 주세요.';
-  }
-  return '처리 중 일시적인 문제가 발생했습니다. 잠시 후 다시 시도해 주세요.';
 }
 
 export function getPreBillingInfo(lease, payment, year, month, todayStr) {
